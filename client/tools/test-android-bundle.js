@@ -25,10 +25,11 @@ assert.match(html, /\/ap\/menu\.css/);
 assert.doesNotMatch(html, /\/ap\/garage\.js/, 'the injector owns garage startup on Android too');
 assert.match(read('ap/ap-inject.js'), /'paint-utils\.js'.*'ap-game\.js'.*'garage\.js'/);
 assert.ok(fs.existsSync(path.join(www, 'ap', 'garage.js')));
-for (const asset of ['redux-profiles.js', 'redux-race.js', 'redux.js', 'redux-menu.js', 'redux-menu.css', 'redux.webp', 'gt-studio.css', 'gt-studio.js', 'studio-renderer.js']) {
+for (const asset of ['redux-profiles.js', 'redux-race.js', 'redux.js', 'redux-menu.js', 'redux-menu.css','redux-panels.js','redux-panels.css', 'redux.webp', 'gt-studio.css', 'gt-studio.js', 'studio-renderer.js']) {
   assert.ok(fs.existsSync(path.join(www, 'ap', asset)), 'Missing Redux asset ' + asset);
 }
-for (const id of ['singleRaceMode','singleCourse','singleVehicle','singleGearbox']) assert.match(html, new RegExp('id="'+id+'"'));
+assert.doesNotMatch(html,/singleCourse|singleVehicle|singleGearbox/);
+assert.match(html,/redux-panels[.]js/);
 assert.match(read('ap/redux-race.js'), /createLaunch/);
 assert.match(read("engine-host.js"), /scud-studio/);
 assert.match(read("ap/ap-inject.js"), /scud-studio/);

@@ -118,8 +118,8 @@
       await host.writeFile('/save/studio.bin',makeBackup(null,{link:0}));
       if (closed) return;
       const race = window.ScudReduxRace;
-      const launch = race.createLaunch(race.defaults);
-      let move = -100;
+      const launch = race.createLaunch();
+      let move = -100, courseAge=0;
       host.unpaced = true;
       host.vsyncPresent = false;
       host.present = packet => {
@@ -141,7 +141,9 @@
             if (!(field%8)) report(40+Math.floor(models.reduce((n,m)=>n+m.count,0)*60/(4*STEPS)));
           } else {
             if (!(field%24)) report(20+Math.min(19,Math.floor(field/40)));
-            cmd = launch.tick({phase,step,course:heap[ram+0x1804db],car,gearbox:0});
+            cmd = launch.tick({phase});
+            // Only this disposable cabinet confirms a course automatically.
+            if (phase===17 && step===0 && ++courseAge>=24 && courseAge%36>=24) cmd.gas=255;
           }
           if (field > 2650) throw Error('Incomplete showroom capture: '+models.map(m=>m.count));
           const p = host.inputPtr;

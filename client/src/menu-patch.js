@@ -47,8 +47,8 @@ function patch(file, source) {
         }
       });`);
     replace("function restartWith(intent) { pageRestarting", "function restartWith(intent) { window.ScudRedux.loading('Loading…'); pageRestarting");
-    replace("function onField(h) {", "function onField(h) {\n  if (h.reduxWarmup) window.ScudRedux.onField(h);");
-    replace("host.start({ M3_BACKUP:", `if (window.ScudRedux?.demo) {
+    replace("function onField(h) {", "function onField(h) {\n  if (h.reduxWarmup && window.ScudRedux.demo) window.ScudRedux.onField(h);");
+    replace("host.start({ M3_BACKUP:", `if (window.ScudRedux?.demo || window.ScudRedux?.autoLaunch) {
     host.reduxWarmup = true;
     audio.setVolume(0);
   }
@@ -56,6 +56,9 @@ function patch(file, source) {
     replace("if (intent?.view === 'room' && intent.closed)", `window.ScudRedux?.ready({
       start: async () => { controls.enabled = false; await startSingle(); },
       pause: openMenu,
+      raceRules: storedRace,
+      launch: launchRedux,
+      finishWarmup: () => { host.reduxWarmup=false; audio.setVolume(settings.volume); },
       sound: () => audio.setVolume(settings.volume),
       error: e => showError('Could not start the arcade', 'Reload to retry.', errorText(e)),
       studioRenderer: () => renderer || probed,
@@ -111,42 +114,39 @@ function restartWith(intent) {`);
   const previous = await loadStored(nvramName) || await loadStored(window.ScudReduxProfiles?.cabinetName('cabinet') || 'cabinet');`);
     replace("await startEngine({ backup: makeBackup(await loadStored(nvramName), { link: 0 }), env: raceEnv(race) });", `await startEngine({ backup: makeBackup(await loadStored(nvramName), { link: 0 }), env: raceEnv(race) });
   if (started && !window.ScudRedux?.demo) window.ScudRedux?.onResume?.();`);
-    replace("const RACE_FIELDS = { secretCars: 'singleSecretCars', reverse: 'singleReverse' };", `const RACE_FIELDS = { secretCars: 'singleSecretCars', reverse: 'singleReverse',
-      raceMode: 'singleRaceMode', playerNumber: 'singlePlayerNumber', customPaint: 'singleCustomPaint', courseId: 'singleCourse', carId: 'singleVehicle', gearbox: 'singleGearbox' };
-    const localRules = () => window.ScudRedux?.mode === 'local';`);
-    replace("return { ...raceOptions(), ...(saved || {}) };", "return window.ScudReduxRace.normalize(saved, localRules());");
-    replace("return r; }\nconst sameRace", "return window.ScudReduxRace.normalize(r, localRules()); }\nconst sameRace");
-    replace("view('single'); updateSingleLabel(); $('singleSecretCars').focus();", `view('single');
-      for (const el of document.querySelectorAll('[data-redux-local]')) el.hidden = !localRules();
-      $('menuDialog').classList.toggle('redux-local-race', localRules());
-      window.ScudReduxRace.syncForm();
-      updateSingleLabel(); $(localRules() ? 'singleCourse' : 'singleSecretCars').focus();`);
-    replace("$('singleRaceForm').addEventListener('change', updateSingleLabel);", `$('singleRaceForm').addEventListener('change', () => { window.ScudReduxRace.syncForm(); $('singleStatus').textContent = ''; updateSingleLabel(); });`);
-    replace("const race = formRace(); storage.setItem(RACE_ID, JSON.stringify(race));", `const race = formRace(); storage.setItem(RACE_ID, JSON.stringify(race));
-  if (localRules() && race.courseId !== -1) {
-    if ($('singleStart').disabled) return;
-    $('singleStart').disabled = true;
-    void restartRedux({ view: 'single-start', mode: 'local', autoLaunch: true });
-    return;
-  }`);
+    const begin = source.indexOf('const RACE_FIELDS =');
+    const end = source.indexOf('async function startSingle()',begin);
+    if (begin < 0 || end < 0) throw Error('Unsupported race rules in '+file);
+    source = source.slice(0,begin) + `
+const localRules = () => window.ScudRedux.mode === 'local';
+const raceKey = () => localRules() ? RACE_ID : RACE_ID + '-ap';
+const raceEnv = race => ({ DAYTO_SECRET_CARS: race.secretCars ? '1' : '0', DAYTO_REVERSE: race.reverse ? '1' : '0' });
+let appliedRace = null;
+function storedRace() {
+  let saved;
+  try { saved = JSON.parse(storage.getItem(raceKey())); } catch {}
+  return window.ScudReduxRace.normalize(saved, localRules());
+}
+async function launchRedux(options) {
+  const race = window.ScudReduxRace.normalize(options,localRules());
+  storage.setItem(raceKey(), JSON.stringify(race));
+  const shell = window.ScudRedux;
+  shell.autoLaunch = localRules();
+  const same = appliedRace && Object.keys(race).every(key => race[key] === appliedRace[key]);
+  if (started && !same) {
+    return restartRedux({view:'single-start',mode:shell.mode,autoLaunch:shell.autoLaunch});
+  }
+  if (!started) return startSingle();
+  if (shell.autoLaunch) window.ScudReduxRace.activate(race);
+  await resumeGame();
+}
+` + source.slice(end);
     replace("appliedRace = race; sessionKind = 'single';", "appliedRace = race; if (localRules()) window.ScudReduxRace.activate(race); sessionKind = 'single';");
     replace("makeBackup(await loadStored(nvramName), { link: 0 })", "makeBackup(await loadStored(nvramName), window.ScudReduxRace.cabinetOptions(race, localRules()))");
-    replace("storage.getItem(RACE_ID)", "storage.getItem(window.ScudRedux?.mode === 'ap' ? RACE_ID + '-ap' : RACE_ID)");
-    replace("storage.setItem(RACE_ID,", "storage.setItem(window.ScudRedux?.mode === 'ap' ? RACE_ID + '-ap' : RACE_ID,");
-    replace("updateSingleHint(); }", `updateSingleHint();
-  if (window.ScudRedux?.fromDemo && started && sameRace(formRace(), appliedRace)) {
-    $('singleStartLabel').textContent = 'ENTER ARCADE';
-    $('singleSessionHint').textContent = 'Use Coin, then Start in the arcade.';
-  }
-  if (localRules() && formRace().courseId !== -1) {
-    $('singleStartLabel').textContent = 'START RACE';
-    $('singleSessionHint').textContent = 'The arcade will load your selected course, car and transmission.';
-  }
-}`);
+    replace("void startSingle().catch(() => restartNotice(null))", "void startSingle().catch(e => window.ScudRedux.arcade.error(e))");
     replace('canOpen: () => started &&', 'canOpen: () => !window.ScudRedux?.blocking && started &&');
     replace("isOpen: () => !$('overlay').hidden,", "isOpen: () => !window.ScudRedux?.blocking && !$('overlay').hidden,");
     replace("function view(name) {", `function view(name) {
-  if (name !== 'single') $('menuDialog').classList.remove('redux-local-race');
   if (name === 'modes') window.ScudRedux?.onModes?.();`);
     replace("if (focus) $('settingsBtn').focus();", `if (focus) {
     $('settingsBtn').focus();
@@ -248,8 +248,6 @@ function patchBuildVersionHtml(source, clientVersion) {
 function patchReduxRaceHtml(html) {
   const needle = '<div class="single-race-options">';
   if (!html.includes(needle)) throw new Error('Unsupported game race setup HTML');
-  const { COURSES, CARS } = require('./overlay/redux-race');
-  const choices = entries => entries.map(([id,label]) => '<option value="' + id + '">' + label + '</option>').join('');
   // Keep only the port's event targets for import, settings and linked play.
   // The original title screen, driver guide and mode picker never mount.
   html = html.replace(/<div class="edition">[\s\S]*?(?=<div id="mpUtilities")/,
@@ -263,24 +261,7 @@ function patchReduxRaceHtml(html) {
       guide => [...guide.matchAll(/id="(guide\w+)"/g)].map(([,id]) => '<span id="'+id+'"></span>').join(''))
     .replace(/<p class="first-run">[\s\S]*?<\/p>/, '<p class="first-run"></p>')
     .replace('Open ROM and controls menu','Pause').replace('ROM & controls · Esc','Pause · Esc');
-  return html.replace('<p>Reverse races each course the other way round. Super Beginner stays forward.</p>', '<p id="reduxDirectionHint">Reverse races each course the other way round. Super Beginner stays forward.</p>').replace(needle, needle + `
-    <div class="single-race-option" data-redux-local hidden><label for="singleCourse">Course</label>
-      <select id="singleCourse">${choices(COURSES)}<option value="-1">Arcade selection</option></select>
-      <p>Choose a circuit or use the classic arcade selectors.</p></div>
-    <div class="single-race-option" data-redux-local hidden><label for="singleVehicle">Vehicle</label>
-      <select id="singleVehicle">${choices(CARS)}</select>
-      <p>Choose a GT or an eligible secret car.</p></div>
-    <div class="single-race-option" data-redux-local hidden><label for="singleGearbox">Transmission</label>
-      <select id="singleGearbox"><option value="0">Automatic</option><option value="1">Manual</option></select>
-      <p>Choose before entering the race.</p></div>
-    <div class="single-race-option" data-redux-local hidden><label for="singleRaceMode">Race mode</label>
-      <select id="singleRaceMode"><option value="0">Standard</option><option value="1">Endurance</option><option value="2">Time Lap</option></select>
-      <p>Arcade sprint, original endurance event, or a solo timed run.</p></div>
-    <div class="single-race-option" data-redux-local hidden><label for="singlePlayerNumber">Player number</label>
-      <select id="singlePlayerNumber">${Array.from({length:8}, (_,i) => '<option value="' + (i+1) + '">Player ' + (i+1) + '</option>').join('')}</select>
-      <p>Set the arcade cabinet player number independently of your profile.</p></div>
-    <div class="single-race-option" data-redux-local hidden><label for="singleCustomPaint">Custom paint</label>
-      <select id="singleCustomPaint"><option value="1">On · GT Studio</option><option value="0">Off · Arcade livery</option></select>
-      <p>Use your saved design or the arcade's original paint.</p></div>`);
+  return html.replace(/<section id="singlePlayerPanel"[\s\S]*?<\/section>/,
+    '<section id="singlePlayerPanel" hidden><select id="singleReverse"><option value="0"></option><option value="1"></option></select></section>');
 }
 module.exports = { patch, patchVersion, patchBuildVersionHtml, patchReduxRaceHtml };

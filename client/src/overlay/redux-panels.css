@@ -1,0 +1,61 @@
+#pit {
+  position:absolute;inset:0;overflow:hidden;isolation:isolate;
+  --bar:max(7vh,34px);
+  --gold:linear-gradient(175deg,#fff3aa,#ffad23 54%,#ff7417);
+  --blue:linear-gradient(102deg,#154c95ec 0%,#0c2c5aed 38%,#0b1c3bd9);
+  font:800 clamp(12px,min(1.55vw,2.65vh),34px)/1.2 Arial,sans-serif;
+  background:linear-gradient(104deg,#0a265078,transparent 18%,#050e21bb 48%,#091733f7 57%,#02091a 99%),
+    linear-gradient(0deg,#020c25 4%,#061437a8 24%,transparent 62%,#10337283),url('./redux.webp') left center/cover;
+}
+#pit:before{content:'';position:absolute;inset:0 0 0 50%;z-index:-1;transform:skew(-12deg);
+  border-left:1px solid #8ccfff44;box-shadow:-1.3vw 0 #051c4680,-1.5vw 0 #66bcff35,-4.4vw 0 #12377555;
+  background:repeating-linear-gradient(90deg,#18509e17 0 6%,transparent 6% 9%);mask-image:linear-gradient(#000,transparent 85%)}
+#pit header,#pit footer{height:var(--bar);font-size:clamp(10px,1.7vh,24px);text-transform:uppercase}
+#pit header{top:0}
+#pit header span{overflow:hidden;white-space:nowrap;max-width:45%;text-overflow:ellipsis}
+#pit button{font:inherit;letter-spacing:inherit;cursor:pointer;color:inherit;border:none;background:transparent;touch-action:manipulation}
+#pit footer button{height:100%;font-weight:900}
+#pitKeys{display:flex;gap:2vw}
+#pit .pit-left,#pit .pit-right{position:absolute;top:calc(var(--bar) + 3vh);bottom:calc(var(--bar) + 3vh);display:flex;flex-direction:column}
+#pit .pit-left{left:5%;width:37%;justify-content:flex-end;padding-bottom:4vh}
+#pit .caption strong{display:block;font-size:clamp(23px,min(4.75vw,8.4vh),122px);line-height:1.04;letter-spacing:-.055em;
+  transform:skew(-12deg);text-transform:uppercase;font-weight:1000;text-shadow:0 .055em #14397d,0 .1em .22em #0009}
+#pit .caption strong:before{content:'';display:block;position:relative;left:.06em;margin-bottom:.3em;width:1.3em;height:.12em;
+  background:repeating-linear-gradient(90deg,#ff911f 0 22%,transparent 22% 30%)}
+#pit .caption p{color:#ecf6ff;line-height:1.35;max-width:24em;font-size:.98em;font-weight:600;text-shadow:0 1px 4px #000;margin:.65em 0 0}
+#pit .pit-right{right:5%;width:44%;justify-content:center}
+#pit .pit-right h2 {display:flex;align-items:center;margin:0 0 2.1vh;font-size:1.48em;letter-spacing:-.04em;font-weight:1000}
+#pit h2:before{content:'';height:.84em;width:.35em;margin:0 .42em 0 .14em;border-inline:.22em solid #ff9917;transform:skew(-13deg)}
+#pit h2:after{content:'';height:2px;flex:1;background:linear-gradient(90deg,#4586d7,transparent);margin-left:1em}
+#pitRows{display:flex;flex-direction:column;gap:1.05vh;overflow:auto;scrollbar-width:thin;scrollbar-color:#6ba2dd #0d2450; padding:4px 1.2vw}
+#pit .pit-item{display:flex;align-items:center;isolation:isolate;position:relative;flex:none;min-height:max(8vh,35px);
+  padding:0 .45em 0 1.05em;letter-spacing:-.025em;font-style:italic;text-transform:uppercase;font-weight:900;
+  text-align:left;outline:0;text-shadow:0 2px 2px #0005}
+#pit .pit-item:before{content:'';background:var(--blue);position:absolute;inset:0;transform:skew(-10deg);z-index:-1;
+  border:1px solid #68affb5e;border-left:3px solid #60c5ff;box-shadow:0 3px #020b2280}
+#pit .pit-item[aria-current=true]{color:#081737;text-shadow:0 1px #fff5}
+#pit .pit-item[aria-current=true]:before{background:var(--gold);border:2px solid #fff0c5;box-shadow:0 0 1.05em #ff770344}
+#pit .pit-item[aria-disabled=true]{opacity:.55}
+#pit .pit-item svg{margin-right:.78em;flex:none}
+#pit .pit-item span{flex:1}
+#pit .pit-item output{text-align:center;font-size:.93em;min-width:6.7em;text-transform:none;pointer-events:none}
+#pit .pit-item i{display:grid;place-items:center;align-self:stretch;width:1.32em;font:900 1.65em/1 Arial}
+#pit .pit-item i:hover{background:#fff2}
+#pit .primary{margin-top:1.4vh;font-size:1.3em}
+#pit .primary:before{border-left-color:#ff9d36;background:linear-gradient(95deg,#2065be,#0c3062)}
+#pitTip{margin:1.4vh 1vw 0;color:#c9e1ff;font:600 .88em/1.35 Arial;min-height:2.7em}
+@media(max-height:480px){
+  #pit .pit-left,#pit .pit-right{top:calc(var(--bar) + 1vh);bottom:calc(var(--bar) + 1vh)}
+  #pit .pit-right{width:48%;right:3%}
+  #pit .pit-right h2{margin-bottom:1vh;font-size:1.23em}
+  #pitRows{gap:.9vh}
+  #pit .pit-item{min-height:max(8.5vh,32px);padding-left:.75em}
+  #pit .pit-item i{width:1.62em}
+  #pit .primary{margin-top:.75vh;font-size:1.15em}
+  #pitTip{margin-top:.65vh}
+}
+@media(max-aspect-ratio:5/4){
+  #pit .pit-left{display:none}
+  #pit .pit-right{width:84%;right:8%}
+  #pit .pit-item{font-size:clamp(11px,2.9vw,21px)}
+}

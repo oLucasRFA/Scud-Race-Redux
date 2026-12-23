@@ -10,7 +10,7 @@
 <dialog><small>MODE PREVIEW</small><h2></h2><article></article><button id="cancel">BACK</button><button id="confirm" hidden>EXIT</button></dialog>`;
   root.append(template.content);
   const modes = [
-    ["Single Player", "Set up a race and choose your car.", "M3 17V12a9 9 0 0 1 18 0v6H6z M21 11H10l2 4h9"],
+    ["Single Player", "Choose the rules and start the arcade.", "M3 17V12a9 9 0 0 1 18 0v6H6z M21 11H10l2 4h9"],
     ["Grand Prix", "Choose a championship and race for the title.", "M7 3h10v6a5 5 0 0 1-10 0z M7 5H3q0 7 5 7 M17 5h4q0 7-5 7 M12 14v6M7 21h10", "Choose a championship and a car. Earn points on each circuit and follow the standings between rounds."],
     ["Multi Player", "Create or join an online race.", "M2 17v-5l3-6h8l3 6v5zM2 12h14M5 14h1m6 0h1M16 7h3l3 6v4h-3"],
     ["Replays", "Watch your races or import a replay.", "M3 4h18v16H3z M10 8l6 4-6 4z M6 4v16 M18 4v16", "Auto-saved races · Import · Watch · Delete"],
@@ -101,26 +101,19 @@
   }
   shell.openRaceSetup = mode => {
     hide();
-    shell.phase = 'setup';
     shell.mode = mode;
-    shell.fromDemo = !pausedRace;
-    $('singlePlayer').click();
-    if (mode === 'ap') {
-      let tries = 0;
-      const showConnection = () => {
-        if (shell.phase !== 'setup' || shell.mode !== 'ap') return;
-        if (window.ScudAP?.ui) {
-          $('scudap-host')?.shadowRoot?.querySelector('nav button[data-tab="conn"]')?.click();
-          window.ScudAP.ui.toggle(true);
-        } else if (++tries < 40) setTimeout(showConnection, 125);
-      };
-      showConnection();
-    }
+    shell.panels.race(source);
   };
-  shell.launchFailed = message => {
-    shell.arcade.pause();
-    shell.openRaceSetup('local');
-    $('singleStatus').textContent = message;
+  shell.selectionReady = message => {
+    shell.arcade.finishWarmup();
+    if (message) {
+      shell.phase = 'boot';
+      shell.arcade.pause();
+      shell.dismissLoader();
+      shell.panels.race(source,message);
+      return;
+    }
+    shell.onResume();
   };
   function switchMode(mode) {
     if (shell.mode === mode) return shell.openRaceSetup(mode);
@@ -226,6 +219,7 @@
     pid('profileList').value = selected;
     showProfileData();
   }
+  shell.openProfiles = openProfiles;
   function openProfiles() {
     if (!profiles || profileDialog.open) return;
     clearTimeout(idle);
@@ -279,6 +273,7 @@
     } catch (error) { profileMsg(error.message); pid('profileDelete').disabled = false; }
   };
   pid('profileName').oninput = () => { pending = null; };
+  shell.profileAction = profileAction;
   function profileAction(key) {
     if (key === 'back') { profileDialog.close(); return; }
     const focus = root.activeElement;
@@ -378,7 +373,7 @@
     select(index);
     frame = requestAnimationFrame(poll);
   };
-  shell.onResume = () => { shell.dismissLoader(); shell.fromDemo = false; shell.phase = 'play'; };
+  shell.onResume = () => { if (shell.autoLaunch) return; shell.dismissLoader(); shell.fromDemo = false; shell.phase = 'play'; };
   shell.onPause = () => {
     if (window.ScudReduxRace?.launching) { window.ScudReduxRace.cancelLaunch(); shell.autoLaunch = false; }
     if (!shell.demo && shell.arcade) { pausedRace = true; shell.phase = 'setup'; }
@@ -388,8 +383,7 @@
   };
   shell.backFromSetup = () => {
     if (shell.phase !== 'setup') return false;
-    if (!$('singlePlayerPanel').hidden) $('singleBack').click();
-    else if (!$('multiplayerEntry').hidden) $('modeBack').click();
+    if (!$('multiplayerEntry').hidden) $('modeBack').click();
     else return false;
     return true;
   };

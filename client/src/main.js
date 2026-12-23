@@ -167,7 +167,7 @@ function serveFile(req, res, filePath) {
       let html = fs.readFileSync(filePath, 'utf8');
       // Replace the stale upstream placeholder before the menu is rendered.
       html = require('./menu-patch').patchReduxRaceHtml(require('./menu-patch').patchBuildVersionHtml(html, app.getVersion()));
-      const tag = `<script src="/ap/redux-profiles.js"></script><script src="/ap/redux-race.js"></script><script src="/ap/redux.js"></script><script src="/ap/redux-menu.js"></script><script src="/ap/ap-inject.js" data-client-version="${app.getVersion()}"></script><link rel="stylesheet" href="/ap/menu.css"><style id="scudap-build-version-style">#buildVersion time{display:none!important}</style><script defer src="/ap/motion.js"></script>`;
+      const tag = `<script src="/ap/redux-profiles.js"></script><script src="/ap/redux-race.js"></script><script src="/ap/redux.js"></script><script src="/ap/redux-menu.js"></script><script src="/ap/redux-panels.js"></script><script src="/ap/ap-inject.js" data-client-version="${app.getVersion()}"></script><link rel="stylesheet" href="/ap/menu.css"><style id="scudap-build-version-style">#buildVersion time{display:none!important}</style><script defer src="/ap/motion.js"></script>`;
       html = /<head[^>]*>/i.test(html)
         ? html.replace(/<head[^>]*>/i, (m) => `${m}\n${tag}`)
         : tag + html;

@@ -566,6 +566,7 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
     },
   };
   ScudAP.ui = ui;
+  document.dispatchEvent(new Event("reduxapready"));
 
   // Add a native touch entry point beside the game's menu, sound and fullscreen
   // controls. The button is created only after the upstream touch layout exists.

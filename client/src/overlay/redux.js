@@ -36,9 +36,10 @@
     set phase(next) {
       phase = next;
       document.documentElement.classList.toggle('redux-ap', this.apPanel);
+      host.toggleAttribute('data-connection', this.apPanel && next === 'race');
       if (!this.apPanel) window.ScudAP?.ui?.toggle(false);
     },
-    get apPanel() { return this.mode === 'ap' && (phase === 'setup' || phase === 'play'); },
+    get apPanel() { return this.mode === 'ap' && (phase === 'race' || phase === 'play'); },
     mode: intent?.mode === 'ap' ? 'ap' : 'local',
     autoLaunch: intent?.view === 'single-start' && intent?.mode === 'local' && intent.autoLaunch === true,
     get demo() { return this.phase === 'attract' || this.phase === 'boot'; },
@@ -143,6 +144,7 @@
   prompt.hidden = true;
   root.append(prompt);
   style.textContent += `
+    :host([data-connection]) { z-index:2147483644 }
     :host([data-demo]) { background:transparent }
     #start { position:absolute; left:50%; bottom:9%; transform:translateX(-50%) skew(-10deg);
       padding:.38em 1.25em; white-space:nowrap; font:italic 900 clamp(21px,4vh,54px) Arial,sans-serif;
@@ -236,6 +238,7 @@
     if (!credits.hidden && ['Enter','NumpadEnter','Space','Escape'].includes(event.code)) {
       event.preventDefault(); event.stopImmediatePropagation(); finish(); return;
     }
+    if (phase === 'starting') { event.preventDefault(); event.stopImmediatePropagation(); return; }
     if (!shell.demo || event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
     event.stopImmediatePropagation();
