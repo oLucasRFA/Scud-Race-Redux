@@ -29,7 +29,88 @@
   ];
   let restart = false;
   try { restart = !!sessionStorage.getItem('scud-intent'); } catch {}
-  const shell = window.ScudRedux = { phase: 'intro' };
+  const shell = window.ScudRedux = {
+    phase: 'intro',
+    get demo() { return this.phase === 'attract' || this.phase === 'boot'; },
+    get blocking() { return this.demo || this.phase === 'intro' || this.phase === 'menu'; },
+    ready(arcade) {
+      this.arcade = arcade;
+      if (this.phase === 'intro') this.onReady = boot;
+      else if (this.phase === 'rom') boot();
+    }
+  };
+  const prompt = document.createElement('button');
+  prompt.id = 'start';
+  prompt.textContent = 'PRESS START';
+  prompt.hidden = true;
+  root.append(prompt);
+  style.textContent += `
+    :host([data-demo]) { background:transparent }
+    #start { position:absolute; left:50%; bottom:9%; transform:translateX(-50%) skew(-10deg);
+      padding:.38em 1.25em; white-space:nowrap; font:italic 900 clamp(21px,4vh,54px) Arial,sans-serif;
+      color:white; letter-spacing:.12em; background:linear-gradient(100deg,#052e79ef,#091530ee);
+      border:0; border-bottom:4px solid #ff962d; text-shadow:0 2px 2px #000; cursor:pointer }
+    @media(prefers-reduced-motion:no-preference) {
+      #start { animation:pulse 1s ease-in-out infinite alternate }
+      @keyframes pulse { to { color:#ffc143; box-shadow:0 0 24px #ff990099 } }
+    }`;
+  const demoCSS = document.createElement('style');
+  demoCSS.textContent = 'html.redux-demo :is(#touchControls,.fps,#scudap-host){display:none!important}';
+  document.head.appendChild(demoCSS);
+
+  let heldStart = false;
+  function showDemo() {
+    shell.phase = 'attract';
+    host.hidden = false;
+    host.dataset.demo = '';
+    document.documentElement.classList.add('redux-demo');
+    prompt.hidden = false;
+    heldStart = startPressed();
+    requestAnimationFrame(checkStart);
+  }
+  function startPressed() {
+    return Array.from(navigator.getGamepads?.() || []).some(p => p?.buttons[9]?.pressed);
+  }
+  function checkStart() {
+    if (!shell.demo) return;
+    if (!document.getElementById('errorNotice').hidden) { leaveDemo(); return; }
+    const down = startPressed();
+    if (down && !heldStart) { enterMenu(); return; }
+    heldStart = down;
+    requestAnimationFrame(checkStart);
+  }
+  function leaveDemo() {
+    shell.phase = 'launcher';
+    document.documentElement.classList.remove('redux-demo');
+    delete host.dataset.demo;
+    host.hidden = true;
+    prompt.hidden = true;
+  }
+  function enterMenu() {
+    if (shell.phase !== 'attract') return;
+    shell.arcade.pause();
+    leaveDemo();
+    shell.openMenu?.();
+  }
+  async function boot() {
+    shell.phase = 'boot';
+    try {
+      await shell.arcade.start();
+      showDemo();
+    } catch (error) {
+      leaveDemo();
+      console.error('[Redux] Arcade startup failed', error);
+      const status = document.getElementById('status');
+      status.textContent = 'Arcade startup failed. Reload to retry.';
+    }
+  }
+  prompt.onclick = enterMenu;
+  addEventListener('keydown', event => {
+    if (!shell.demo || event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!event.repeat && ['Enter','NumpadEnter','Space'].includes(event.code)) enterMenu();
+  }, true);
   let timer, frame, step = 0;
   function finish() {
     if (shell.phase !== 'intro') return;

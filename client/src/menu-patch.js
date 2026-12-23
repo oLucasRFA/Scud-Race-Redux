@@ -12,6 +12,18 @@ function patch(file, source) {
     return true;
   }
   if (file === 'main.js') {
+    // Boot an uncredited single cabinet only after a normal ROM import.
+    // Leave planned settings restarts and linked room recovery to the port.
+    replace('if (!intent) return;', `if (!intent) {
+    window.ScudRedux?.ready({
+      start: async () => { controls.enabled = false; await startSingle(); },
+      pause: openMenu,
+      resumeDemo: () => { void resumeGame(); controls.enabled = false; },
+    });
+    return;
+  }`);
+    replace('canOpen: () => started &&', 'canOpen: () => !window.ScudRedux?.blocking && started &&');
+    replace("isOpen: () => !$('overlay').hidden,", "isOpen: () => !window.ScudRedux?.blocking && !$('overlay').hidden,");
     const navigationHook = /getPad:\s*navigationGamepad\s*,\s*isOpen:/;
     if (navigationHook.test(source)) {
       source = source.replace(navigationHook, `getPad: () => {
