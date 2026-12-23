@@ -378,7 +378,7 @@
     select(index);
     frame = requestAnimationFrame(poll);
   };
-  shell.onResume = () => { shell.fromDemo = false; shell.phase = 'play'; };
+  shell.onResume = () => { shell.dismissLoader(); shell.fromDemo = false; shell.phase = 'play'; };
   shell.onPause = () => {
     if (window.ScudReduxRace?.launching) { window.ScudReduxRace.cancelLaunch(); shell.autoLaunch = false; }
     if (!shell.demo && shell.arcade) { pausedRace = true; shell.phase = 'setup'; }

@@ -19,12 +19,45 @@ function patch(file, source) {
     source = source.replace(/\r\n?/g, '\n'); // Windows checkouts also use the pinned hooks.
     const importROM = 'const r = await host.importROM(new Uint8Array(await file.arrayBuffer()));';
     replace(importROM, importROM + '\n  if (r.ok && window.ScudRedux) window.ScudRedux.studioROM = file;', false);
-    // Boot an uncredited single cabinet only after a normal ROM import.
-    // Leave planned settings restarts and linked room recovery to the port.
-    replace('if (!intent) return;', `if (!intent || ['single-start', 'entry', 'redux-profile', 'redux-single', 'redux-archipelago'].includes(intent.view)) {
-    window.ScudRedux?.ready({
+    // First launch uses the Redux picker. A manual change leaves the old ZIP
+    // intact until a replacement passes verification.
+    replace("if (errorShown) { if (detail)", "window.ScudRedux?.failed();\n  if (errorShown) { if (detail)");
+    replace("const romMemory = createROMMemory({ store: createROMStore({ timeoutMs: 60000 }), load: f => importZip(f), onBusy: b => { $('dropzone').classList.toggle('busy', b); }, onWarning: e => console.warn(e) });",
+      `const romMemory = createROMMemory({
+        store: createROMStore({ timeoutMs: 60000 }),
+        load: async file => {
+          try { return await importZip(file); }
+          catch (e) { status('Could not read this file. Choose a local ZIP and try again.'); return { ok:false }; }
+        },
+        onBusy(busy) {
+          $('romInput').disabled = busy;
+          if (busy) window.ScudRedux.loading('Checking ROM…');
+          else if (!romReady) window.ScudRedux.chooseROM($('status').textContent);
+        },
+        onWarning: e => console.warn(e)
+      });`);
+    replace("else engineReady.then(() => romMemory.restore()).catch(() => {}).finally(() => { if (!romReady) restartNotice(null); });",
+      `else if (window.ScudRedux.replaceROM) {
+        sessionStorage.removeItem(INTENT);
+        window.ScudRedux.chooseROM();
+      } else void romMemory.restore().then(ok => {
+        if (!ok && !romReady && !$('romInput').disabled) {
+          restartNotice(null);
+          window.ScudRedux.chooseROM(stage === 'checking the ROM' ? $('status').textContent : '');
+        }
+      });`);
+    replace("function restartWith(intent) { pageRestarting", "function restartWith(intent) { window.ScudRedux.loading('Loading…'); pageRestarting");
+    replace("function onField(h) {", "function onField(h) {\n  if (h.reduxWarmup) window.ScudRedux.onField(h);");
+    replace("host.start({ M3_BACKUP:", `if (window.ScudRedux?.demo) {
+    host.reduxWarmup = true;
+    audio.setVolume(0);
+  }
+  host.start({ M3_BACKUP:`);
+    replace("if (intent?.view === 'room' && intent.closed)", `window.ScudRedux?.ready({
       start: async () => { controls.enabled = false; await startSingle(); },
       pause: openMenu,
+      sound: () => audio.setVolume(settings.volume),
+      error: e => showError('Could not start the arcade', 'Reload to retry.', errorText(e)),
       studioRenderer: () => renderer || probed,
       resume: resumeGame,
       canResume: () => started && !outOfRace && sessionKind === 'single',
@@ -51,8 +84,8 @@ function patch(file, source) {
       },
       resumeDemo: () => { void resumeGame(); controls.enabled = false; },
     }, intent?.view);
-    if (!intent || ['redux-profile', 'redux-single', 'redux-archipelago'].includes(intent.view)) return;
-  }`);
+    if (['redux-profile', 'redux-single', 'redux-archipelago'].includes(intent?.view)) { restartNotice(null); return; }
+    if (intent?.view === 'room' && intent.closed)`);
     replace("function restartWith(intent) {", `async function restartRedux(intent) {
   if (started && host?.module?.daytonaHost) {
     const original = host.backupSaved;
@@ -217,6 +250,19 @@ function patchReduxRaceHtml(html) {
   if (!html.includes(needle)) throw new Error('Unsupported game race setup HTML');
   const { COURSES, CARS } = require('./overlay/redux-race');
   const choices = entries => entries.map(([id,label]) => '<option value="' + id + '">' + label + '</option>').join('');
+  // Keep only the port's event targets for import, settings and linked play.
+  // The original title screen, driver guide and mode picker never mount.
+  html = html.replace(/<div class="edition">[\s\S]*?(?=<div id="mpUtilities")/,
+    `<div hidden>
+      <span id="gameTitle">Scud Race Redux</span><span id="message"></span>
+      <div id="dropzone"><input type="file" id="romInput" accept=".zip,application/zip"><span id="fileLabel"></span></div>
+      <div id="romMeta"></div><div class="launch-options"><span id="graphicsSummary"></span><span id="status" role="status">Preparing engine…</span></div>
+      <div id="playerModes" hidden><button id="singlePlayer"></button><button id="multiplayerPlayer"></button><button id="changeROM"></button></div>
+    </div>`)
+    .replace(/<div class="guide-columns">[\s\S]*?(?=<\/section>)/,
+      guide => [...guide.matchAll(/id="(guide\w+)"/g)].map(([,id]) => '<span id="'+id+'"></span>').join(''))
+    .replace(/<p class="first-run">[\s\S]*?<\/p>/, '<p class="first-run"></p>')
+    .replace('Open ROM and controls menu','Pause').replace('ROM & controls · Esc','Pause · Esc');
   return html.replace('<p>Reverse races each course the other way round. Super Beginner stays forward.</p>', '<p id="reduxDirectionHint">Reverse races each course the other way round. Super Beginner stays forward.</p>').replace(needle, needle + `
     <div class="single-race-option" data-redux-local hidden><label for="singleCourse">Course</label>
       <select id="singleCourse">${choices(COURSES)}<option value="-1">Arcade selection</option></select>

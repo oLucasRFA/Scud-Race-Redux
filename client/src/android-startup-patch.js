@@ -54,46 +54,7 @@ status('Choose your ROM to start.');`, 'deferred engine');
   replace("async function importZip(file) {\n  await engineReady;",
     "async function importZip(file) {\n  try { await ensureEngine(); } catch { return { ok: false }; }\n  androidStage('ROM import');", 'ROM invokes engine');
   replace("romReady = true; stage = 'ROM ready (modes)';", "romReady = true; stage = 'ROM ready (modes)'; androidStage('ROM ready');", 'ROM ready');
-  replace("const romMemory = createROMMemory({ store: createROMStore({ timeoutMs: 60000 }), load: f => importZip(f), onBusy: b => { $('dropzone').classList.toggle('busy', b); }, onWarning: e => console.warn(e) });",
-    `const androidRomStore = createROMStore({ timeoutMs: 60000 });
-const savedRomButton = $('androidSavedRom');
-let androidHasSavedRom = false;
-const romMemory = createROMMemory({ store: androidRomStore,
-  load: async f => { try { return await importZip(f); } catch (e) {
-    showError('ROM import failed', 'The ROM could not be loaded. Reload and try again.', errorText(e));
-    return { ok: false };
-  } },
-  onBusy: b => {
-    $('dropzone').classList.toggle('busy', b);
-    $('romInput').disabled = b;
-    savedRomButton.disabled = b;
-  }, onWarning: e => console.warn(e) });
-async function restoreAndroidRom() {
-  const restored = await romMemory.restore();
-  if (!romReady) restartNotice(null);
-  if (!restored && !errorShown) {
-    status('Choose your ROM to start.');
-    androidHasSavedRom = false;
-    savedRomButton.hidden = true;
-  }
-}
-savedRomButton.addEventListener('click', () => void restoreAndroidRom().catch(e => console.warn(e)));
-`, 'saved ROM and busy handling');
-  replace("$('dropzone').hidden = name !== 'rom'; $('playerModes').hidden = name !== 'modes';",
-    "$('dropzone').hidden = name !== 'rom'; $('playerModes').hidden = name !== 'modes';\n  $('androidSavedRom').hidden = name !== 'rom' || !androidHasSavedRom;", 'saved ROM button visibility');
   replace("async function devRoms() {\n  await engineReady;", "async function devRoms() {\n  await ensureEngine();", 'development startup');
-  replace("else engineReady.then(() => romMemory.restore()).catch(() => {}).finally(() => { if (!romReady) restartNotice(null); });",
-    `else {
-  // Restore automatically only on a deliberate in-game restart. On a cold
-  // launch, reading the local record must not initialize GPU/WASM or import it.
-  let restarting = false;
-  try { restarting = !!sessionStorage.getItem(INTENT); } catch {}
-  if (restarting) void restoreAndroidRom().catch(e => { restartNotice(null); console.warn(e); });
-  else void androidRomStore.read().then(record => {
-    androidHasSavedRom = !!record?.blob?.size;
-    savedRomButton.hidden = !androidHasSavedRom || romReady || $('dropzone').hidden;
-  }).catch(e => console.warn(e));
-}`, 'cold launch vs internal restart');
   replace("stage = 'starting the race engine';", "stage = 'starting the race engine'; androidStage('race start');", 'race stage');
   return source;
 }
@@ -163,8 +124,6 @@ function patchAndroidHtml(source) {
             <small id="raceThermal"></small>
           </fieldset>
           <fieldset class="distance-options"><legend>Render scale (maximum)</legend>`, 'race graphics control');
-  source = replaceOnce(source, '<div class="rom-meta" id="romMeta"',
-    '<button id="androidSavedRom" class="ui-button ui-secondary" type="button" hidden>Use saved ROM</button>\n        <div class="rom-meta" id="romMeta"', 'saved ROM action');
   return replaceOnce(source, 'role="status">Preparing engine…</span>', 'role="status">Choose your ROM to start.</span>', 'initial status');
 }
 

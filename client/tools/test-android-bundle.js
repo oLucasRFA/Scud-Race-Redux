@@ -39,7 +39,7 @@ assert.match(read('ap/benchmark.js'), /benchStart/);
 assert.match(read('webgpu-renderer.js'), /raceProbe/);
 assert.match(html, /data-client-version="[^"]+"/);
 assert.doesNotMatch(html, /<script[^>]+coi-register\.js/);
-assert.match(html, /id="androidSavedRom"/);
+assert.doesNotMatch(html, /id="androidSavedRom"/);
 assert.match(html, /role="status">Choose your ROM to start\./);
 
 // The mobile toolbar must expose the Archipelago panel without relying on F9.
@@ -70,8 +70,11 @@ assert.ok(main.includes("const touchFullscreenButton = $('touchFullscreenBtn')")
 assert.ok(main.includes("touchFullscreenButton.hidden = !fullscreenAvailable"));
 assert.ok(main.includes("touchFullscreenButton.addEventListener('pointerup'"));
 assert.match(main, /async function importZip\(file\) \{\s*try \{ await ensureEngine\(\)/);
-assert.match(main, /if \(restarting\) void restoreAndroidRom\(\)/);
-assert.match(main, /else void androidRomStore\.read\(\)/);
+assert.match(main, /else void romMemory\.restore\(\)\.then/);
+assert.match(main, /ScudRedux\.chooseROM/);
+assert.match(read('ap/redux.js'), /this\.demoFields >= 42/);
+assert.match(touchUi, /panelEnabled\(\) && e\.key === 'F9'/);
+assert.doesNotMatch(read('ap/redux-menu.js'), /F9/);
 assert.doesNotMatch(main, /else engineReady\.then\(/);
 assert.match(main, /gpuTilegen: !params\.has\('cputile'\), adapter/);
 

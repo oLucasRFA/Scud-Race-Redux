@@ -36,6 +36,10 @@ function patchEngineWorker(src) {
 const INPUT_WRITE = 'if (this.input) this.input.write(heap, this.inputPtr);';
 function patchEngineHost(src) {
   return src.replace("{ name: 'scud-engine' }", "{ name: this.studio ? 'scud-studio' : 'scud-engine' }")
+    // Skip only presentation and waiting during hidden self-tests. Keep the
+    // normal upload path so the very first visible frame has all texture RAM.
+    .replace('draw(t) {', 'draw(t) { if (this.reduxWarmup) return;')
+    .replace('if (this.unpaced) { this.next = now;', 'if (!this.paused && (this.unpaced || this.reduxWarmup)) { this.next = now;')
     .replace(INPUT_WRITE, `if (this.input) {
       this.input.write(heap, this.inputPtr);
       window.ScudReduxRace?.filterInput?.(heap, this.inputPtr);

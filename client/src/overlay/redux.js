@@ -30,7 +30,7 @@
   let intent = null;
   try { intent = JSON.parse(sessionStorage.getItem('scud-intent') || 'null'); } catch {}
   const restart = !!intent;
-  let phase = 'intro';
+  let phase = 'rom';
   const shell = window.ScudRedux = {
     get phase() { return phase; },
     set phase(next) {
@@ -42,21 +42,101 @@
     mode: intent?.mode === 'ap' ? 'ap' : 'local',
     autoLaunch: intent?.view === 'single-start' && intent?.mode === 'local' && intent.autoLaunch === true,
     get demo() { return this.phase === 'attract' || this.phase === 'boot'; },
-    get blocking() { return this.demo || this.phase === 'intro' || this.phase === 'menu' || this.phase === 'studio'; },
+    get blocking() { return !['setup','play'].includes(phase); },
+    replaceROM: intent?.view === 'rom',
+    chooseROM(message = '') {
+      if (this.arcade || phase === 'error') return;
+      this.phase = 'rom';
+      host.hidden = load.hidden = false;
+      choose.hidden = false;
+      restore.hidden = !this.replaceROM;
+      notice.textContent = message || 'Choose your Scud Race Plus ZIP. The file stays on this device.';
+      choose.focus({preventScroll:true});
+    },
+    loading(text) {
+      host.hidden = load.hidden = false;
+      choose.hidden = restore.hidden = true;
+      notice.textContent = text;
+    },
+    failed() {
+      this.phase = 'error';
+      stopIntro();
+      host.hidden = true;
+      document.documentElement.classList.remove('redux-demo');
+    },
     ready(arcade, resuming) {
       this.arcade = arcade;
       this.profileShortcut?.();
-      if (resuming === 'redux-profile') { void boot(true); return; }
       if (resuming === 'redux-single' || resuming === 'redux-archipelago') {
-        this.phase = 'setup';
-        this.openRaceSetup?.(resuming === 'redux-archipelago' ? 'ap' : 'local');
+        load.hidden = true;
+        this.openRaceSetup?.(this.mode);
         return;
       }
-      if (resuming) { this.phase = resuming === 'entry' ? 'setup' : 'play'; return; }
-      if (this.phase === 'intro') this.onReady = boot;
-      else if (this.phase === 'rom') boot();
+      if (resuming === 'single-start') {
+        this.phase = 'starting';
+        this.loading('Starting race…');
+        return;
+      }
+      if (resuming && resuming !== 'redux-profile') {
+        host.hidden = load.hidden = true;
+        this.phase = 'setup';
+        return;
+      }
+      void boot(resuming === 'redux-profile');
+    },
+    // Called at a field boundary, after the engine has published RAM.
+    // The first demonstration starts at 5. Allow the black fade to end.
+    onField(h) {
+      const ram = window.ScudAP?.engine?.ram;
+      const state = ram && h.heap()[ram + 0x104004];
+      if (state === 5) this.demoFields = (this.demoFields || 0) + 1;
+      else this.demoFields = 0;
+      if (this.demoFields >= 42 || (state >= 6 && state <= 15)) {
+        h.reduxWarmup = false;
+        this.demoReady = true;
+        reveal();
+      } else if (h.fields > 2400) {
+        h.reduxWarmup = false;
+        h.setPaused(true);
+        this.loading('The arcade did not reach the demo.');
+        restore.hidden = false;
+        restore.textContent = 'RETRY';
+      }
+    },
+    dismissLoader() { load.hidden = true; host.hidden = true; }
+  };
+  const load = document.createElement('section');
+  load.id = 'load';
+  load.innerHTML = `<div><h1>SCUD RACE<span>REDUX</span></h1>
+    <button id="choose" hidden>CHOOSE ROM ZIP</button>
+    <p role="status" aria-live="polite">Loading…</p>
+    <button id="restore" hidden>USE SAVED ROM</button></div>`;
+  root.append(load);
+  const choose = load.querySelector('#choose'), restore = load.querySelector('#restore');
+  const notice = load.querySelector('p');
+  choose.onclick = () => document.getElementById('romInput').click();
+  restore.onclick = () => { sessionStorage.removeItem('scud-intent'); location.reload(); };
+  load.ondragover = e => e.preventDefault();
+  load.ondrop = e => {
+    e.preventDefault();
+    if (!choose.hidden && e.dataTransfer.files.length) {
+      const input = document.getElementById('romInput');
+      input.files = e.dataTransfer.files;
+      input.dispatchEvent(new Event('change'));
     }
   };
+  style.textContent += `
+    #load { position:absolute; inset:0; display:grid; place-items:center; text-align:center;
+      background:linear-gradient(120deg,#031230fa 8%,#091c43b5 65%,#b3411470),url('/ap/redux.webp') center/cover }
+    #load div { display:grid; justify-items:center; gap:3vh; width:min(88vw,640px) }
+    #load h1 { position:static; font-size:min(11vw,13vh,88px); margin-bottom:2vh }
+    #load p { margin:0; color:#e1edff; text-shadow:0 2px 4px black; font-size:clamp(13px,2.2vh,22px) }
+    #load button { padding:.8em 2em; background:#0b305d; border:2px solid #77bdff;
+      font:italic 900 clamp(14px,2.8vh,34px) Arial; color:white; cursor:pointer; transform:skew(-10deg) }
+    #load #choose { background:linear-gradient(175deg,#fff5a4,#ff9e17 64%,#ff7313); color:#091b3e; border-color:#fff4c4 }
+    #load button:focus-visible { outline:3px solid #fff; outline-offset:5px }
+    #load #choose[hidden] + p:before { content:''; display:block; width:100%; height:3px; margin:1em auto;
+      background:linear-gradient(90deg,transparent,#ff8c17,#fff,#ff8c17,transparent) }`;
   const prompt = document.createElement('button');
   prompt.id = 'start';
   prompt.textContent = 'PRESS START';
@@ -74,10 +154,19 @@
     }`;
   const demoCSS = document.createElement('style');
   demoCSS.textContent = 'html:not(.redux-ap) :is(#scudap-host,#scudap-touch-toggle), html.redux-demo :is(#touchControls,.fps,#scudap-host){display:none!important}';
+  // The port still owns the file input, device bindings and network lobby.
+  // No launcher surface may paint through the Redux shell, even on a reload.
+  demoCSS.textContent += `
+    #buildVersion, #projectSupport, #menuDialog .controls-guide, #playerModes, #restartNotice,
+    #overlay:not(:has(#settingsModal:not([hidden]),#singlePlayerPanel:not([hidden]),#multiplayerEntry:not([hidden]),#roomPanel:not([hidden]),#hostConsole:not([hidden]))),
+    #mainMenu > .rom-modal > :is(.modal-stripe,.edition,.game-logo,.message,.dropzone,.rom-meta,.launch-options,.first-run),
+    html.redux-demo .arcade-tools { display:none!important }
+    #errorNotice:not([hidden]) { z-index:2147483647!important }`;
   document.head.appendChild(demoCSS);
 
   let heldStart = false;
   function showDemo() {
+    load.hidden = true;
     shell.phase = 'attract';
     host.hidden = false;
     host.dataset.demo = '';
@@ -91,7 +180,7 @@
   }
   function checkStart() {
     if (!shell.demo) return;
-    if (!document.getElementById('errorNotice').hidden) { leaveDemo(); return; }
+    if (!document.getElementById('errorNotice').hidden) return;
     const down = startPressed();
     if (down && !heldStart) { enterMenu(); return; }
     heldStart = down;
@@ -115,42 +204,54 @@
     shell.arcade.resumeDemo();
     showDemo();
   };
+  let backToMenu = false;
+  function reveal() {
+    if (!shell.demoReady || !credits.hidden || phase !== 'boot') return;
+    shell.arcade.sound();
+    // The canvas receives the first real frame before the cover is removed.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (phase !== 'boot') return;
+      showDemo();
+      if (backToMenu) enterMenu();
+    }));
+  }
   async function boot(openMenu = false) {
     shell.phase = 'boot';
-    try {
-      await shell.arcade.start();
-      showDemo();
-      if (openMenu) enterMenu();
-    } catch (error) {
-      leaveDemo();
+    backToMenu = openMenu;
+    shell.loading('Starting arcade…');
+    if (!restart) {
+      credits.hidden = false;
+      load.hidden = true;
+      advance();
+      padSkip();
+    }
+    try { await shell.arcade.start(); }
+    catch (error) {
       console.error('[Redux] Arcade startup failed', error);
-      const status = document.getElementById('status');
-      status.textContent = 'Arcade startup failed. Reload to retry.';
+      shell.arcade.error(error);
     }
   }
   prompt.onclick = enterMenu;
   addEventListener('keydown', event => {
+    if (!credits.hidden && ['Enter','NumpadEnter','Space','Escape'].includes(event.code)) {
+      event.preventDefault(); event.stopImmediatePropagation(); finish(); return;
+    }
     if (!shell.demo || event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     if (!event.repeat && ['Enter','NumpadEnter','Space'].includes(event.code)) enterMenu();
   }, true);
   let timer, frame, step = 0;
-  function finish() {
-    if (shell.phase !== 'intro') return;
+  function stopIntro() {
     clearTimeout(timer);
     cancelAnimationFrame(frame);
-    removeEventListener('keydown', skip, true);
-    host.hidden = true;
-    shell.phase = 'rom';
-    root.querySelector('#credits')?.remove();
-    shell.onReady?.();
+    credits.hidden = true;
   }
-  function skip(e) {
-    if (!['Enter','NumpadEnter','Space','Escape'].includes(e.code)) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    finish();
+  function finish() {
+    if (credits.hidden) return;
+    stopIntro();
+    load.hidden = false;
+    reveal();
   }
   function advance() {
     if (step === cards.length) return finish();
@@ -169,7 +270,5 @@
   credits.innerHTML = '<div></div><button type="button">SKIP ›</button>';
   root.append(credits);
   credits.onclick = finish;
-  addEventListener('keydown', skip, true);
-  if (restart) finish();
-  else { advance(); padSkip(); }
+  credits.hidden = true;
 })();
