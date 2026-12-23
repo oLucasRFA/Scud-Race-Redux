@@ -19,7 +19,7 @@ async function run() {
     const page = await browser.newPage({viewport:landscape,hasTouch:true,isMobile:true,
       userAgent:'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/143.0 Mobile Safari/537.36'});
     const errors = [];
-    page.on('console',msg=>{if (/\[Replays\]/.test(msg.text())) console.log(msg.text());});
+    page.on('console',msg=>{if (/\[Replay/.test(msg.text())) console.log(msg.text());});
     page.on('pageerror',e=>{console.error(e);errors.push(e.message);});
     page.on('console',m=>{ if (/GPUValidationError|Uncaptured.*error/i.test(m.text())) errors.push(m.text()); });
     await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
@@ -34,9 +34,10 @@ async function run() {
       // Skip drawing transitions on software GPUs, without changing game
       // memory. Render at least the first driving frame and its replay.
       const timer=setInterval(()=>{
-        if (!window.__scud?.renderer) return;
+        const r=window.ScudRedux?.arcade?.studioRenderer();
+        if (!r) return;
         clearInterval(timer);
-        const r=__scud.renderer, render=r.render;
+        const render=r.render;
         window.replayPicture=async()=>{
           await r.device.queue.onSubmittedWorkDone();
           render.call(r,1);
@@ -44,7 +45,7 @@ async function run() {
         };
         r.render=function(...args) {
           const v=window.ScudRedux?.replays?.viewer;
-          const phase=v?v.cache?.frames[v.field-1]?.phase:phaseId();
+          const phase=v?v.cache?.frames[v.field-1]?.phase:window.__scud && phaseId();
           if (phase!==21 || window.drewRace) return;
           window.drewRace=true;
           return render.apply(r,args);
@@ -125,6 +126,7 @@ async function run() {
     console.log('Saved',entry);
     const data=await page.evaluate(ref=>ScudReplayStorage.read(ref),entry.ref);
     assert(await page.evaluate(()=>window.drewRace));
+    assert(entry.ref.name.includes(entry.driver) && entry.ref.name.includes(' - '));
     assert.equal(entry.mode,ap?'ap':'local');
     if (!ap && process.env.SCUDAP_TIMELAP) assert.equal(entry.rules.raceMode,2);
     if (ap) await page.evaluate(()=>ScudRedux.arcade.restartProfile());
@@ -145,6 +147,36 @@ async function run() {
       await page.locator('#libraryMessage').filter({hasText:/exported/i}).waitFor();
       assert.equal(exports,1);
     }
+    const cached=async label=>{
+      await page.evaluate(()=>window.libraryPage=true);
+      const badge=await page.locator('#badge').textContent();
+      console.log('Card',badge);
+      assert(badge.includes('Cached'));
+      const before=Date.now();
+      await tap('#watch');
+      await phase('watch');
+      const ms=Date.now()-before;
+      const info=await page.evaluate(async()=>{
+        const api=ScudRedux.replays, v=api.viewer;
+        api.pause();
+        const first=v.record.start+950;
+        api.seek(first);
+        while (v.goal!==null) await new Promise(requestAnimationFrame);
+        return {cached:!!v.cached,samePage:!!window.libraryPage,frames:v.cache.frames.length,
+          samples:v.cache.sound.length,models:v.cache.generations.size,stats:await navigator.storage.estimate()};
+      });
+      console.log(label,ms,'ms',info);
+      assert(info.cached && info.samePage && info.models>0);
+      assert.equal(info.frames,entry.fields);
+      assert(Math.abs(info.samples/44100-(entry.fields-entry.start)*.017385)<.25);
+      const picture=await page.evaluate(()=>window.replayPicture());
+      assert(picture.length>10000);
+      await tap('#libExit');
+      await phase('library');
+      await page.locator('.film').waitFor();
+      return picture;
+    };
+    const livePicture=await cached('Live index');
     await tap('#remove'); await tap('#keep');
     assert.equal(await page.locator('.film').count(),1);
     await tap('#remove'); await tap('#erase');
@@ -169,6 +201,7 @@ async function run() {
     const position=()=>page.evaluate(()=>ScudRedux.replays.viewer.field);
     const at=n=>until(n=>ScudRedux.replays.viewer.field===n && ScudRedux.replays.viewer.goal===null,n);
     const originField=await position();
+    assert(await page.evaluate(()=>!ScudRedux.replays.viewer.cached),'deleting a race clears its index');
     const index=await page.evaluate(()=>{
       const v=ScudRedux.replays.viewer;
       return {head:v.head,fields:v.record.fields,samples:v.cache.sound.length,
@@ -267,6 +300,11 @@ async function run() {
     await tap('#libExit');
     await phase('library');
     await page.locator('.film').waitFor();
+    // The first test presses Play immediately. Also measure the common
+    // case where the driver reads the race card before pressing Play.
+    await wait(1800);
+    const restored=await cached('Rebuilt index after 1.8 s selection');
+    assert(restored===livePicture,'live and reconstructed pictures must match');
     await page.keyboard.press('Escape');
     await phase('menu');
     assert.deepEqual(errors,[]);

@@ -58,6 +58,24 @@ function patch(file, source) {
       start: async () => { controls.enabled = false; await startSingle(); },
       playReplay: ref => restartRedux({view:'redux-replay',mode:'local',ref}),
       exitReplay: () => restartWith({view:'redux-return',mode:'local'}),
+      cachedReplay: async record => {
+        host.setPaused(true);
+        host.pendingDraw=false;
+        controls.enabled=false;
+        host.backupSaved=()=>{};
+        host.onError=()=>window.ScudRedux.replays.failed();
+        window.ScudReduxRace.activate(window.ScudReduxRace.normalize(record.rules));
+        window.ScudAP.garage?.previewReplay(record.paint);
+        renderer=host.renderer=renderer||probed;
+        applyDisplay();
+        $('overlay').hidden=true;
+        html.classList.remove('launcher-open');
+        html.classList.add('playing');
+        try { await audio.start(); } catch {}
+        audio.node?.disconnect();
+        window.__d2=window.__scud={host,renderer,controls,room,audio};
+        return host;
+      },
       startReplay: async record => {
         sessionKind='single';
         host.backupSaved=()=>{};

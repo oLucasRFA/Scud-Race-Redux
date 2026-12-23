@@ -32,7 +32,12 @@
         const db=open.result;
         const tx=db.transaction('files',op==='read'||op==='list'?'readonly':'readwrite');
         const s=tx.objectStore('files');
-        const r=op==='list'?s.getAllKeys():op==='read'?s.get(name):op==='write'?s.add(data,name):s.delete(name);
+        const r=op==='list'?s.getAllKeys():op==='read'||op==='rename'?s.get(name):op==='write'?s.add(data,name):s.delete(name);
+        if (op==='rename') r.onsuccess=()=>{
+          if (r.result!==data.text) return tx.abort();
+          s.add(data.text,data.to);
+          s.delete(name);
+        };
         tx.onabort=()=>reject(tx.error);
         tx.oncomplete=()=>resolve(r.result);
         db.close();
@@ -47,10 +52,9 @@
       localStorage.setItem('replay-prompted','1');
     } catch { /* The library exposes the folder picker again. */ }
   }
-  const filename=text=>'SRR-'+text.slice(5,37)+'.srr';
   async function store(text) {
-    const name=filename(text);
-    await codec.unpack(text);
+    const {record}=await codec.unpack(text);
+    const name=codec.filename(record,text);
     if (native) {
       try { await request('write',name,text); return true; }
       catch { /* Retry next time the library opens. */ }
@@ -86,6 +90,16 @@
       try {
         const text=await read(ref);
         const {record}=await codec.unpack(text);
+        // Migrate only untouched application-generated names. A conflict or
+        // a read-only provider leaves the old entry playable under its name.
+        if (ref.name==='SRR-'+text.slice(5,37)+'.srr') {
+          const to=codec.filename(record,text);
+          try {
+            if (ref.local) await local('rename',ref.name,{text,to});
+            else if (!await request('rename',ref.name,to)) throw Error('Rename unavailable');
+            ref.name=to;
+          } catch { /* keep the original reference */ }
+        }
         const {inputs,checks,deaths,network,...info}=record;
         items.push({...info,ref,hash:text.slice(5,69)});
       } catch { skipped++; }
@@ -104,9 +118,10 @@
     const {name}=item.ref;
     if (item.ref.local) await local('delete',name);
     else await request('delete',name);
+    await window.ScudReplayCache?.remove(item.hash);
   }
   async function share(item) {
-    const text=await verified(item), name=filename(text);
+    const text=await verified(item), name=codec.filename(item,text);
     if (native) return request('export',name,text);
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([text],{type:'application/octet-stream'}));

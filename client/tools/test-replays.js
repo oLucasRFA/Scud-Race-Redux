@@ -234,6 +234,16 @@ function soundTimeline() {
     assert.equal(head[1],total);
   }
   assert.equal(sound.length,total);
+  const live=new ScudReplayFrames(host,true).sound;
+  head[1]=total-128;
+  live.capture(heap,true,true,total-512);
+  assert.equal(live.length,512);
+  assert.equal(head[1],total-128,'live indexing must not advance the audio worklet cursor');
+  head[1]=total;
+  head[0]+=128;
+  live.capture(heap,true,true);
+  assert.equal(live.length,640);
+  assert.equal(head[1],total);
   context.state='suspended';
   assert.equal(sound.start(30,1000/60),false);
   context.state='running';
@@ -252,7 +262,31 @@ function soundTimeline() {
   sound.stop();
 }
 
+async function monitorRing() {
+  const window={};
+  require('node:vm').runInNewContext(await fs.readFile(path.join(__dirname,'../src/overlay/replay-cache.js'),'utf8'),
+    {window,SharedArrayBuffer,Int32Array,Atomics});
+  const heap=new Uint8Array(new SharedArrayBuffer(64));
+  const head=new Int32Array(heap.buffer,16,4);
+  const ring=new Int32Array(heap.buffer,32,8);
+  let output;
+  const monitor=window.ScudReplayCache.monitor({audioPtr:16,audio:{attach({buffer}){output=buffer;}}});
+  head[2]=8;
+  const live=new Int32Array(output,0,4), copy=new Int32Array(output,16);
+  for (const start of [6,32766,0xfffffffe]) {
+    head[1]=start;
+    head[0]=start+4;
+    for (let i=0;i<4;i++) ring[(start+i)&7]=i+5;
+    monitor(heap);
+    assert.equal(head[1],head[0]);
+    assert.equal(live[0],head[0]);
+    assert.equal(live[1],0,'a suspended worklet must not block recording');
+    for (let i=0;i<4;i++) assert.equal(copy[(start+i)&32767],i+5);
+  }
+}
+
 async function run() {
+  await monitorRing();
   await transport();
   soundTimeline();
   await finishAndIsolation();
@@ -300,7 +334,17 @@ async function run() {
     }
     await fs.writeFile(path.join(folder,'other.srr'),'other app');
     await assert.rejects(store.request(folder,'delete','other.srr'));
-    await store.request(folder,'delete',file);
+    const label=format.filename(record,raw);
+    assert.match(label,/^Beginner \(Night\) - Dodge Viper GTS-R - Pilot - \d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2} - [a-f0-9]{12}\.srr$/);
+    assert(!/[\\/:*?"<>|]/.test(format.filename({...record,driver:'P:/.*?<>|'},raw)));
+    await assert.rejects(store.request(folder,'rename',file,'other.srr'));
+    await store.request(folder,'write',label,raw);
+    await assert.rejects(store.request(folder,'rename',file,label));
+    assert.equal(await store.request(folder,'read',file),raw);
+    await store.request(folder,'delete',label);
+    await store.request(folder,'rename',file,label);
+    assert.equal(await store.request(folder,'read',label),raw);
+    await store.request(folder,'delete',label);
     assert.deepEqual((await store.request(folder,'list')).files,['other.srr']);
   } finally { await fs.rm(temp,{recursive:true,force:true}); }
   console.log('SRR round trip, compatibility, limits, portable paths and deletion passed.');

@@ -134,7 +134,21 @@
       return buffer;
     } finally { await stream.cancel().catch(()=>{}); }
   }
-  const api={Tape,pack,unpack,MAX_BYTES,MAX_FIELDS,ENGINE,LINK_LIMIT,compressLink,expandLink};
+  function filename(record,text) {
+    const {COURSES,CARS}=rules();
+    const title=(items,id)=>items.find(([key])=>key===id)[1];
+    // Keep names portable, even with long Unicode driver names. The suffix
+    // distinguishes different races with the same timestamp and settings.
+    const driver=Array.from(record.driver.normalize('NFC').replace(/[^\p{L}\p{M}\p{N} _-]+/gu,' ')
+      .trim().replace(/\s+/g,' ')).slice(0,32).join('') || 'Driver';
+    const d=new Date(record.date);
+    const pair=n=>String(n).padStart(2,'0');
+    const date=[d.getFullYear(),pair(d.getMonth()+1),pair(d.getDate())].join('-');
+    const time=[d.getHours(),d.getMinutes(),d.getSeconds()].map(pair).join('-');
+    const track=title(COURSES,record.course)+(record.rules.reverse && record.course!==4?' Reverse':'');
+    return [track,title(CARS,record.car),driver,date+' '+time,text.slice(5,17)].join(' - ')+'.srr';
+  }
+  const api={filename,Tape,pack,unpack,MAX_BYTES,MAX_FIELDS,ENGINE,LINK_LIMIT,compressLink,expandLink};
   if (node) module.exports=api;
   else root.ScudReplayFormat=api;
 })(globalThis);

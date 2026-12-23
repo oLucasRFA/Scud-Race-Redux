@@ -19,7 +19,14 @@
         const first=i++;
         while (i<this.pages.length && dirty(i)) i++;
         const block={n,first,data:new Blob([h.slice(ptr+first*PAGE,ptr+i*PAGE)])};
-        for (let j=first;j<i;j++) this.pages[j].push(block);
+        this.onblock?.(block);
+        if (!this.live) this.add(block);
+      }
+    }
+    add(block) {
+      const end=block.first+(block.length??block.data.size)/PAGE;
+      for (let j=block.first;j<end;j++) {
+        this.pages[j].push(block);
       }
     }
     version(page,n) {
@@ -38,7 +45,8 @@
         if (!block || block===this.version(page,from)) { i++; continue; }
         const first=i++;
         while (i<this.pages.length && this.version(this.pages[i],to)===block) i++;
-        const data=block.data.slice((first-block.first)*PAGE,(i-block.first)*PAGE);
+        const offset=block.offset||0;
+        const data=(block.batch||block.data).slice(offset+(first-block.first)*PAGE,offset+(i-block.first)*PAGE);
         writes.push(data.arrayBuffer().then(bytes=>()=>this.upload(first,bytes)));
       }
       return Promise.all(writes);
@@ -93,7 +101,7 @@
   let worker,sequence=0,draining=false;
   function finishCompression() {
     worker?.terminate();
-    worker=null;
+    worker=undefined;
     for (const resolve of pending.values()) resolve(null);
     pending.clear();
   }
@@ -102,6 +110,7 @@
     if (typeof CompressionStream==='undefined' || typeof DecompressionStream==='undefined') return {raw};
     if (worker===undefined && script) {
       try {
+        draining=false;
         worker=new Worker(script);
         worker.onmessage=({data:{id,blob}})=>{
           pending.get(id)?.(blob);
@@ -119,6 +128,11 @@
     return {data:data.catch(()=>null).then(blob=>blob?{blob}:{raw})};
   }
   async function expand(entry) {
+    if (entry.batch) {
+      const {offset,length,compressed}=entry.part;
+      const data=entry.batch.slice(offset,offset+length);
+      entry=compressed?{blob:data}:{raw:data};
+    }
     const {raw,blob}=entry.data?await entry.data:entry;
     return raw?raw.arrayBuffer():
       new Response(blob.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
@@ -149,12 +163,16 @@
       this.length=0;
       this.sources=new Set();
     }
-    capture(h,keep) {
+    capture(h,keep,live=false,previous) {
       const p=this.host.audioPtr;
       if (!p) return;
       const head=new Int32Array(h.buffer,p,4), end=Atomics.load(head,0), size=head[2];
       if (!size) return;
-      let count=Math.min(size,(end-Atomics.load(head,1))>>>0);
+      // Live capture has a private cursor. The monitor acknowledges
+      // these samples after copying them into the worklet's ring.
+      const read=live?(this.cursor??previous??end):Atomics.load(head,1);
+      this.cursor=end;
+      let count=Math.min(size,(end-read)>>>0);
       if (keep && count) {
         const ring=new Int16Array(h.buffer,p+16,size*2);
         while (count) {
@@ -167,7 +185,7 @@
           this.length+=amount;
         }
       }
-      Atomics.store(head,1,end);
+      if (!live) Atomics.store(head,1,end);
     }
     stop() {
       for (const src of this.sources) {
@@ -224,8 +242,9 @@
   }
 
   class ReplayFrames {
-    constructor(host) {
+    constructor(host,live=false) {
       this.host=host;
+      this.live=live;
       this.frames=[];
       this.sound=new ReplaySound(host);
       this.decoded=new Map();
@@ -238,9 +257,39 @@
         r.tilePending=true;
       });
     }
-    capture(n,h,packet,phase,car,start) {
+    // Install the saved renderer state without booting another cabinet.
+    hydrate(data,start) {
+      const r=this.host.renderer;
+      data.frames.forEach((frame,i)=>{ this.frames[start+i]=frame; });
+      for (const {surface,...block} of data.changes) this[surface].add(block);
+      this.sound.length=data.length;
+      for (let i=0;i<data.audio.length;i+=RATE*2) this.sound.blocks.push(data.audio.subarray(i,i+RATE*2));
+      for (const {generation,uploaded,bytes} of data.buffers) {
+        const statics=r.makeBuffer('statics',Math.max(256,bytes.byteLength),
+          GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC);
+        // Match the renderer's normal 65,536-vertex transfers.
+        const step=65536*96;
+        for (let i=0;i<bytes.byteLength;i+=step) {
+          r.device.queue.writeBuffer(statics,i,bytes,i,Math.min(step,bytes.byteLength-i));
+        }
+        this.generations.set(generation,{generation,uploaded,statics});
+      }
+      if (data.sheet) r.setSecretSheet(data.sheet,0);
+      // Generation numbers are local to a cabinet. Never reuse an attract
+      // mode buffer just because it happened to have the same number.
+      r.pull.statics?.destroy();
+      Object.assign(r.pull,{generation:-1,statics:null,uploaded:0,group:null,resetFrom:undefined});
+    }
+    capture(n,h,packet,phase,car,start,models) {
       const u=new Uint32Array(h.buffer,packet,WORDS), r=this.host.renderer;
-      this.sound.capture(h,n>=start);
+      this.sound.capture(h,n>=start,this.live,models?.previous);
+      if (n===start && models) {
+        this.writer=new window.ScudReplayCache.Writer(start,this.host);
+        for (const name of ['texture','tiles']) {
+          this[name].live=this.live;
+          this[name].onblock=block=>this.writer.page(name,block);
+        }
+      }
       if (n<start) {
         // A repeated first picture can refer to geometry from the previous field.
         if (u[24] && n>=start-4) this.geometry=scene(h,u);
@@ -248,7 +297,7 @@
       }
       const first=this.at===undefined;
       if (u[24]) {
-        if (u[29] && r.pull.generation!==u[38] && !first) {
+        if (!this.live && u[29] && r.pull.generation!==u[38] && !first) {
           this.rememberModels();
           // The normal upload destroys the old buffer at a generation change.
           r.pull.statics=null;
@@ -263,9 +312,11 @@
       }
       const vp=new Float32Array(h.buffer,u[4],u[3]*56).slice();
       const f=new Float32Array(h.buffer,packet,28);
-      this.frames[n]={geometry:this.geometry,layers:this.layers,phase,car,
+      const frame={geometry:this.geometry,layers:this.layers,phase,car,
         state:{viewports:vp,scrollFog:Array.from(f.subarray(15,19)),scrollVp:Array.from(f.subarray(19,23)),
           flags:{clipHud:u[11],menuFill:u[12],pictureFill:u[13],backExtended:u[14],scrollFull:u[23]}}};
+      if (models) this.writer?.add(frame,models);
+      if (!this.live) this.frames[n]=frame;
       this.at=n;
     }
     finish() {
@@ -296,7 +347,7 @@
       const [bytes,texture,tiles,layers]=await Promise.all([
         frame.geometry && frame.geometry!==this.presented && this.decode(n),
         this.texture.diff(this.at,n),this.tiles.diff(this.at,n),
-        frame.layers && frame.layers!==this.frames[this.at].layers && Promise.all(frame.layers.map(expand))
+        frame.layers && frame.layers!==this.frames[this.at]?.layers && Promise.all(frame.layers.map(expand))
       ]);
       // Commit synchronously, only after the caller checks the seek is current.
       return ()=>{

@@ -95,7 +95,7 @@ function main() {
   const { file: htmlFile, source: originalHtml } = read('index.html');
   let html = patchAndroidHtml(patchReduxRaceHtml(patchBuildVersionHtml(originalHtml, VERSION)));
   const injected = [
-    `<script src="/ap/redux-profiles.js"></script><script src="/ap/redux-race.js"></script><script src="/ap/redux.js"></script><script src="/ap/redux-menu.js"></script><script src="/ap/redux-panels.js"></script><script src="/ap/replay-format.js"></script><script src="/ap/replay-storage.js"></script><script src="/ap/replay-frames.js"></script><script src="/ap/replay-camera.js"></script><script src="/ap/redux-replays.js"></script><script src="/ap/replay-library.js"></script><script src="/ap/ap-inject.js" data-client-version="${VERSION}"></script><script defer src="/ap/race-profiles.js"></script>`,
+    `<script src="/ap/redux-profiles.js"></script><script src="/ap/redux-race.js"></script><script src="/ap/redux.js"></script><script src="/ap/redux-menu.js"></script><script src="/ap/redux-panels.js"></script><script src="/ap/replay-format.js"></script><script src="/ap/replay-storage.js"></script><script src="/ap/replay-cache.js"></script><script src="/ap/replay-frames.js"></script><script src="/ap/replay-camera.js"></script><script src="/ap/redux-replays.js"></script><script src="/ap/replay-library.js"></script><script src="/ap/ap-inject.js" data-client-version="${VERSION}"></script><script defer src="/ap/race-profiles.js"></script>`,
     '<link rel="stylesheet" href="/ap/menu.css">',
     '<style id="scudap-build-version-style">#buildVersion time{display:none!important}</style>',
   ].join('\n');

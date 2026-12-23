@@ -3,7 +3,14 @@
   const shell=window.ScudRedux, format=window.ScudReplayFormat, storage=window.ScudReplayStorage;
   const tape=new format.Tape(), deaths=[];
   let session, armed=false, rolling, active, last, stopped=false, write=Promise.resolve();
-  let viewer=null,network,linkBuffer;
+  let viewer=null,network,linkBuffer,models,live;
+  const disk=window.ScudReplayCache;
+  function cacheFailure(error) {
+    console.warn('[Replay cache]',error);
+    (live||viewer?.cache)?.writer?.fail(error);
+    live=null;
+    models=null;
+  }
   // Sample while the worker is waiting. Do not base anything on RAF, wall
   // time, frame skips, the UI poll rate or how long the pause menu is open.
   const phaseOf=(h,b)=>h[b+0x104004];
@@ -17,7 +24,9 @@
   }
   function save(result) {
     if (!active) return;
-    const record=active;
+    const record=active, index=live;
+    index?.finish();
+    live=null;
     delete record.finishAt;
     active=null;
     armed=false;
@@ -26,14 +35,16 @@
     const size=linkBuffer && Atomics.load(new Int32Array(linkBuffer,0,1),0);
     write=write.then(async()=>{
       if (network) record.network={...network,size,blocks:await format.compressLink(linkBuffer,size)};
-      const saved=await storage.store(await format.pack(record));
+      const text=await format.pack(record);
+      const saved=await storage.store(text);
+      if (index?.writer) await index.writer.save(text.slice(5,69),record,index.sound);
       if (!saved) sessionStorage.setItem('srr-warning','Replay saved locally. Choose a writable folder in Replays.');
     }).catch(error=>{
       console.warn('[Replays] Could not save',error);
       sessionStorage.setItem('srr-warning','Replay could not be saved. Check free space.');
     });
   }
-  function record(h,p,b) {
+  function record(host,h,p,b,packet) {
     const n=tape.fields;
     if (!tape.push(h,p)) {
       save('retired');
@@ -55,6 +66,12 @@
         window.ScudAPPaint.paintCode(car-4,ap.garage.design(car-4)):null;
       active={date:Date.now(),driver:window.ScudReduxProfiles.current().name,mode:network?'link':shell.mode,
         rules,start:rolling??n,course,car,gear,paint,place:0,laps:0,splits:[],ticks:0,checks:[]};
+    }
+    if (models && !live?.writer?.failed && (active || rolling!=null)) {
+      try {
+        live??=new window.ScudReplayFrames(host,true);
+        live.capture(n,h,packet,phase,active?.car,active?.start??rolling,models);
+      } catch (error) { cacheFailure(error); }
     }
     if (!active) return;
     if (!last) last=[0,0];
@@ -78,7 +95,7 @@
     // Linked cabinets synchronize their results in 30/31 before Time Up.
     else if (phase!==21 && !(network && (phase===30 || phase===31))) save('retired');
   }
-  // Simulate and verify the SRR once before enabling the timeline. The cabinet
+  // For a cache miss, simulate and verify the SRR once before enabling the timeline. The cabinet
   // stays parked at the last field. Only presentation moves during playback.
   const COMPLETE='Replay complete';
   function stop(v) {
@@ -91,6 +108,7 @@
     const v=viewer;
     stop(v);
     v.cache?.finish();
+    if (reason!==COMPLETE && v.cache?.writer && v.head<v.target) v.cache.writer.cancel();
     v.host?.setPaused(true);
     v.ended=reason;
     v.paused=true;
@@ -157,6 +175,11 @@
       else start(v);
     } catch (error) {
       if (request!==v.request) return;
+      if (v.cached) {
+        stop(v);
+        await disk.remove(v.hash);
+        return shell.arcade.playReplay(v.ref);
+      }
       console.warn('[Replays]',error);
       end('Replay interrupted');
     }
@@ -211,7 +234,7 @@
     if (host.renderer && packet!=null) {
       host.renderer.replayCamera=v.camera;
       v.cache??=new window.ScudReplayFrames(host);
-      v.cache.capture(n,h,packet,phaseOf(h,b),r.car,r.start);
+      v.cache.capture(n,h,packet,phaseOf(h,b),r.car,r.start,models);
     }
     v.field=n+1;
     if (n!==v.target) {
@@ -221,6 +244,7 @@
     host.setPaused(true);
     if (!v.cache?.frames.length) return end(COMPLETE); // headless verification
     v.cache.finish();
+    if (v.cache.writer) write=v.cache.writer.save(v.hash,r,v.cache.sound);
     // EngineHost still has to upload this packet and acknowledge its models.
     v.goal=r.start;
     const request=v.request;
@@ -228,14 +252,50 @@
       if (request===v.request) void restore(v,r.start,request);
     });
   }
+  function createViewer(record,ref,hash) {
+    return {record,ref,hash,field:0,head:-1,check:0,death:0,paused:false,
+      goal:null,held:false,request:0,target:record.fields-1,camera:new window.ScudReplayCamera()};
+  }
+  // A hit can use the renderer that already passed the WebGPU probe. Avoid
+  // restarting the page, reading the ROM again or starting an engine worker.
+  async function open(ref) {
+    shell.loading('Opening replay…');
+    await write;
+    let hash;
+    try {
+      const text=await storage.read(ref);
+      const {record}=await format.unpack(text);
+      hash=text.slice(5,69);
+      const data=await disk?.load(hash,record,shell.arcade.studioRenderer());
+      if (data) {
+        shell.phase='replay-load';
+        const v=viewer=createViewer(record,ref,hash);
+        v.cached=true;
+        v.host=await shell.arcade.cachedReplay(record);
+        v.host.fieldMs=data.ms;
+        v.host.renderer.replayCamera=v.camera;
+        v.cache=new window.ScudReplayFrames(v.host);
+        v.cache.hydrate(data,record.start);
+        v.head=v.target;
+        v.goal=record.start;
+        api.ui?.watch(v);
+        return restore(v,record.start,v.request);
+      }
+    } catch (error) {
+      console.warn('[Replay cache] Rebuilding',error);
+      if (hash) await disk?.remove(hash);
+    }
+    return shell.arcade.playReplay(ref);
+  }
   async function watch(ref) {
     shell.phase='replay-load';
     shell.loading('Opening replay…');
     try {
-      const {record,next}=await format.unpack(await storage.read(ref));
+      const text=await storage.read(ref);
+      const {record,next}=await format.unpack(text);
       if (record.network) linkBuffer=await format.expandLink(record.network);
-      viewer={record,next,ref,field:0,head:-1,check:0,death:0,paused:false,
-        goal:null,held:false,request:0,target:record.fields-1,camera:new window.ScudReplayCamera()};
+      viewer=createViewer(record,ref,text.slice(5,69));
+      viewer.next=next;
       api.ui?.watch(viewer);
       await shell.arcade.startReplay(record);
     } catch (error) {
@@ -264,21 +324,28 @@
     },
     get watching() { return !!viewer; },
     get viewer() { return viewer; },
-    pause,seek,step,hold,watch,
-    close() { if (viewer) stop(viewer); },
+    pause,seek,step,hold,watch,open,
+    close() { if (viewer) stop(viewer); return write; },
     failed() { if (viewer) end('Replay interrupted'); },
     death() { if (active && deaths.length<256) deaths.push(tape.fields); },
     flush() {
       stopped=true;
+      if (!active) live?.writer?.cancel();
       save(active?.finishAt!=null?'finish':'retired');
       return write;
     },
     field(host,h,p,packet) {
       if (stopped || (!session && !viewer)) return;
+      if (disk && host.renderer && packet!=null && !viewer?.cached && models!==null) {
+        try {
+          models??=new disk.Models();
+          models.observe(host,h,packet);
+        } catch (error) { cacheFailure(error); }
+      }
       const ram=window.ScudAP.engine.ram;
       try {
         if (viewer) play(host,h,p,ram,packet);
-        else record(h,p,ram);
+        else record(host,h,p,ram,packet);
       } catch (error) {
         console.warn('[Replays]',error);
         if (viewer) end('Replay interrupted');

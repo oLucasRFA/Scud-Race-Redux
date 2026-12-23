@@ -84,7 +84,7 @@ final class ReplayStore {
                 intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
                     .addFlags(GRANTS | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
             } else {
-                validate(r);
+                validate(r.name,r.data);
                 intent = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                     .setType(MIME).putExtra(Intent.EXTRA_TITLE,r.name);
             }
@@ -145,9 +145,9 @@ final class ReplayStore {
         }
     }
 
-    private static void validate(Request r) throws IOException {
-        if (!r.name.matches("SRR-[a-f0-9]{32}\\.srr") || !r.data.startsWith("SRR1\n") ||
-            r.data.getBytes(StandardCharsets.UTF_8).length > LIMIT) throw new IOException();
+    private static void validate(String name, String data) throws IOException {
+        if (!name.matches("(?:SRR-[a-f0-9]{32}|[A-Za-z][\\p{L}\\p{M}\\p{N} ()_-]{1,220} - [a-f0-9]{12})\\.srr") || !data.startsWith("SRR1\n") ||
+            data.getBytes(StandardCharsets.UTF_8).length > LIMIT) throw new IOException();
     }
 
     private Object execute(Request r) throws Exception {
@@ -159,7 +159,7 @@ final class ReplayStore {
         }
         if (folder == null) throw new IOException();
         if (r.op.equals("write")) {
-            validate(r);
+            validate(r.name,r.data);
             scan(folder);
             if (files.containsKey(r.name)) throw new IOException();
             Uri parent = DocumentsContract.buildDocumentUriUsingTree(folder,DocumentsContract.getTreeDocumentId(folder));
@@ -174,6 +174,19 @@ final class ReplayStore {
         Uri target = files.get(r.name);
         if (target == null) throw new IOException();
         if (r.op.equals("read")) return read(target);
+        if (r.op.equals("rename")) {
+            String text = read(target);
+            validate(r.data,text);
+            if (text.length() < 70 || !r.name.equals("SRR-" + text.substring(5,37) + ".srr") ||
+                    !r.data.endsWith(" - " + text.substring(5,17) + ".srr")) throw new IOException();
+            scan(folder);
+            if (files.containsKey(r.data)) throw new IOException();
+            Uri renamed = DocumentsContract.renameDocument(resolver,target,r.data);
+            if (renamed == null) throw new IOException();
+            files.remove(r.name);
+            files.put(r.data,renamed);
+            return true;
+        }
         if (r.op.equals("delete") && read(target).startsWith("SRR1\n") &&
                 DocumentsContract.deleteDocument(resolver,target)) {
             files.remove(r.name);

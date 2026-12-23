@@ -78,6 +78,7 @@
   function choose(i,move=false) {
     index=i;
     const r=selected();
+    window.ScudReplayCache.prime(r,shell.arcade.studioRenderer());
     const rows=$('filmList').children;
     for (let j=0;j<rows.length;j++) rows[j].setAttribute('aria-current',j===i);
     $('commands').hidden=!r;
@@ -96,6 +97,7 @@
     $('track').textContent=course(r);
     $('vehicle').textContent=car(r);
     $('badge').textContent=mode(r)+'  /  '+(r.rules.reverse && r.course!==4?'Reverse':'Forward');
+    $('badge').textContent+=r.cacheBytes?'  /  Cached · '+Math.ceil(r.cacheBytes/1048576)+' MiB':'  /  Not cached';
     const details=[
       ['Driver',r.driver+'  ·  P'+r.rules.playerNumber],
       ['Setup',(r.gear?'Manual':'Automatic')+'  /  '+(r.paint && !r.paint.endsWith('-STOCK-STOCK')?'GT Studio':'Factory')],
@@ -129,7 +131,9 @@
   }
   async function refresh(text='',hash) {
     const result=await storage.list();
+    const sizes=await window.ScudReplayCache.sizes();
     items=result.items;
+    for (const item of items) item.cacheBytes=sizes.get(item.hash);
     $('destination').textContent=result.folder;
     $('destination').title=result.folder;
     render(hash);
@@ -162,6 +166,7 @@
   $('libBack').onclick=()=>{
     if (busy) return;
     lib.hidden=true;
+    window.ScudReplayCache.prime();
     cancelAnimationFrame(frame);
     shell.openMenu();
   };
@@ -194,7 +199,7 @@
     shell.phase='launcher';
     lib.hidden=true;
     window.ScudAP?.client?.disconnect?.();
-    void shell.arcade.playReplay(selected().ref);
+    void api.open(selected().ref);
   };
   $('share').onclick=()=>run(async()=>{
     if (await storage.share(selected())) message('Replay exported.');
@@ -304,9 +309,9 @@
   $('libExit').onclick=()=>{
     shell.phase='launcher';
     cancelHold();
-    api.close();
     player.hidden=true;
-    shell.arcade.exitReplay();
+    shell.loading('Returning to library…');
+    void api.close().finally(()=>shell.arcade.exitReplay());
   };
   $('toggle').onclick=()=>{
     const v=api.viewer;

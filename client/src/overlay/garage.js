@@ -74,7 +74,7 @@
     let model = -1;
     if (!showroom) {
       const ram = ScudAP.engine?.ram;
-      if (!ram || u[32] < 20) return;
+      if ((!ram && !heap.replay) || u[32] < 20) return;
       const stage = heap.replay?.phase ?? heap[ram + 0x104004];
       model = (heap.replay?.car ?? heap[ram + 0x104f47]) - 4;
       if (stage < 19 || stage > 23 || !paintColors[model]) return;
