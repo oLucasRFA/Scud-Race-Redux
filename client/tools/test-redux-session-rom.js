@@ -46,6 +46,9 @@ async function run() {
     await page.goto(origin+'/?noaudio=1&vsync=0');
     await page.locator('#choose').waitFor({state:'visible'});
     assert(!await page.locator('#overlay').isVisible());
+    await page.setInputFiles('#romInput',{name:'invalid.zip',mimeType:'application/zip',buffer:Buffer.from('bad')});
+    await page.locator('#load p').filter({hasText:/ZIP|missing/i}).waitFor({state:'visible'});
+    await page.locator('#choose').waitFor({state:'visible'});
     await page.setInputFiles('#romInput',path.resolve(file));
     await phase('attract');
     const demo=await page.evaluate(()=>arcadeState());
@@ -73,8 +76,11 @@ async function run() {
     await page.getByText('Edit on game screen',{exact:true}).tap();
     await page.locator('.touch-layout-bar').waitFor({state:'visible'});
     await page.evaluate(()=>ScudRedux.back());
-    await tap('#settingsBack');
+    await page.locator('.touch-layout-bar').waitFor({state:'hidden'});
+    await wait(120);
+    await page.evaluate(()=>Object.assign(testPad.buttons[1],{pressed:true,value:1}));
     await phase('options');
+    await page.evaluate(()=>Object.assign(testPad.buttons[1],{pressed:false,value:0}));
     await tap('#pitBack');
     assert.equal(await frozen(),selector);
     console.log('Local selection and Options frozen at field',selector);

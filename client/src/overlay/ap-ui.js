@@ -530,7 +530,9 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
     toggle(force, options = {}) {
       const open = typeof force === 'boolean' ? force : !panel.classList.contains('open');
       if (open && !panelEnabled()) return;
+      const wasOpen = panel.classList.contains('open');
       panel.classList.toggle('open', open);
+      if (wasOpen && !open) document.dispatchEvent(new Event('reduxapclosed'));
       syncTouchToggleButton(open);
       if (open) {
         ui.refresh();

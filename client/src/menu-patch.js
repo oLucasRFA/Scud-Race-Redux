@@ -65,6 +65,7 @@ function patch(file, source) {
       resume: resumeGame,
       canResume: () => started && !outOfRace && sessionKind === 'single',
       save: requestSave,
+      replaceROM: () => restartRedux({ view: 'rom', mode: 'local' }),
       restartProfile: () => restartRedux({ view: 'redux-profile', mode: 'local' }),
       restartMode: mode => restartRedux({ view: mode === 'ap' ? 'redux-archipelago' : 'redux-single', mode }),
       deleteCabinets: async profile => {
@@ -148,6 +149,16 @@ async function launchRedux(options) {
     replace("isOpen: () => !$('overlay').hidden,", "isOpen: () => !window.ScudRedux?.blocking && !$('overlay').hidden,");
     replace("function view(name) {", `function view(name) {
   if (name === 'modes') window.ScudRedux?.onModes?.();`);
+    // The linked lobby also exposes the settings shortcut. Only open the
+    // lower-level binding editor when Redux requests a specific device page.
+    replace("$('settingsBtn').addEventListener('click', () => {", `$('settingsBtn').addEventListener('click', () => {
+  if (window.ScudRedux?.phase === 'setup') {
+    window.ScudRedux.panels.options(undefined, false, 0, 0, () => {
+      window.ScudRedux.phase = 'setup';
+      $('settingsBtn').focus({preventScroll:true});
+    });
+    return;
+  }`);
     replace("if (focus) $('settingsBtn').focus();", `if (focus) {
     if (window.ScudRedux?.returnBindings) {
       const back = window.ScudRedux.returnBindings;
@@ -162,6 +173,11 @@ async function launchRedux(options) {
     if (started) { e.preventDefault(); $('overlay').hidden`);
     // Device layout editing may expose the frozen canvas, never resume the cabinet.
     replace("html.classList.remove('launcher-open');\n    host.setPaused(false);", "html.classList.remove('launcher-open');");
+    replace("const now = performance.now(), devices = connectedDevices();", `const now = performance.now(), devices = connectedDevices();
+  if (visible && window.ScudRedux?.phase === 'bindings') {
+    const capturing = controllerControls.isListening() || keyboardControls.isListening() || wheelControls.isListening();
+    window.ScudRedux.bindingBack(navigationGamepad(), capturing);
+  }`);
     replace("menuControls?.update(now); gamepadHome.update();",
       "menuControls?.update(now); gamepadHome.update(); window.ScudRedux?.padPause(navigationGamepad());");
     replace("function openMenu() {", `function openMenu() {

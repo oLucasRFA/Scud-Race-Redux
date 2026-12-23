@@ -193,11 +193,17 @@
   }
   // The port remains the single source of truth for preferences, bindings
   // and renderer updates. Route each adjustment through its normal events.
-  function options(device,fromPause=false,tab=0,selected=0) {
+  let bindingDown;
+  shell.bindingBack=(pad,capturing)=>{
+    const down=!!pad?.buttons[1]?.pressed;
+    if (down && bindingDown===false && !capturing) shell.back();
+    bindingDown=down;
+  };
+  function options(device,fromPause=false,tab=0,selected=0,returnToLobby) {
     const element=id=>document.getElementById(id);
     const by=selector=>document.querySelector(selector);
     const classic=()=>element('displayClassic').checked;
-    const done=()=>{ leave(); if (fromPause) pause(source,1); else shell.openMenu(); };
+    const done=()=>{ leave(); if (returnToLobby) returnToLobby(); else if (fromPause) pause(source,1); else shell.openMenu(); };
     device=open('options','Options',device,done);
     const settings=(id,label,tip,ctrl,read,step,disabled)=>({
       id,label,tip,icon:'tune',value:read,adjust:step,disabled:()=>ctrl.disabled || disabled?.()
@@ -229,7 +235,8 @@
       return {id,icon,label,tip,run:()=>{
         leave();
         shell.phase='bindings';
-        shell.returnBindings=()=>options(source,fromPause,tab,cursor);
+        bindingDown=undefined;
+        shell.returnBindings=()=>options(source,fromPause,tab,cursor,returnToLobby);
         element('settingsTitle').textContent=label;
         element('settingsBtn').click();
         element(id+'Tab').click();
@@ -274,7 +281,7 @@
     ];
     if (shell.mode==='ap' && element('raceHaptics')) pages[3][2].splice(2,0,
       toggle('raceHaptics','Race haptics','Vibrate the device on Archipelago race events.'));
-    if (!fromPause) pages.push(['Driver','driver',[
+    if (!fromPause && !returnToLobby) pages.push(['Driver','driver',[
       {id:'profiles',label:'Local profiles',icon:'driver',tip:'Switch drivers, rename a profile or review your records.',run:shell.openProfiles}
     ]]);
     function show(n,index=0) {
@@ -326,7 +333,11 @@
     const x=pad?.axes[0]||0,y=pad?.axes[1]||0;
     const key=pressed(1)?'back':pressed(9)?'start':pressed(0)?'accept':pressed(4)?'prev':pressed(5)?'next':
       pressed(12)||y<-.65?'up':pressed(13)||y>.65?'down':pressed(14)||x<-.65?'left':pressed(15)||x>.65?'right':null;
-    if (connectionOpen()) { held=key; return; }
+    if (connectionOpen()) {
+      if (held===null && key==='back') shell.back();
+      held=key;
+      return;
+    }
     const repeat=key===held && ['up','down','left','right'].includes(key) && time>=again;
     if (key && (held===null || repeat)) {
       again=time+(repeat?115:380);
@@ -336,6 +347,9 @@
     }
     held=key;
   }
+  document.addEventListener('reduxapclosed',()=>{
+    if (shell.phase==='race' && shell.apPanel) update();
+  });
   root.getElementById('profiles').addEventListener('close',()=>{
     if (shell.phase==='options') $('header span').textContent=window.ScudReduxProfiles.current().name;
   });

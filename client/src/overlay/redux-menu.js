@@ -157,7 +157,7 @@
   change.onclick = () => {
     hide();
     shell.phase = 'rom';
-    $('changeROM').click();
+    void shell.arcade.replaceROM();
   };
   back.onclick = returnToArcade;
   root.getElementById('cancel').onclick = () => dialog.close();
