@@ -340,14 +340,13 @@
     }
     if (!visible() || e.altKey || e.ctrlKey || e.metaKey) return;
     const key = {ArrowDown:1,ArrowUp:-1,ArrowLeft:-1,ArrowRight:1,Escape:'back',
-      Enter:'select',NumpadEnter:'select',Space:'select',F9:'ap',KeyP:'profiles'}[e.code];
+      Enter:'select',NumpadEnter:'select',Space:'select',KeyP:'profiles'}[e.code];
     if (!key) return;
     e.stopImmediatePropagation();
     e.preventDefault();
     hints('keyboard');
     if (e.repeat && typeof key !== 'number') return;
     if (key === 'profiles') { if (!dialog.open) openProfiles(); }
-    else if (key === 'ap') { if (!dialog.open) { select(5); activate(); } }
     else if (key === 'select' && !dialog.open && [change, back, profileButton].includes(root.activeElement)) root.activeElement.click();
     else action(key);
   }, true);

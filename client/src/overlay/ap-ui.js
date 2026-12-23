@@ -18,6 +18,7 @@
   const game = ScudAP.game;
   const LS = (window.ScudReduxProfiles?.storage || window.localStorage);
 
+  const panelEnabled = () => !window.ScudRedux || window.ScudRedux.apPanel;
   const host = document.createElement('div');
   host.id = 'scudap-host';
   const root = host.attachShadow({ mode: 'open' });
@@ -268,7 +269,7 @@
 <div class="toasts" aria-live="polite"></div>
 <div id="cardLocks" hidden></div>
 <aside id="selection" hidden></aside>
-<div class="hint">F9 · Archipelago</div>
+${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago</div>'}
 <section class="panel" role="dialog" aria-label="Archipelago panel">
   <header class="panel-header">
     <div class="brand-mark"><img src="/ap/arcade-wheel.png" alt="Scud Race Plus application icon"></div>
@@ -528,6 +529,7 @@
     },
     toggle(force, options = {}) {
       const open = typeof force === 'boolean' ? force : !panel.classList.contains('open');
+      if (open && !panelEnabled()) return;
       panel.classList.toggle('open', open);
       syncTouchToggleButton(open);
       if (open) {
@@ -578,6 +580,7 @@
   }
 
   function mountTouchToggleButton() {
+    if (window.ScudRedux?.mode === 'local') return;
     const actions = document.querySelector('#touchControls .touch-top .touch-actions');
     if (!actions || document.getElementById('scudap-touch-toggle')) return;
 
@@ -621,9 +624,9 @@
   }
 
   // Keyboard (see ap-inject.js)
-  ScudAP.isOverlayEvent = (e) => e.composedPath().includes(host) || (panel.classList.contains('open') && !!root.activeElement);
+  ScudAP.isOverlayEvent = (e) => panelEnabled() && (e.composedPath().includes(host) || (panel.classList.contains('open') && !!root.activeElement));
   ScudAP.onGlobalKey = (e) => {
-    if (e.key === 'F9' && !e.repeat) { ui.toggle(); return true; }
+    if (panelEnabled() && e.key === 'F9' && !e.repeat) { ui.toggle(); return true; }
     return false;
   };
   ScudAP.onOverlayKey = (e) => {
@@ -845,5 +848,5 @@
   // ---------------------------------------------------------------------------
   // First render
   Promise.resolve(game.ready).then(() => ui.refresh());
-  ui.log('Archipelago layer loaded. Press F9 to open the panel.');
+  if (window.ScudRedux?.mode !== 'local') ui.log('Archipelago layer loaded. Press F9 to open the panel.');
 })();

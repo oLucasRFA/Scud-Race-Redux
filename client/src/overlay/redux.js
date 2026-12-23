@@ -30,8 +30,15 @@
   let intent = null;
   try { intent = JSON.parse(sessionStorage.getItem('scud-intent') || 'null'); } catch {}
   const restart = !!intent;
+  let phase = 'intro';
   const shell = window.ScudRedux = {
-    phase: 'intro',
+    get phase() { return phase; },
+    set phase(next) {
+      phase = next;
+      document.documentElement.classList.toggle('redux-ap', this.apPanel);
+      if (!this.apPanel) window.ScudAP?.ui?.toggle(false);
+    },
+    get apPanel() { return this.mode === 'ap' && (phase === 'setup' || phase === 'play'); },
     mode: intent?.mode === 'ap' ? 'ap' : 'local',
     autoLaunch: intent?.view === 'single-start' && intent?.mode === 'local' && intent.autoLaunch === true,
     get demo() { return this.phase === 'attract' || this.phase === 'boot'; },
@@ -66,7 +73,7 @@
       @keyframes pulse { to { color:#ffc143; box-shadow:0 0 24px #ff990099 } }
     }`;
   const demoCSS = document.createElement('style');
-  demoCSS.textContent = 'html.redux-demo :is(#touchControls,.fps,#scudap-host){display:none!important}';
+  demoCSS.textContent = 'html:not(.redux-ap) :is(#scudap-host,#scudap-touch-toggle), html.redux-demo :is(#touchControls,.fps,#scudap-host){display:none!important}';
   document.head.appendChild(demoCSS);
 
   let heldStart = false;

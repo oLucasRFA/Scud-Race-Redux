@@ -315,12 +315,8 @@ function buildMenu() {
       ],
     },
     {
-      label: 'Archipelago',
+      label: 'Tools',
       submenu: [
-        {
-          label: 'Show/hide panel (F9)',
-          click: () => mainWindow?.webContents.executeJavaScript('window.ScudAP && ScudAP.ui && ScudAP.ui.toggle()'),
-        },
         {
           label: 'Open user data folder',
           click: () => shell.openPath(USER_DIR),
