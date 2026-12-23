@@ -6,7 +6,7 @@
 
 <h1 align="center">Scud Race Redux</h1>
 
-This development branch includes local racing and the GT Studio alongside
+This development branch includes local racing, Replays and GT Studio alongside
 Archipelago. See the [Redux roadmap](docs/redux-roadmap.md) for current and
 planned modes.
 
@@ -17,6 +17,7 @@ earn checks and send items across games while playing Scud Race Plus.
 **[Download the stable release](https://github.com/oLucasRFA/Scud-Race-Plus-Archipelago/releases/latest)** ·
 [Player guide](docs/playing.md) ·
 [GT paint studio](docs/paint-customization.md) ·
+[Replay library](docs/replays.md) ·
 [OBS browser source](docs/streaming.md) ·
 [Android client](client/android/README.md) ·
 [Build and contribute](docs/building.md)
@@ -37,7 +38,11 @@ earn checks and send items across games while playing Scud Race Plus.
   Reverse access; configurable goals and race checks; DeathLink; optional
   DeathLink Shields and Double Rewards; synchronized progress and official
   Scud Coin hints.
+- **[Replays](docs/replays.md)** saves races automatically. Watch, seek,
+  import, export and delete `.srr` files. The portable client uses **Scud Race
+  Replays** next to the executable. Android lets you choose a folder.
 - **GT Studio** previews the original Real3D cars directly from your ROM.
+  The showroom caches each completed model locally for future visits.
   Use a gamepad, keyboard or touch to customize both body colors on all four
   GT cars, choose Standard, Matte or Metallic finish, tint wheel rims and set
   race numbers. Save five local presets per car, exchange validated paint codes,

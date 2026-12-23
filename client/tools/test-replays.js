@@ -42,6 +42,23 @@ async function finishAndIsolation() {
   assert.equal(record.place,37);
   assert.deepEqual(record.splits,splits);
   assert.equal((await format.unpack(saved[1])).record.result,'retired');
+
+  // A compatible file must still stop playback if the cabinet drifts.
+  const replayShell={phase:'library',loading(){},dismissLoader(){},checkVisibility(){},
+    arcade:{startReplay(){},finishWarmup(){}}};
+  const replayContext={...globals,ScudRedux:replayShell,ScudReplayStorage:{read:()=>saved[0]}};
+  const warnings=[];
+  vm.runInNewContext(source,{window:replayContext,DataView,Uint8Array,
+    console:{warn:(...args)=>warnings.push(args[0])}});
+  const replay=replayShell.replays;
+  await replay.watch({});
+  const host={setPaused(value){ this.paused=value; }};
+  h.fill(0);
+  for (let n=0;n<=record.checks[0][0];n++) replay.field(host,h,0);
+  assert.equal(host.paused,true);
+  assert.equal(replay.viewer.ended,'Replay out of sync');
+  assert.equal(warnings.length,1);
+  assert.equal(saved.length,2);
 }
 
 async function linkedRoundTrip() {

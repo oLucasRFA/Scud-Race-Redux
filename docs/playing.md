@@ -43,6 +43,14 @@ keeps the game paused, including during touch layout editing. Switching
 drivers is available from the main menu. **Exit to Menu** abandons the race.
 The Android app plays in landscape and pauses local races in the background.
 
+### Replays
+
+Open **Main Menu → Replays** to play a recording or import a friend's
+`.srr` file. Each race is saved automatically. The portable app writes to
+**Scud Race Replays** next to the game executable. On Android, choose a
+folder when prompted or select **Choose folder** in the library. See the
+[replay guide](replays.md) for controls, sharing and compatibility.
+
 ### Your first Archipelago race
 
 Choose **Archipelago** in the main menu. Its cabinet and progression are

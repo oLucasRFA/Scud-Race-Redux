@@ -4,6 +4,14 @@ The Android app is a native WebView shell around the exact pinned Scud Race Plus
 web client and the existing Archipelago overlay. It reuses the mobile touch
 layout and phone tilt steering from the pinned web source.
 
+## Replay storage
+
+Choose a writable folder when first entering a race or opening **Replays**.
+The Android system picker grants access to that folder across restarts.
+Use **Replays → Choose folder** to change it. Cancelling leaves a local
+copy until a folder is available. **Export** opens the system file picker
+for a single `.srr`. See the [replay guide](../../docs/replays.md).
+
 ## Build locally
 
 Install Node.js 24, Git, JDK 17, Android SDK Platform 36 and Android Build Tools

@@ -81,10 +81,16 @@ async function run() {
     await shot('empty');
     assert.equal(await page.locator('.film').count(),0);
     await tap('#libBack');
-    await tap('#menu .row:first-child'); await tap('#menu .row:first-child');
+    const ap=process.env.SCUDAP_REPLAY_MODE==='ap';
+    const menuRow=ap?'#menu .row:has-text("Archipelago")':'#menu .row:first-child';
+    await tap(menuRow); await tap(menuRow);
     await phase('race');
+    if (ap) {
+      await page.locator('#scudap-host .panel.open').waitFor();
+      await page.keyboard.press('F9');
+    }
     await page.evaluate(()=>ScudAP.garage.applyCode('SRP1-0-99AA00-FF0011-M-W33BBFF-N24'));
-    if (process.env.SCUDAP_TIMELAP) await tap(item('raceMode')+' [data-step="-1"]');
+    if (!ap && process.env.SCUDAP_TIMELAP) await tap(item('raceMode')+' [data-step="-1"]');
     await tap(item('startRace'));
     await phase('play');
     await page.evaluate(()=>{
@@ -94,6 +100,10 @@ async function run() {
       const sample=controls.sample.bind(controls);
       controls.sample=()=>{
         const s=sample(), stage=phaseId();
+        if (ScudRedux.mode==='ap' && stage>=5 && stage<=15) {
+          if (host.fields%90<14) s.buttons=1;
+          if (host.fields%90>=31 && host.fields%90<49) s.buttons=16;
+        }
         if ((stage===17 && host.fields%85<34) || stage===21) s.accel=100;
         return s;
       };
@@ -108,9 +118,14 @@ async function run() {
     console.log('Saved',entry);
     const data=await page.evaluate(ref=>ScudReplayStorage.read(ref),entry.ref);
     assert(await page.evaluate(()=>window.drewRace));
-    await tap('[data-menu]');
-    await phase('pause');
-    await tap(item('quit'));
+    assert.equal(entry.mode,ap?'ap':'local');
+    if (!ap && process.env.SCUDAP_TIMELAP) assert.equal(entry.rules.raceMode,2);
+    if (ap) await page.evaluate(()=>ScudRedux.arcade.restartProfile());
+    else {
+      await tap('[data-menu]');
+      await phase('pause');
+      await tap(item('quit'));
+    }
     await phase('menu');
     await tap(library); await tap(library);
     await phase('library');

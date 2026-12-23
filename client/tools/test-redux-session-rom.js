@@ -131,6 +131,10 @@ async function run() {
     await tap(item('quit'));
     await phase('menu');
     assert.equal(await page.locator('#volumeIntensity').inputValue(),'95');
+    const replays=await page.evaluate(()=>ScudReplayStorage.list());
+    assert.equal(replays.items.length,1);
+    assert.equal(replays.items[0].result,'retired');
+    assert.equal(replays.items[0].mode,'local');
     const ap='#menu .row:has-text("Archipelago")';
     await tap(ap);
     await tap(ap);

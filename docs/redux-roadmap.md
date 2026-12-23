@@ -10,7 +10,7 @@ Na primeira execução, **Choose ROM ZIP** abre o seletor de arquivos. Depois da
 
 O gabinete inicializa por trás dos créditos, que podem ser pulados. A demonstração aparece com a pista já visível. **Press Start** aceita toque, Enter, Espaço ou Start do controle e abre o menu sem gastar créditos. Esc ou Voltar retorna à demonstração. O texto INSERT COIN(S) da ROM fica oculto nessa fase. Após 60 segundos de inatividade no menu principal sem conexão, a demonstração volta automaticamente.
 
-**Single Player** abre as cinco regras da corrida local. **Multi Player** leva ao lobby online. **Archipelago** abre a conexão de uma sessão separada. **GT Studio** e **Options** abrem a garagem e as configurações. Grand Prix, Replays e Ghost Battle continuam como prévias. Grand Prix permanece na última etapa do roadmap.
+**Single Player** abre as cinco regras da corrida local. **Multi Player** leva ao lobby online. **Archipelago** abre a conexão de uma sessão separada. **GT Studio** e **Options** abrem a garagem e as configurações. **Replays** abre a biblioteca local. Grand Prix e Ghost Battle continuam como prévias. Grand Prix permanece na última etapa do roadmap.
 
 ## Perfis locais implementados
 
@@ -40,7 +40,7 @@ F9, o aviso de atalho, a HUD e o botão AP de toque ficam restritos à preparaç
 
 ## GT Studio implementado
 
-O GT Studio tem uma tela própria no menu principal. A garagem abre os quatro GTs da ROM sem exigir uma corrida anterior. O modelo gira em torno do ponto médio entre os eixos, com projeção fixa e transição dos reflexos entre ângulos adjacentes. O direcional controla matiz, saturação e brilho. O analógico direito gira o carro. A edição inclui dois canais da carroceria, rodas, acabamento e número. É possível comparar com a pintura original, desfazer e refazer, manter cinco pinturas por veículo e perfil e importar códigos SRP1. O [guia do GT Studio](paint-customization.md) detalha os comandos.
+O GT Studio tem uma tela própria no menu principal. A garagem abre os quatro GTs da ROM sem exigir uma corrida anterior. Ao destacar o GT Studio, o cliente antecipa a leitura dos modelos. O cache local prioriza o carro selecionado. Quando ainda é preciso aguardar, um anel azul e laranja indica a preparação. O modelo gira em torno do ponto médio entre os eixos, com projeção fixa e transição dos reflexos entre ângulos adjacentes. O direcional controla matiz, saturação e brilho. O analógico direito gira o carro. A edição inclui dois canais da carroceria, rodas, acabamento e número. É possível comparar com a pintura original, desfazer e refazer, manter cinco pinturas por veículo e perfil e importar códigos SRP1. O [guia do GT Studio](paint-customization.md) detalha os comandos.
 
 ## Abertura e navegação
 
@@ -78,7 +78,7 @@ Sinalizar as opções em desenvolvimento e manter todos os caminhos de configura
 | 1. Abertura e menu | Créditos, ROM, attract mode, Start, navegação, Options por perfil e Exit. Iniciar a corrida pelo Redux. | Abrir com e sem ROM salva, repetir dois ciclos da demonstração, segurar Start, trocar de dispositivo, correr e voltar ao mesmo item. |
 | 2. Single Player e GT Studio | Corrida local, seleção do arcade, pausa e garagem implementadas. A verificação das oito variações originais continua pendente. | Testar as pinturas de fábrica por número de jogador, carregar os cinco espaços por GT e conferir a corrida. |
 | 3. Archipelago | Conexão, preparação de corrida, progressão e retorno ao menu. | Testar com um slot restrito, desconectar, reconectar e confirmar que uma corrida livre não altera o progresso. |
-| 4. Replays | Gravação automática, biblioteca, reprodução, importação e exclusão. | Reabrir o aplicativo e reproduzir uma prova completa. Importar em outra instalação compatível e comparar voltas, tempo e resultado. |
+| 4. Replays | Gravação automática, biblioteca, reprodução, importação, exportação e exclusão implementadas. | Reabrir o aplicativo e reproduzir uma prova completa. Importar em outra instalação compatível e comparar voltas, tempo e resultado. |
 | 5. Ghost Battle | Seleção de replays Time Lap elegíveis e adversário visual sem colisão. | Comparar o fantasma ao replay de origem em pontos conhecidos e na chegada. Verificar que ele não interfere em posição, física ou checks. |
 | 6. Multi Player | Integrar o online atual, depois experimentar LAN e tela dividida. | Validar a sessão online antes de testar dois aparelhos na mesma rede e dois controles independentes na mesma máquina. |
 | 7. Grand Prix | Vários campeonatos, com calendários próprios, pontuação e classificação. | Completar dois calendários sem misturar progresso e retomar uma etapa sem duplicar pontos. |
@@ -116,12 +116,12 @@ Provar com a ROM se é possível acompanhar os mesmos adversários e obter a ord
 
 ### Replays e fantasmas
 
-Antes de construir a biblioteca, gravar uma corrida curta e tentar reproduzi-la em outra execução. O [motor atual](https://github.com/oLucasRFA/scudrace-plus-web/blob/8c0e87b9e846fc14cb1e6c2f6568bdc50120c925/engine-host.js) separa a simulação dos quadros exibidos. Registrar pelo relógio da simulação. Conferir se estado inicial e entradas reproduzem os mesmos eventos. Se houver divergência, avaliar pontos de sincronização ou trajetórias gravadas. Uma trajetória do jogador sozinha não reproduz os adversários de uma corrida completa.
+A [biblioteca de replays](replays.md) usa arquivos `.srr`. A gravação acompanha os campos da simulação do [motor](https://github.com/oLucasRFA/scudrace-plus-web/blob/8c0e87b9e846fc14cb1e6c2f6568bdc50120c925/engine-host.js). A reprodução começa em um gabinete isolado e verifica pontos de sincronização. Corridas em rede guardam as respostas dos outros gabinetes para permitir a reprodução offline.
 
-- Gravar automaticamente cada corrida jogada. Excluir demonstrações e reproduções para evitar duplicatas. Proposta: identificar abandonos e desconexões como incompletos e mantê-los fora do Ghost Battle.
-- No Windows portátil, usar a pasta `replays/` ao lado do executável lançado pelo usuário. Testar o pacote real para evitar o diretório temporário de extração do Electron. Se faltar permissão ou espaço, oferecer outro destino. No Android, propor armazenamento do app e importação/exportação pelo seletor do sistema.
-- Guardar versão do formato, revisão do motor, modo, pista, sentido, voltas, veículo, câmbio, pintura e tempos. Separar dados de reprodução de configurações privadas. Nunca incluir ROM, credenciais ou conteúdo de chat. Validar tamanho, formato e compatibilidade antes da importação. Confirmar exclusões.
-- Permitir assistir a corridas de outros jogadores. Para disputar, aceitar apenas **Time Lap** completo e compatível. Comparar pista, sentido, regras e voltas. Decidir se carro e câmbio precisam coincidir. Não permitir que um fantasma gere ultrapassagens ou recompensas.
+- O Windows portátil salva em **Scud Race Replays** ao lado do executável. No Android o jogador escolhe a pasta pelo seletor do sistema.
+- A biblioteca permite filtrar, assistir, pausar, avançar, voltar, reiniciar, importar, exportar e excluir com confirmação. Demonstrações e reproduções não geram arquivos.
+- A indicação de chegada, tempo esgotado ou abandono separa as provas incompletas. A versão do formato, a revisão do motor e os dados da corrida são verificados antes da reprodução.
+- **Ghost Battle** continua em outra etapa. Apenas Time Lap completo e compatível será elegível. Comparar pista, sentido, regras e voltas. Decidir se carro e câmbio precisam coincidir. O fantasma não deve interferir na física nem gerar recompensas.
 
 ### Testes técnicos antecipados
 

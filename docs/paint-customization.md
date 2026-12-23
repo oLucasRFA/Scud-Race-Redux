@@ -1,7 +1,11 @@
 # GT Studio
 
 Open **Main Menu → GT Studio** after importing your ROM. All four GT cars
-are available before your first race. You can edit while the showroom loads.
+are available before your first race. Highlighting GT Studio starts preparing
+the showroom. A blue and orange ring appears if the selected car is still
+loading. You can edit during this step. Complete poses are cached on this
+device, and the next visit restores the selected car first. Changing the
+ROM or clearing site data can require a fresh capture.
 Select a car, then **Primary**, **Secondary** or **Wheels**. Each change previews
 immediately. **Apply** saves it to the active profile. Back discards the draft.
 **Stock** restores one channel when you apply it. **Factory reset** restores
