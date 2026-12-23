@@ -62,7 +62,19 @@
     append(vp[52],vp[53]);
     const opaque = n/2;
     append(vp[54],vp[55]);
-    model.poses[index] = {angle, opaque, refs:refs.subarray(0,n), cpu:cpu.slice(),
+    const mesh=cpu.slice();
+    // Reflection coordinates in the polygon stream can wrap around a signed
+    // boundary (e.g. 0.85 to 33.51). Interpolating those values sweeps across
+    // dozens of texture repeats in a single sector. Keep the single map.
+    const vertex=new Float32Array(mesh.buffer);
+    for (let i=0; i<mesh.length; i+=20) {
+      if (!reflective(mesh[i+9],id)) continue;
+      for (let k=i+6; k<=i+7; k++) {
+        const uv=vertex[k];
+        vertex[k]=Math.min(1,Math.max(0,uv>16 ? uv-32 : uv));
+      }
+    }
+    model.poses[index] = {angle, opaque, refs:refs.subarray(0,n), cpu:mesh,
       instances:inst.slice(b,b+160), colours:new Uint32Array(buffer,u[35],u[34]).slice()};
     model.count++;
     if (model.count === STEPS) {
@@ -141,6 +153,36 @@
     }
     run().catch(stop);
     return stop;
+  }
+
+  // Each clipped pose has its own vertex order. Match the reflection layers
+  // by the original model-space point and normal, never by draw-list index.
+  // Only the current pair is indexed. Decals, wheel UVs and seams are left alone.
+  function reflective(texture,id) {
+    const offset = texture - paint.SHOWROOM_BASES[id];
+    return offset === 0 || offset === 128 || offset === 256;
+  }
+  function reflectionLinks(from, to, id) {
+    const lookup = new Map();
+    const links = new Int16Array(from.cpu.length/20);
+    function scan(pose, build) {
+      const words = pose.cpu, a = new Float32Array(words.buffer);
+      const c = Math.cos(pose.angle), s = Math.sin(pose.angle);
+      for (let i=0; i<a.length; i+=20) {
+        const layer = words[i+9];
+        if (!reflective(layer,id)) continue;
+        const x=a[i], z=a[i+2]+6, nx=a[i+3], nz=a[i+5];
+        // Quantise below the spacing of the arcade mesh to absorb float error.
+        const key = String.fromCharCode(layer, Math.round((c*x+s*z)*2048), Math.round(a[i+1]*2048),
+          Math.round((c*z-s*x)*2048), Math.round((c*nx+s*nz)*255),
+          Math.round(a[i+4]*255), Math.round((c*nz-s*nx)*255));
+        if (build) lookup.set(key,i/20+1);
+        else links[i/20] = lookup.get(key) || 0;
+      }
+    }
+    scan(to,true);
+    scan(from,false);
+    return links;
   }
 
   // The original projection, lighting, paint shader, wheel transforms, colour
@@ -225,22 +267,32 @@
       };
       vertices.set(garage.tint(pose.cpu,id,true,targets,design.finish) || pose.cpu);
       transforms.set(garage.style(pose.instances,0,design));
-      // Continuous rotation within half a sector (at most 2.82 degrees).
-      // Apply the same rigid transform around the car centre to the two
-      // vertex paths; normals and basis vectors have no translation.
-      const delta=angle-pose.angle, c=Math.cos(delta), s=Math.sin(delta), pivot=matrix[11];
-      function turn(a,i,z0) {
-        const x=a[i], z=a[i+2]-z0;
-        a[i]=x*c-z*s; a[i+2]=x*s+z*c+z0;
+      // The projection stays fixed. Orbit about the midpoint between axles,
+      // rather than recentering the silhouette as polygons enter/leave view.
+      const delta=Math.atan2(Math.sin(angle-pose.angle),Math.cos(angle-pose.angle));
+      const c=Math.cos(delta), s=Math.sin(delta), pivot=matrix[11];
+      const cx=(matrix[89]+matrix[109]+matrix[129]+matrix[149])*.25;
+      const cz=(matrix[91]+matrix[111]+matrix[131]+matrix[151])*.25;
+      function turn(a,i,point) {
+        const x=a[i]-(point?cx:0), z=a[i+2]-(point?cz:0);
+        a[i]=x*c-z*s; a[i+2]=x*s+z*c+(point?pivot:0);
       }
-      let left=0, right=0;
+      // Interpolate on the nominal angular grid. The ROM's tiny sine-table
+      // errors belong to geometry correction, not to reflection timing.
+      const sector=angle*STEPS/TAU, offset=sector-Math.round(sector);
+      const next=model.poses[(bin(angle)+(offset<0?-1:1)+STEPS)%STEPS];
+      const links=pose[offset<0?'prevLinks':'nextLinks'] ??= reflectionLinks(pose,next,id);
+      const neighbourUV=new Float32Array(next.cpu.buffer);
+      const mix=Math.abs(offset);
       for (let i=0;i<pose.cpu.length;i+=20) {
-        turn(floats,i,pivot); turn(floats,i+3,0);
-        const x = -floats[i]/floats[i+2];
-        left = Math.min(left,x); right = Math.max(right,x);
+        turn(floats,i,true); turn(floats,i+3,false);
+        const j=(links[i/20]-1)*20;
+        if (j<0) continue;
+        floats[i+6]+=(neighbourUV[j+6]-floats[i+6])*mix;
+        floats[i+7]+=(neighbourUV[j+7]-floats[i+7])*mix;
       }
       for (let i=0;i<160;i+=20) {
-        turn(matrix,i,0); turn(matrix,i+3,0); turn(matrix,i+6,0); turn(matrix,i+9,pivot);
+        turn(matrix,i,false); turn(matrix,i+3,false); turn(matrix,i+6,false); turn(matrix,i+9,true);
       }
       q.writeBuffer(cpu,0,vertices,0,pose.cpu.length);
       q.writeBuffer(instances,0,transforms);
@@ -250,7 +302,7 @@
       params.set(vp.subarray(8,36));
       params.set(vp.subarray(36,52),32);
       params[0]=scale/aspect; params[5]=-scale;
-      params[8]=(left+right)*.5*params[0]; params[9]=scale*.195;
+      params[8]=0; params[9]=scale*.195;
       params[27]=0; params[28]=1; params[29]=1; params[31]=1;
       params.copyWithin(64,0,48); params[64+28]=-1000;
       params.copyWithin(128,0,48); params[128+28]=-1;

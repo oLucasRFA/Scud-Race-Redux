@@ -24,6 +24,25 @@ async function run() {
     });
     await page.route('**/*',route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
     await page.addInitScript(() => {
+      // Observe just the private studio buffers, without changing the data sent to WebGPU.
+      window.spinSamples = [];
+      const write = GPUQueue.prototype.writeBuffer;
+      GPUQueue.prototype.writeBuffer = function(buffer, offset, data, ...rest) {
+        if (window.ScudRedux?.phase === 'studio' && data instanceof Uint32Array) {
+          const a = new Float32Array(data.buffer,data.byteOffset,data.length);
+          if (a.length === 160) {
+            const x = (a[89]+a[109]+a[129]+a[149])/4, z = (a[91]+a[111]+a[131]+a[151])/4;
+            spinSamples.push({x,z,angle:Math.atan2(a[2],a[0])});
+          } else if (a.length === 6000*20) {
+            const base = ScudAPPaint.SHOWROOM_BASES[ScudAP.garage.current];
+            for (let i=0;i<rest[1];i+=20) {
+              if (![base,base+128,base+256].includes(data[i+9])) continue;
+              if (!(a[i+6]>=0 && a[i+6]<=1 && a[i+7]>=0 && a[i+7]<=1)) throw Error('Reflection map wrap');
+            }
+          }
+        }
+        return write.call(this,buffer,offset,data,...rest);
+      };
       const pad = window.testPad = {connected:true,id:'DualSense',mapping:'standard',index:0,
         buttons:Array.from({length:17},()=>({pressed:false,value:0})),axes:[0,0,0,0]};
       Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]});
@@ -73,6 +92,11 @@ async function run() {
     for (const id of [0,2,1,3]) {
       if (id) await press(RB);
       await ready();
+      await page.evaluate(()=>{spinSamples.length=0;testPad.axes[2]=1;});
+      await until(()=>spinSamples.length>=5);
+      const samples = await page.evaluate(()=>{testPad.axes[2]=0;return spinSamples;});
+      assert.notEqual(samples[0].angle,samples.at(-1).angle);
+      for (const {x,z} of samples) assert(Math.hypot(x,z+6)<.00001,'moving turntable pivot');
       const stock='SRP1-'+id+'-STOCK-STOCK';
       assert.equal(await code(),stock);
       await press(A,right,down,right,down,right,B);
