@@ -76,14 +76,23 @@ function restartWith(intent) {`);
     replace("await startEngine({ backup: makeBackup(await loadStored(nvramName), { link: 0 }), env: raceEnv(race) });", `await startEngine({ backup: makeBackup(await loadStored(nvramName), { link: 0 }), env: raceEnv(race) });
   if (started && !window.ScudRedux?.demo) window.ScudRedux?.onResume?.();`);
     replace("const RACE_FIELDS = { secretCars: 'singleSecretCars', reverse: 'singleReverse' };", `const RACE_FIELDS = { secretCars: 'singleSecretCars', reverse: 'singleReverse',
-      raceMode: 'singleRaceMode', playerNumber: 'singlePlayerNumber', customPaint: 'singleCustomPaint' };
+      raceMode: 'singleRaceMode', playerNumber: 'singlePlayerNumber', customPaint: 'singleCustomPaint', courseId: 'singleCourse', carId: 'singleVehicle', gearbox: 'singleGearbox' };
     const localRules = () => window.ScudRedux?.mode === 'local';`);
     replace("return { ...raceOptions(), ...(saved || {}) };", "return window.ScudReduxRace.normalize(saved, localRules());");
     replace("return r; }\nconst sameRace", "return window.ScudReduxRace.normalize(r, localRules()); }\nconst sameRace");
     replace("view('single'); updateSingleLabel(); $('singleSecretCars').focus();", `view('single');
       for (const el of document.querySelectorAll('[data-redux-local]')) el.hidden = !localRules();
       $('menuDialog').classList.toggle('redux-local-race', localRules());
-      updateSingleLabel(); $(localRules() ? 'singleRaceMode' : 'singleSecretCars').focus();`);
+      window.ScudReduxRace.syncForm();
+      updateSingleLabel(); $(localRules() ? 'singleCourse' : 'singleSecretCars').focus();`);
+    replace("$('singleRaceForm').addEventListener('change', updateSingleLabel);", `$('singleRaceForm').addEventListener('change', () => { window.ScudReduxRace.syncForm(); $('singleStatus').textContent = ''; updateSingleLabel(); });`);
+    replace("const race = formRace(); storage.setItem(RACE_ID, JSON.stringify(race));", `const race = formRace(); storage.setItem(RACE_ID, JSON.stringify(race));
+  if (localRules() && race.courseId !== -1) {
+    if ($('singleStart').disabled) return;
+    $('singleStart').disabled = true;
+    void restartRedux({ view: 'single-start', mode: 'local', autoLaunch: true });
+    return;
+  }`);
     replace("appliedRace = race; sessionKind = 'single';", "appliedRace = race; if (localRules()) window.ScudReduxRace.activate(race); sessionKind = 'single';");
     replace("makeBackup(await loadStored(nvramName), { link: 0 })", "makeBackup(await loadStored(nvramName), window.ScudReduxRace.cabinetOptions(race, localRules()))");
     replace("storage.getItem(RACE_ID)", "storage.getItem(window.ScudRedux?.mode === 'ap' ? RACE_ID + '-ap' : RACE_ID)");
@@ -92,6 +101,10 @@ function restartWith(intent) {`);
   if (window.ScudRedux?.fromDemo && started && sameRace(formRace(), appliedRace)) {
     $('singleStartLabel').textContent = 'ENTER ARCADE';
     $('singleSessionHint').textContent = 'Use Coin, then Start in the arcade.';
+  }
+  if (localRules() && formRace().courseId !== -1) {
+    $('singleStartLabel').textContent = 'START RACE';
+    $('singleSessionHint').textContent = 'The arcade will load your selected course, car and transmission.';
   }
 }`);
     replace('canOpen: () => started &&', 'canOpen: () => !window.ScudRedux?.blocking && started &&');
@@ -201,15 +214,26 @@ function patchBuildVersionHtml(source, clientVersion) {
 function patchReduxRaceHtml(html) {
   const needle = '<div class="single-race-options">';
   if (!html.includes(needle)) throw new Error('Unsupported game race setup HTML');
-  return html.replace(needle, needle + `
+  const { COURSES, CARS } = require('./overlay/redux-race');
+  const choices = entries => entries.map(([id,label]) => '<option value="' + id + '">' + label + '</option>').join('');
+  return html.replace('<p>Reverse races each course the other way round. Super Beginner stays forward.</p>', '<p id="reduxDirectionHint">Reverse races each course the other way round. Super Beginner stays forward.</p>').replace(needle, needle + `
+    <div class="single-race-option" data-redux-local hidden><label for="singleCourse">Course</label>
+      <select id="singleCourse">${choices(COURSES)}<option value="-1">Arcade selection</option></select>
+      <p>Choose a circuit or use the classic arcade selectors.</p></div>
+    <div class="single-race-option" data-redux-local hidden><label for="singleVehicle">Vehicle</label>
+      <select id="singleVehicle">${choices(CARS)}</select>
+      <p>Choose a GT or an eligible secret car.</p></div>
+    <div class="single-race-option" data-redux-local hidden><label for="singleGearbox">Transmission</label>
+      <select id="singleGearbox"><option value="0">Automatic</option><option value="1">Manual</option></select>
+      <p>Choose before entering the race.</p></div>
     <div class="single-race-option" data-redux-local hidden><label for="singleRaceMode">Race mode</label>
       <select id="singleRaceMode"><option value="0">Standard</option><option value="1">Endurance</option><option value="2">Time Lap</option></select>
       <p>Arcade sprint, original endurance event, or a solo timed run.</p></div>
     <div class="single-race-option" data-redux-local hidden><label for="singlePlayerNumber">Player number</label>
       <select id="singlePlayerNumber">${Array.from({length:8}, (_,i) => '<option value="' + (i+1) + '">Player ' + (i+1) + '</option>').join('')}</select>
-      <p>Choose the original player livery independently of your profile.</p></div>
+      <p>Set the arcade cabinet player number independently of your profile.</p></div>
     <div class="single-race-option" data-redux-local hidden><label for="singleCustomPaint">Custom paint</label>
-      <select id="singleCustomPaint"><option value="1">On · GT Studio</option><option value="0">Off · Original livery</option></select>
+      <select id="singleCustomPaint"><option value="1">On · GT Studio</option><option value="0">Off · Arcade livery</option></select>
       <p>Use your saved design or the arcade's original paint.</p></div>`);
 }
 module.exports = { patch, patchVersion, patchBuildVersionHtml, patchReduxRaceHtml };

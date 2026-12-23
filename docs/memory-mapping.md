@@ -49,6 +49,13 @@ or 2 and lets the original backup writer recalculate CRC and mirror the
 payload. Time Lap uses Sprint with the Start input held during phase 17,
 transmission substates 5–7. No race-position or clock bytes are changed by
 these options. Linked sessions and Archipelago retain their own rules.
+Direct local selection observes phase 17 and selector substates 0 (course),
+3 (car) and 5 (transmission); it uses the input record to pulse steering,
+accelerator and Start for secret vehicles/Time Lap. At the rolling start
+(phase 19), it checks the confirmed course at 0x10FAA4, car at 0x104F47 and
+transmission at 0x104F46. The controller returns to neutral between movement
+pulses. The same cabinet's original mode still handles Super Beginner's
+forward-only restriction. The classic selectors remain accessible.
 
 ## Fields
 

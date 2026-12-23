@@ -28,7 +28,8 @@ assert.ok(fs.existsSync(path.join(www, 'ap', 'garage.js')));
 for (const asset of ['redux-profiles.js', 'redux-race.js', 'redux.js', 'redux-menu.js', 'redux-menu.css', 'redux.webp']) {
   assert.ok(fs.existsSync(path.join(www, 'ap', asset)), 'Missing Redux asset ' + asset);
 }
-assert.match(html, /id="singleRaceMode"/);
+for (const id of ['singleRaceMode','singleCourse','singleVehicle','singleGearbox']) assert.match(html, new RegExp('id="'+id+'"'));
+assert.match(read('ap/redux-race.js'), /createLaunch/);
 assert.match(read('nvram.js'), /big\[35\] = gameMode/);
 assert.match(html, /redux-profiles\.js[\s\S]*redux\.js[\s\S]*redux-menu\.js[\s\S]*ap-inject\.js/);
 assert.match(read('ap/ap-inject.js'), /'benchmark\.js'/);

@@ -94,3 +94,6 @@
 #menuDialog.redux-local-race #mainMenu > .rom-modal > :is(.modal-stripe,.game-logo) {display:none}
 #menuDialog.redux-local-race .single-heading {border-color:#466288}
 #menuDialog.redux-local-race .project-support {display:none}
+
+#menuDialog.redux-local-race #singleStatus:not(:empty) {color:#ffd18d;background:#42291d;padding:10px;border-left:3px solid #ff9a2c}
+#menuDialog.redux-local-race #singleStart:disabled {opacity:.65;cursor:wait}

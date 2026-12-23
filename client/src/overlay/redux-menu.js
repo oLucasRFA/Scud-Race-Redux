@@ -116,6 +116,11 @@
       showConnection();
     }
   };
+  shell.launchFailed = message => {
+    shell.arcade.pause();
+    shell.openRaceSetup('local');
+    $('singleStatus').textContent = message;
+  };
   function switchMode(mode) {
     if (shell.mode === mode) return shell.openRaceSetup(mode);
     const restart = () => {
@@ -367,6 +372,7 @@
   };
   shell.onResume = () => { shell.fromDemo = false; shell.phase = 'play'; };
   shell.onPause = () => {
+    if (window.ScudReduxRace?.launching) { window.ScudReduxRace.cancelLaunch(); shell.autoLaunch = false; }
     if (!shell.demo && shell.arcade) { pausedRace = true; shell.phase = 'setup'; }
   };
   shell.onModes = () => {
