@@ -6,7 +6,7 @@ O objetivo é abrir o jogo como um título de corrida de console, com o arcade r
 
 ## Primeira etapa implementada
 
-A abertura pode ser pulada. Importe a ROM na primeira execução. No Android, confirme o uso da ROM salva. Durante a demonstração, use Enter, Espaço, Start do controle ou toque em **Press Start** para abrir o menu sem gastar créditos. Esc ou Voltar retorna à demonstração. Após 60 segundos de inatividade no menu inicial sem conexão, a demonstração volta automaticamente.
+A abertura pode ser pulada. Importe a ROM na primeira execução. No Android, confirme o uso da ROM salva. Durante a demonstração, use Enter, Espaço, Start do controle ou toque em **Press Start** para abrir o menu sem gastar créditos. Esc ou Voltar retorna à demonstração. O texto INSERT COIN(S) da ROM é ocultado na composição da demonstração; o arcade mantém a indicação de crédito ao jogar. Após 60 segundos de inatividade no menu inicial sem conexão, a demonstração volta automaticamente.
 
 Single Player abre a configuração do arcade. Com os atalhos padrão, use 5 para inserir crédito e Enter para iniciar depois de entrar no arcade. Esc durante o jogo abre o menu de pausa. Multi Player abre o lobby online existente. Archipelago, GT Studio e Options dão acesso à conexão, à garagem e às configurações atuais. Grand Prix, Replays e Ghost Battle são prévias. As demais funções descritas abaixo continuam no planejamento.
 

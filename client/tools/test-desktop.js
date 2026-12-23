@@ -41,6 +41,24 @@ if (fs.existsSync(game)) {
   assert(desktopVersion.includes('export const BUILD_ID'));
   assert(!desktopVersion.includes("CLIENT_VERSION = '0.11.3'"));
   assert.throws(() => patchVersion(versionSource, 'bad'), /Invalid ScudRaceAP application version/);
+  // The Redux credit filter is fail-open for another layout or an absent prompt.
+  const { hasCoinPrompt } = require('../src/attract-prompt');
+  const heap = new Uint8Array(0x190000 + 4), packet = new Uint32Array(44);
+  packet[26] = 4;
+  const words = new Uint32Array(heap.buffer, 4);
+  words[(0x180000 + 0x60) / 4] = 0x80000000;
+  words[(0x180000 + 0x20) / 4] = 0x1300;
+  assert.equal(hasCoinPrompt(heap, packet, true), false);
+  const glyphs = [0x22b, 0x23a, 0x249, 0x21f, 0x246, 0x24c, 0,
+    0x219, 0x23d, 0x22b, 0x23a, 0x1c8, 0x249, 0x1cb];
+  for (let row = 0; row < 3; row++) glyphs.forEach((g, i) => {
+    const v = g ? g + row : 0x20;
+    words[0xf8000 / 4 + (35 + row) * 32 + 9 + i] = (v << 16) | (g ? v | 0x8000 : v);
+  });
+  assert.equal(hasCoinPrompt(heap, packet, true), true);
+  words[0xf8000 / 4 + 35 * 32 + 9] = 0;
+  assert.equal(hasCoinPrompt(heap, packet, true), false);
+  assert.equal(hasCoinPrompt(heap, packet, false), false);
   const menuSource = fs.readFileSync(path.join(game, 'main.js'), 'utf8');
   const patchedMenu = patch('main.js', menuSource);
   const menuWithChangedSpacing = menuSource.replace('getPad: navigationGamepad, isOpen:', 'getPad:   navigationGamepad,   isOpen:');

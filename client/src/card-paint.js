@@ -119,7 +119,11 @@ fn paint_card(uv: vec2<f32>, original: vec4<f32>) -> vec4<f32> {
   return vec4<f32>(mix(rgb, painted, coverage), original.a);
 }
 ` + fragment).replace(sample, `front = front_s;
-      if (pc.fill.y > 0.0) { front = paint_card(hq, front_s); }`);
+      if (pc.fill.y > 0.0) { front = paint_card(hq, front_s); }
+      // Remove only the ROM credit prompt while Redux owns the Start action.
+      let pos = hq * vec2<f32>(496.0, 384.0);
+      if (pc.fill.z > 0.0 && pos.x >= 144.0 && pos.x < 368.0 &&
+          pos.y >= 280.0 && pos.y < 304.0) { front = vec4<f32>(0.0); }`);
 }
 
 module.exports = { createCardMask, patchCardShader };
