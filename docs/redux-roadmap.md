@@ -1,0 +1,79 @@
+# Scud Race Redux
+
+Proposta para discussão • Branch `scud-race-redux` • Base inicial `a938839`
+
+O objetivo é abrir o jogo como um título de corrida de console, com o arcade rodando por trás e o Archipelago como uma das formas de jogar. A primeira entrega deve permitir sair da abertura, iniciar uma corrida e voltar ao menu usando apenas o controle.
+
+## Abertura e navegação
+
+1. Sobre preto, mostrar em sequência os créditos do jogo original e da SEGA, do port e do Redux. Usar transições curtas, permitir pular e identificar o Redux como projeto de fãs. Conferir nomes e atribuições no [NOTICE do port](https://github.com/oLucasRFA/scudrace-plus-web/blob/8c0e87b9e846fc14cb1e6c2f6568bdc50120c925/NOTICE) antes da arte final.
+2. Preparar o motor enquanto os créditos aparecem. Na primeira execução, pedir a ROM antes da demonstração. Nas seguintes, recuperar a cópia local. Se ela estiver ausente ou inválida, oferecer nova seleção. Se o motor falhar, exibir o erro e permitir tentar de novo.
+3. Rodar o attract mode real em loop com **Press Start**. Consumir o comando até a soltura do botão. Abrir o menu sem inserir crédito, iniciar corrida, gravar replay ou gerar checks.
+4. Proposta para inatividade no menu principal: voltar à demonstração após 60 segundos e recuperar a opção anterior no próximo Start. Suspender o temporizador em submenus, importações, salas e sessões conectadas.
+
+Usar os menus de Daytona USA de Dreamcast, PS3 e Xbox 360 como referência de ritmo e legibilidade. Criar arte e ícones próprios para Scud Race. Primeira proposta visual: oito opções em uma coluna à esquerda, carro e cenário à direita, faixas superior e inferior em gradiente azul e laranja. Começar com uma captura limpa do próprio jogo para evitar manter uma segunda cena 3D ativa.
+
+A opção em foco ganha destaque de cor e um ícone. Sua descrição curta surge do título, desce suavemente e ganha opacidade em cerca de 180 ms. Reservar espaço para duas linhas sem deslocar as outras opções. Ao navegar rapidamente, cancelar a animação anterior. Oferecer movimento reduzido.
+
+O rodapé acompanha a última entrada intencional. Teclado usa setas, Enter e Esc. Controle usa direcional, confirmar e voltar com os símbolos do mapeamento ativo. Ignorar deriva analógica. No Android, oferecer alvos de toque e retorno visível. Em telas baixas, rolar a lista mantendo o foco, a descrição e o rodapé visíveis.
+
+## Menu principal
+
+| Opção | Ícone sugerido | Texto ao selecionar |
+|---|---|---|
+| Single Player | Capacete | Choose your race settings and hit the track. |
+| Multi Player | Dois carros | Race online, over a local network or in split screen. |
+| Replays | Filme | Watch your races or import a friend's replay. |
+| Ghost Battle | Carro em contorno | Chase a Time Lap ghost and beat its time. |
+| Archipelago | Ilhas conectadas | Connect to a multiworld and race for checks. |
+| GT Studio | Pistola de pintura | Design, save and share your liveries. |
+| Options | Engrenagem | Manage your profile, graphics and controls. |
+| Exit | Porta | Save your settings and exit the game. |
+
+Durante o desenvolvimento, sinalizar as opções indisponíveis. Manter no protótipo uma forma de abrir o menu atual para testar e recuperar configurações.
+
+## Etapas e critérios de conclusão
+
+| Etapa | Entrega | Como validar |
+|---|---|---|
+| 1. Abertura e menu | Créditos, ROM, attract mode, Start, navegação, Options básicas e Exit. Ligar Single Player à corrida atual. | Abrir com e sem ROM salva, repetir dois ciclos da demonstração, segurar Start, trocar de dispositivo, correr e voltar ao mesmo item. |
+| 2. Single Player e GT Studio | Modos, variantes, jogador, pintura e perfis. | Comparar os oito números de jogador com pintura personalizada ligada e desligada. Salvar e carregar os cinco espaços de cada GT após reabrir. |
+| 3. Archipelago | Conexão, preparação de corrida, progressão e retorno ao menu. | Testar com um slot restrito, desconectar, reconectar e confirmar que uma corrida livre não altera o progresso. |
+| 4. Replays | Gravação automática, biblioteca, reprodução, importação e exclusão. | Reabrir o aplicativo e reproduzir uma prova completa. Importar em outra instalação compatível e comparar voltas, tempo e resultado. |
+| 5. Ghost Battle | Seleção de replays Time Lap elegíveis e adversário visual sem colisão. | Comparar o fantasma ao replay de origem em pontos conhecidos e na chegada. Verificar que ele não interfere em posição, física ou checks. |
+| 6. Multi Player | Integrar o online atual, depois experimentar LAN e tela dividida. | Validar a sessão online antes de testar dois aparelhos na mesma rede e dois controles independentes na mesma máquina. |
+
+### Corrida, perfil e pintura
+
+- **Single Player** oferece Standard, Grand Prix e Endurance. Proposta: incluir **Time Lap** como quarta opção, para gravar uma tentativa sem entrar em Ghost Battle. Confirmar regras, número de voltas, tráfego e condições de término de cada modo antes de implementar.
+- Reaproveitar **Secret Cars** em todas as pistas e **Reverse Tracks**. A base atual mantém Super Beginner no sentido normal. Mostrar a limitação até verificar a compatibilidade com a ROM.
+- Separar o nome do perfil, o número de jogador de 1 a 8 que determina a pintura original e o slot do Archipelago. Validar como a ROM seleciona essas pinturas e se a troca exige reiniciar o arcade.
+- **Custom Paint** desligado recupera a pintura do jogador sem apagar seu desenho. Ligado aplica a pintura ativa do GT escolhido. Manter as cores primária e secundária, rodas, acabamento, número, cinco pinturas por GT e código compartilhável. Verificar a correspondência entre miniatura, modelo 3D e corrida. Avaliar carros secretos separadamente.
+- **Options** reúne nome do perfil/save, gráficos, áudio, controles, giroscópio, acessibilidade e armazenamento. Propor migração das preferências existentes para o primeiro perfil. Confirmar antes de sobrescrever ou excluir dados.
+- **Archipelago** compartilha a tela de preparação de Single Player, respeitando o que o slot permite. Manter o painel rápido durante a corrida. Somente corridas válidas de uma sessão Archipelago devem reportar progresso. Ao sair, salvar o perfil e encerrar a conexão.
+
+### Replays e fantasmas
+
+Antes de construir a biblioteca, gravar uma corrida curta e tentar reproduzi-la em outra execução. O [motor atual](https://github.com/oLucasRFA/scudrace-plus-web/blob/8c0e87b9e846fc14cb1e6c2f6568bdc50120c925/engine-host.js) separa a simulação dos quadros exibidos. Registrar pelo relógio da simulação. Conferir se estado inicial e entradas reproduzem os mesmos eventos. Se houver divergência, avaliar pontos de sincronização ou trajetórias gravadas. Uma trajetória do jogador sozinha não reproduz os adversários de uma corrida completa.
+
+- Gravar automaticamente cada corrida jogada. Excluir demonstrações e reproduções para evitar duplicatas. Proposta: identificar abandonos e desconexões como incompletos e mantê-los fora do Ghost Battle.
+- No Windows portátil, usar a pasta `replays/` ao lado do executável lançado pelo usuário. Testar o pacote real para evitar o diretório temporário de extração do Electron. Se faltar permissão ou espaço, oferecer outro destino. No Android, propor armazenamento do app e importação/exportação pelo seletor do sistema.
+- Guardar versão do formato, revisão do motor, modo, pista, sentido, voltas, veículo, câmbio, pintura e tempos. Separar dados de reprodução de configurações privadas. Nunca incluir ROM, credenciais ou conteúdo de chat. Validar tamanho, formato e compatibilidade antes da importação. Confirmar exclusões.
+- Permitir assistir a corridas de outros jogadores. Para disputar, aceitar apenas **Time Lap** completo e compatível. Comparar pista, sentido, regras e voltas. Decidir se carro e câmbio precisam coincidir. Não permitir que um fantasma gere ultrapassagens ou recompensas.
+
+### Testes técnicos antecipados
+
+Logo após a primeira corrida pelo menu novo, investigar em paralelo ao planejamento dos modos:
+
+1. Como iniciar e encerrar cada modo e selecionar pinturas 1 a 8 na revisão atual do motor.
+2. Se a reprodução permanece sincronizada ao mudar FPS e resolução. Medir também o espaço ocupado por minuto e o custo de gravar.
+3. Se a rede atual permite LAN sem serviços externos e se duas vistas independentes podem compartilhar uma simulação. Medir memória, tempo por quadro, áudio e latência dos controles antes de prometer quantidade de jogadores ou suporte móvel em tela dividida.
+
+## Decisões para a próxima conversa
+
+- Time Lap será uma prova de melhor volta, uma corrida contra o tempo total ou terá as duas classificações?
+- Grand Prix terá calendário e pontuação entre provas? Endurance será definido por tempo ou por voltas?
+- O fundo do menu será uma cena fixa por opção ou uma demonstração contínua do arcade?
+- As pinturas serão compartilhadas por todos os perfis ou cada perfil terá sua própria garagem?
+
+A base inicial permanece WebAssembly e WebGPU. Avaliar uma versão nativa separadamente se os testes identificarem uma limitação concreta. Cada implementação deve ter seu próprio commit, atualizar o guia e ser testada com a ROM antes da validação. Referências: [arquitetura](architecture.md), [guia do jogador](playing.md), [GT Studio](paint-customization.md) e [mapeamento de memória](memory-mapping.md).
