@@ -17,12 +17,15 @@ function patch(file, source) {
   }
   if (file === 'main.js') {
     source = source.replace(/\r\n?/g, '\n'); // Windows checkouts also use the pinned hooks.
+    const importROM = 'const r = await host.importROM(new Uint8Array(await file.arrayBuffer()));';
+    replace(importROM, importROM + '\n  if (r.ok && window.ScudRedux) window.ScudRedux.studioROM = file;', false);
     // Boot an uncredited single cabinet only after a normal ROM import.
     // Leave planned settings restarts and linked room recovery to the port.
     replace('if (!intent) return;', `if (!intent || ['single-start', 'entry', 'redux-profile', 'redux-single', 'redux-archipelago'].includes(intent.view)) {
     window.ScudRedux?.ready({
       start: async () => { controls.enabled = false; await startSingle(); },
       pause: openMenu,
+      studioRenderer: () => renderer || probed,
       resume: resumeGame,
       canResume: () => started && !outOfRace && sessionKind === 'single',
       save: requestSave,
@@ -180,8 +183,6 @@ function restartWith(intent) {`);
       queue.writeBuffer(P.cpu, 0, painted);
     } else put('cpu', u32[2], u32[1] * VERTEX_BYTES);
     window.ScudAP?.garage?.styleInstances?.(heap, u32, queue, P.instances);`);
-    replace('      P.uploaded = count;', `      window.ScudAP?.garage?.capture(heap, blocks, base, P.uploaded, count);
-      P.uploaded = count;`);
   }
   return source;
 }

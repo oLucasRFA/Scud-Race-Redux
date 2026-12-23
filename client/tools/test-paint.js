@@ -9,9 +9,9 @@ const { patch } = require('../src/menu-patch');
 const garage = fs.readFileSync(path.join(__dirname, '..', 'src', 'overlay', 'garage.js'), 'utf8');
 const inject = fs.readFileSync(path.join(__dirname, '..', 'src', 'overlay', 'ap-inject.js'), 'utf8');
 const main = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.js'), 'utf8');
-assert.match(garage, /GT paint studio · Experimental/, 'the car paint studio should remain in Experimental');
-assert.match(garage, /function initializeGarage\(experimentalPanel\)/, 'the paint studio should initialize only after the game creates its Experimental panel');
-assert.match(garage, /new MutationObserver\(/, 'the paint studio should wait for the dynamic game menu instead of failing during APK startup');
+const editor = fs.readFileSync(path.join(__dirname, '..', 'src', 'overlay', 'gt-studio.js'), 'utf8');
+assert.doesNotMatch(editor, /type="color"/, 'GT Studio must work without a native dialog');
+assert.match(inject, /'garage.js', 'studio-renderer.js', 'gt-studio.js'/);
 const paintLoaderOrder = inject.indexOf("'paint-utils.js'");
 const gameLoaderOrder = inject.indexOf("'ap-game.js'");
 const garageLoaderOrder = inject.indexOf("'garage.js'");
@@ -21,35 +21,11 @@ assert.doesNotMatch(main, /<script defer src="\/ap\/garage\.js"><\/script>/,
   'garage.js must not race the dynamically loaded paint utilities as a deferred script');
 assert.match(garage, /if \(!Paint\) \{[\s\S]*?return;/,
   'a missing paint dependency must not throw an exception that aborts garage initialization');
-assert.match(garage, /experimentalPanel\.prepend\(card\)/, 'the studio should mount into the actual Experimental panel');
-assert.match(garage, /Primary body color[\s\S]*?Secondary body color/, 'the studio should expose independent primary and secondary paint areas');
 assert.match(garage, /paintColors\[id\]\[channel\]/, 'each car should retain separate paint values per channel');
 assert.match(garage, /key\(id, channel\)/, 'primary and secondary paint should persist independently per vehicle');
-assert.doesNotMatch(garage, /for \(const index of \[0,1,2,24,49\]\)/,
-  'model fingerprinting must not allocate a sample-offset array for every triangle');
-
-// Run the same garage callback that WebGPU calls at car selection, including
-// the preview capture path. The scene is synthetic and needs no ROM or GPU.
+// Exercise the same garage operations as GT Studio and the WebGPU renderer.
 function testCar(instances, car, selection, race) {
   const { g, load, store } = createEnv();
-  const elements = new Map();
-  function element() {
-    return {
-      value: '', style: {}, textContent: '',
-      replaceChildren() { this.children = []; }, add(option) { this.children.push(option); },
-      children: [], appendChild(child) { this.children.push(child); }, prepend() {},
-      setAttribute() {}, setCustomValidity() {}, addEventListener(type, fn) { this['on' + type] = fn; },
-      querySelector(selector) {
-        if (!elements.has(selector)) elements.set(selector, element());
-        return elements.get(selector);
-      },
-    };
-  }
-  g.document = { getElementById: element, createElement: element, addEventListener() {} };
-  g.Option = class { constructor(text, value) { this.text = text; this.value = value; } };
-  g.ResizeObserver = class { observe() {} };
-  elements.set('#paintCar', element());
-  elements.set('#paintArea', { ...element(), value: 'primary' });
   load('paint-utils.js');
   let encodes = 0;
   const encode = g.ScudAPPaint.encodeTarget;
@@ -136,21 +112,16 @@ function testCar(instances, car, selection, race) {
     assert(data.subarray(120).every((v, i) => v === scene[120 + i]), 'only the body maps are painted');
   }
   const draw = () => panels(heap, packet);
-  const choose = (channel, value) => {
-    elements.get('#paintArea').value = channel;
-    elements.get('#paintArea').onchange();
-    const hex = elements.get('#paintHex');
-    assert(!hex.disabled);
-    hex.oninput({target:{value}});
-  };
-  const reset = () => elements.get('#paintReset').onclick();
+  const studio = g.ScudAP.garage;
+  studio.select(car);
+  const choose = (channel, value) => studio.commit(studio.current, {...studio.design(studio.current), [channel]: value});
+  const reset = () => studio.commit(car, {});
   populate(...selection);
   packet[1]--;
   assert.equal(draw(), undefined, 'ignore incomplete triangles');
-  assert.equal(elements.get('#paintCar').value, '');
   packet[1]++;
   assert.equal(draw(), undefined, 'use the original buffer for factory paint');
-  assert.equal(elements.get('#paintCar').value, String(car), 'first captured model selects its studio entry');
+  assert.equal(studio.current, car);
   choose('primary', '#A1B2C3');
   const first = draw();
   checkUpload(first, 0xA1B2C3, null);
@@ -191,11 +162,7 @@ function testCar(instances, car, selection, race) {
   g.ScudAP.game = { has: () => false };
   checkUpload(draw(), 0xA1B2C3, 0);
   checkCards([[slot, 0xA1B2C3], [slot + 1, 0]]);
-  const swatches = elements.get('#paintPalette').children;
-  assert.equal(swatches.length, 8);
-  assert(swatches.every(button => !button.disabled));
-  elements.get('#paintArea').value = 'secondary';
-  swatches[0].onclick();
+  choose('secondary', '#2366E8');
   checkUpload(draw(), 0xA1B2C3, 0x2366E8);
   choose('primary', '#012345');
   checkUpload(draw(), 0x012345, 0x2366E8);
@@ -204,34 +171,33 @@ function testCar(instances, car, selection, race) {
   g.ScudAP.refreshGarage();
   checkUpload(draw(), 0xA1B2C3, 0);
   const otherCar = (car + 1) % 4;
-  const picker = elements.get('#paintCar');
-  picker.value = String(otherCar);
-  picker.onchange();
+  studio.select(otherCar);
   choose('secondary', '#0180FF');
   checkUpload(draw(), 0xA1B2C3, 0); // the studio selection is independent of the driver
-  picker.value = String(car);
-  picker.onchange();
+  studio.select(car);
   reset();
   assert.equal(draw(), undefined, 'factory reset restores the original scene');
   checkCards([[firstSlot[otherCar] + 1, 0x0180FF]]);
   assert.deepEqual([...store], [['scudap.paint.' + otherCar + '.secondary', '#0180FF']]);
-  const number = elements.get('#paintNumber');
   const numberKey = 'scudap.paint.' + car + '.number';
-  const studio = g.ScudAP.garage;
-  number.value = 'x7';
-  number.oninput({target:number});
-  number.onblur();
-  assert.equal(number.value, '07');
-  assert.equal(store.get(numberKey), '07');
-  assert.equal(studio.currentCode(), 'SRP1-' + car + '-STOCK-STOCK-N07');
-  elements.get('#paintSave').onclick();
-  number.value = '';
-  number.oninput({target:number});
+  assert(!choose('number','x7'));
   assert(!store.has(numberKey));
-  elements.get('#paintLoad').onclick();
-  assert.equal(number.value, '07');
+  choose('number','07');
+  const saved = 'SRP1-' + car + '-STOCK-STOCK-N07';
+  assert.equal(studio.currentCode(), saved);
+  for (let slot=1;slot<=5;slot++) assert.equal(studio.preset(slot,true),saved);
+  assert.throws(()=>studio.preset(6,true));
+  studio.select(otherCar);
+  assert.equal(studio.preset(1),null);
+  studio.select(car);
+  choose('number','');
+  assert(!store.has(numberKey));
+  assert(studio.applyCode(studio.preset(5)));
+  assert.equal(studio.design(car).number,'07');
+  assert.equal(studio.preset(5,false),null);
+  assert.equal(studio.preset(4),saved);
   assert(studio.applyCode('SRP1-' + car + '-STOCK-STOCK'));
-  assert.equal(number.value, '', 'old codes restore the stock number');
+  assert.equal(studio.design(car).number,'', 'old codes restore the stock number');
   assert(!store.has(numberKey));
   store.set(numberKey, '00');
   store.set('scudap.paint.' + car + '.rims', '#00aaff');
@@ -248,7 +214,7 @@ testCar(8, 0, [0x4800400, 0x4800480], [0x4a00400, 0x4a00480]);
 testCar(9, 1, [0x4880400, 0x4880480], [0x4a00400, 0x4a00480]);
 testCar(8, 2, [0x4800680, 0x4800600], [0x4a00480, 0x4a00400]);
 testCar(9, 3, [0x4880600, 0x4880680], [0x4a00400, 0x4a00480]);
-console.log('ok: all four GT paint pairs, showroom capture, race, unrestricted colors and factory reset');
+console.log('ok: all four GT paint pairs, showroom, preset slots, race, unrestricted colors and factory reset');
 
 assert.equal(Paint.encodeTarget(0x12345678, '#A1B2C3'), 0xA1B2C378);
 assert.equal(Paint.encodeTarget(0xFFFFFF05, '#010203'), 0x01020305);

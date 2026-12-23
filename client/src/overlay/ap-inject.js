@@ -44,6 +44,9 @@
   class HookedWorker extends NativeWorker {
     constructor(url, options) {
       super(url, options);
+      // The temporary showroom must never replace AP's live cabinet pointers.
+      this.studio = options?.name === 'scud-studio';
+      if (this.studio) return;
       this.addEventListener('message', (e) => {
         const d = e.data;
         if (!d || typeof d !== 'object') return;
@@ -61,7 +64,7 @@
     }
 
     postMessage(msg, transfer) {
-      if (msg && typeof msg === 'object' && msg.t === 'start' && msg.env && typeof msg.env === 'object') {
+      if (!this.studio && msg && typeof msg === 'object' && msg.t === 'start' && msg.env && typeof msg.env === 'object') {
         // Mutating env here changes what the engine receives (it is cloned on send).
         try { ScudAP.onEngineStart(msg.env); } catch (e) { console.error('[ScudAP] onEngineStart', e); }
         ScudAP.engine.env = { ...msg.env };
@@ -95,7 +98,7 @@
   });
 
   // ---- 3. Load the rest of the layer ---------------------------------------
-  const scripts = ['paint-utils.js', 'ap-data.js', 'ap-mem.js', 'ap-client.js', 'ap-game.js', 'garage.js', 'yaml.js',
+  const scripts = ['paint-utils.js', 'ap-data.js', 'ap-mem.js', 'ap-client.js', 'ap-game.js', 'garage.js', 'studio-renderer.js', 'gt-studio.js', 'yaml.js',
     'timing.js', 'stats-renderer.js', 'ap-ui.js', 'stats-tools.js',
     'engagement.js', 'theme-utils.js', 'themes.js', 'hud-layout.js', 'hud.js', 'preset-manager.js',
     'settings-backup.js', 'benchmark.js', 'diagnostics.js', 'engineer.js', 'results.js', 'team-garage.js'];

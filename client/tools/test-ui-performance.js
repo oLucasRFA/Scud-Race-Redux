@@ -9,16 +9,16 @@ const motion = source('motion.js');
 const stats = source('stats-tools.js');
 const ui = source('ap-ui.js');
 const checks = source('engagement.js');
-const garage = source('garage.js');
+const studio = source('gt-studio.js');
+const renderer = source('studio-renderer.js');
 assert.match(ui, /logBox\.appendChild\(createLogLine\(/, 'append each message once');
 assert.match(ui, /logBox\.childElementCount > 300/, 'bound the visible chat history');
 assert.doesNotMatch(ui, /logLines\.map\(createLogLine\)/, 'avoid rebuilding older messages');
 assert.match(checks, /if \(!dirty \|\| !visible\(\)\) return;/,
   'defer the location list while Stats is hidden');
-assert.match(garage, /if \(spin\.checked\) requestDraw\(\)/,
-  'a stationary preview must not schedule another frame');
-assert.match(garage, /id === loadedId && body\.length === loadedLength/,
-  'a paint-only change must reuse the current preview mesh');
+assert.match(studio, /if \(dirty\) \{[\s\S]*?view\.draw/, 'the input poll must not redraw a stationary car');
+assert.match(renderer, /if \(lastModel !== model\) \{[\s\S]*?writeTexture/, 'reuse the active car textures');
+assert.match(renderer, /if \(lastPose !== pose\) \{[\s\S]*?writeBuffer\(refs/, 'reuse draw lists across paint changes');
 assert.doesNotMatch(game, /setInterval\(lockPageOptions/,
   'reverse menu options should not be checked every second');
 assert.match(game, /client\.on\('connected', lockPageOptions\)/);

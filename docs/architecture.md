@@ -77,6 +77,20 @@ materials, including glass, trim, lamps, logos and decals, unchanged. A
 separate card mask applies the selected colors to the four 2D selection
 thumbnails while retaining the original shading and selection effects.
 
+The studio loads the local ROM into a temporary silent EngineHost named
+`scud-studio`. The AP hooks ignore this worker. It uses its own blank cabinet
+backup and extends the two select countdown bytes only in the private
+instance. The worker stops after capturing four turns or on cancellation,
+failure or timeout. It never supplies the player's race inputs or saves.
+
+For each GT, 64 angle samples retain the original CPU polygons, draw order
+and material data. Each sample references compacted static geometry for
+the four body parts and four wheels. The viewer uses the active renderer's
+Real3D pipelines and a transparent target. Between samples both vertex
+paths rotate together by at most 2.82 degrees. The showroom background and
+framing are Redux-specific. Draft edits use the same body and instance
+paint functions as the race. All geometry stays in memory.
+
 Each car has five local preset slots. A validated paint code can be copied,
 pasted or imported without sharing account, ROM or seed data. Sharing is
 separate and opt-in: **Items → Team garage** publishes one code per car and

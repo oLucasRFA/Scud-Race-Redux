@@ -41,7 +41,8 @@ earn checks and send items across games while playing Scud Race Plus.
   Reverse access; configurable goals and race checks; DeathLink; optional
   DeathLink Shields and Double Rewards; synchronized progress and official
   Scud Coin hints.
-- **GT paint studio:** customize primary and secondary body colors on all four
+- **GT Studio** previews the original Real3D cars directly from your ROM.
+  Use a gamepad, keyboard or touch to customize both body colors on all four
   GT cars, choose Standard, Matte or Metallic finish, tint wheel rims and set
   race numbers. Save five local presets per car, exchange validated paint codes,
   and optionally share designs with the team through **Items → Team garage**.

@@ -11,7 +11,7 @@
   root.append(template.content);
   const modes = [
     ["Single Player", "Set up a race and choose your car.", "M3 17V12a9 9 0 0 1 18 0v6H6z M21 11H10l2 4h9"],
-    ["Grand Prix", "One car. Five circuits. Race for the title.", "M7 3h10v6a5 5 0 0 1-10 0z M7 5H3q0 7 5 7 M17 5h4q0 7-5 7 M12 14v6M7 21h10", "Choose one car for the entire championship.\n\n01   Super Beginner\n02   Beginner (Day)\n03   Beginner (Night)\n04   Medium\n05   Expert\n\nSee points and standings after each round."],
+    ["Grand Prix", "Choose a championship and race for the title.", "M7 3h10v6a5 5 0 0 1-10 0z M7 5H3q0 7 5 7 M17 5h4q0 7-5 7 M12 14v6M7 21h10", "Choose a championship and a car. Earn points on each circuit and follow the standings between rounds."],
     ["Multi Player", "Create or join an online race.", "M2 17v-5l3-6h8l3 6v5zM2 12h14M5 14h1m6 0h1M16 7h3l3 6v4h-3"],
     ["Replays", "Watch your races or import a replay.", "M3 4h18v16H3z M10 8l6 4-6 4z M6 4v16 M18 4v16", "Auto-saved races · Import · Watch · Delete"],
     ["Ghost Battle", "Chase a Time Lap ghost and beat its time.", "M4 21V11a8 8 0 1 1 16 0v10l-4-3-4 3-4-3z M9 10v2m6-2v2", "Race your own ghost or import a compatible Time Lap replay."],
@@ -146,17 +146,20 @@
       return;
     }
     if (label === 'Single Player' || label === 'Archipelago') return switchMode(label === 'Archipelago' ? 'ap' : 'local');
+    if (label === 'GT Studio') {
+      if (!shell.studio) return openDialog('GT Studio', 'Garage unavailable. Reload the game and try again.');
+      hide();
+      shell.phase = 'studio';
+      host.hidden = false;
+      shell.studio.open(source, device => { hints(device); shell.openMenu(); });
+      return;
+    }
     hide();
     shell.phase = 'setup';
     if (label === 'Multi Player') $('multiplayerPlayer').click();
     else {
       $('settingsBtn').click();
       if (label === 'Options') $('graphicsTab').click();
-      if (label === 'GT Studio') {
-        $('experimentalTab').click();
-        const card = document.querySelector('.garage');
-        if (card) { card.open = true; card.scrollIntoView({block:'start'}); }
-      }
     }
   }
   const change = root.getElementById('change');
@@ -324,6 +327,11 @@
     else { select(index + key); buttons[index].focus({ preventScroll:true }); }
   }
   addEventListener('keydown', e => {
+    if (shell.phase === 'studio') {
+      e.stopImmediatePropagation();
+      shell.studio.key(e);
+      return;
+    }
     if (profileDialog.open) {
       e.stopImmediatePropagation();
       if (e.code === 'Escape') { e.preventDefault(); profileDialog.close(); }

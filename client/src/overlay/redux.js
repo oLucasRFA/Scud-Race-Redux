@@ -35,7 +35,7 @@
     mode: intent?.mode === 'ap' ? 'ap' : 'local',
     autoLaunch: intent?.view === 'single-start' && intent?.mode === 'local' && intent.autoLaunch === true,
     get demo() { return this.phase === 'attract' || this.phase === 'boot'; },
-    get blocking() { return this.demo || this.phase === 'intro' || this.phase === 'menu'; },
+    get blocking() { return this.demo || this.phase === 'intro' || this.phase === 'menu' || this.phase === 'studio'; },
     ready(arcade, resuming) {
       this.arcade = arcade;
       this.profileShortcut?.();

@@ -30,6 +30,10 @@ O formulário Redux apresenta os cinco circuitos e os quatro GTs. Os quatro carr
 
 Start Race reinicia apenas o gabinete local, preservando o save e a ROM, e usa comandos de controle sincronizados aos campos da simulação para inserir crédito, selecionar a pista, carro e câmbio e confirmar a largada. Não sobrescreve curso, modelo, posição ou física em RAM. Antes de devolver os controles, verifica na ROM se as escolhas confirmadas correspondem às do formulário. Em caso de falha ou tempo limite, retorna à preparação com uma mensagem; Arcade selection mantém o fluxo clássico para recuperação. A troca de tela pode levar alguns segundos, pois o gabinete nativo precisa inicializar. O botão Resume do menu de pausa continua disponível. Testes com a ROM confirmaram a largada nos cinco circuitos, quatro GTs e quatro carros secretos, incluindo Medium em Endurance e Beginner (Night) em Time Lap, nos dois sentidos elegíveis e nos dois câmbios. A seleção e a pintura personalizada do McLaren foram testadas também com o bundle WebView Android em navegador. Não substitui o teste em aparelho físico nem uma conclusão de todas as provas.
 
+## GT Studio implementado
+
+O GT Studio tem uma tela própria no menu principal. A garagem abre os quatro GTs da ROM sem exigir uma corrida anterior. O direcional controla matiz, saturação e brilho. O analógico direito gira o carro. A edição inclui dois canais da carroceria, rodas, acabamento e número. É possível comparar com a pintura original, desfazer e refazer, manter cinco pinturas por veículo e perfil e importar códigos SRP1. O [guia do GT Studio](paint-customization.md) detalha os comandos.
+
 ## Abertura e navegação
 
 1. Sobre preto, mostrar em sequência os créditos do jogo original e da SEGA, do port e do Redux. Usar transições curtas, permitir pular e identificar o Redux como projeto de fãs. Conferir nomes e atribuições no [NOTICE do port](https://github.com/oLucasRFA/scudrace-plus-web/blob/8c0e87b9e846fc14cb1e6c2f6568bdc50120c925/NOTICE) antes da arte final.
@@ -48,7 +52,7 @@ O rodapé acompanha a última entrada intencional. Teclado usa setas, Enter e Es
 | Opção | Ícone sugerido | Texto ao selecionar |
 |---|---|---|
 | Single Player | Capacete | Choose your race settings and hit the track. |
-| Grand Prix | Taça | Pick one car and fight for the championship across five circuits. |
+| Grand Prix | Taça | Choose a championship and race for the title. |
 | Multi Player | Dois carros | Race online, over a local network or in split screen. |
 | Replays | Filme | Watch your races or import a friend's replay. |
 | Ghost Battle | Carro em contorno | Chase a Time Lap ghost and beat its time. |
@@ -64,12 +68,12 @@ Durante o desenvolvimento, sinalizar as opções indisponíveis. Manter no prot�
 | Etapa | Entrega | Como validar |
 |---|---|---|
 | 1. Abertura e menu | Créditos, ROM, attract mode, Start, navegação, Options básicas e Exit. Ligar Single Player à corrida atual. | Abrir com e sem ROM salva, repetir dois ciclos da demonstração, segurar Start, trocar de dispositivo, correr e voltar ao mesmo item. |
-| 2. Single Player e GT Studio | Preparação local, pistas, carros e câmbio implementados; GT Studio definitivo e variações de pintura originais pendentes. | Comparar os oito números de jogador com pintura personalizada ligada e desligada. Salvar e carregar os cinco espaços de cada GT após reabrir. |
-| 2B. Grand Prix | Escolha única de carro, calendário, pontos, classificação e resultado final. | Completar as cinco etapas com o mesmo carro. Conferir o somatório e impedir pontuação duplicada ao retomar. |
+| 2. Single Player e GT Studio | Corrida local, seleção e garagem implementadas. A verificação das oito variações originais continua pendente. | Testar as pinturas de fábrica por número de jogador, carregar os cinco espaços por GT e conferir a corrida. |
 | 3. Archipelago | Conexão, preparação de corrida, progressão e retorno ao menu. | Testar com um slot restrito, desconectar, reconectar e confirmar que uma corrida livre não altera o progresso. |
 | 4. Replays | Gravação automática, biblioteca, reprodução, importação e exclusão. | Reabrir o aplicativo e reproduzir uma prova completa. Importar em outra instalação compatível e comparar voltas, tempo e resultado. |
 | 5. Ghost Battle | Seleção de replays Time Lap elegíveis e adversário visual sem colisão. | Comparar o fantasma ao replay de origem em pontos conhecidos e na chegada. Verificar que ele não interfere em posição, física ou checks. |
 | 6. Multi Player | Integrar o online atual, depois experimentar LAN e tela dividida. | Validar a sessão online antes de testar dois aparelhos na mesma rede e dois controles independentes na mesma máquina. |
+| 7. Grand Prix | Vários campeonatos, com calendários próprios, pontuação e classificação. | Completar dois calendários sem misturar progresso e retomar uma etapa sem duplicar pontos. |
 
 ### Corrida, perfil e pintura
 
@@ -88,7 +92,9 @@ Para Split Screen, propor a escolha de um perfil diferente por controle. Cada pa
 
 ### Grand Prix
 
-Acessar diretamente em **Main Menu → Grand Prix**. Escolher um carro uma única vez para todo o campeonato. Mostrar o calendário e o carro antes da primeira largada. O calendário inicial segue os [nomes de pista do cliente](../client/src/overlay/ap-data.js).
+Fica para a última etapa, após a expansão do catálogo de pistas. **Main Menu → Grand Prix** abrirá uma seleção de campeonatos. Cada GP terá identificador estável e calendário próprio. Ao começar um GP, vincular o progresso ao perfil, ao campeonato e à versão do calendário. Adicionar pistas no futuro deve preservar os resultados dos GPs em andamento.
+
+Escolher um carro uma única vez para todo o campeonato. Mostrar o calendário e o carro antes da primeira largada. O calendário inicial segue os [nomes de pista do cliente](../client/src/overlay/ap-data.js).
 
 1. Super Beginner
 2. Beginner (Day)
@@ -96,7 +102,7 @@ Acessar diretamente em **Main Menu → Grand Prix**. Escolher um carro uma únic
 4. Medium
 5. Expert
 
-Ao terminar cada prova, apresentar posição e pontos da etapa, atualizar a classificação geral e mostrar o próximo circuito. Após Expert, exibir a classificação final, o campeão e os resultados por etapa. Proposta: salvar automaticamente após cada prova no perfil ativo, registrando a etapa uma única vez.
+Ao terminar cada prova, apresentar posição e pontos da etapa, atualizar a classificação geral e mostrar o próximo circuito. Após a última prova de cada GP, exibir a classificação final, o campeão e os resultados por etapa. Proposta: salvar automaticamente após cada prova no perfil ativo, registrando a etapa uma única vez.
 
 Provar com a ROM se é possível acompanhar os mesmos adversários e obter a ordem de chegada completa nas cinco provas. A classificação precisa de identidades persistentes. Uma posição de largada ou um modelo de carro por si só não identifica um piloto. Definir a regra para ausências e abandonos antes de fechar a tabela de pontos.
 

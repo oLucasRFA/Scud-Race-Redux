@@ -1,4 +1,32 @@
-# GT factory paint references
+# GT Studio
+
+Open **Main Menu → GT Studio** after importing your ROM. All four GT cars
+are available before your first race. You can edit while the showroom loads.
+Select a car, then **Primary**, **Secondary** or **Wheels**. Each change previews
+immediately. **Apply** saves it to the active profile. Back discards the draft.
+**Stock** restores one channel when you apply it. **Factory reset** restores
+the entire active design after confirmation and keeps your five saved liveries.
+
+| Action | Standard gamepad | Keyboard |
+|---|---|---|
+| Move or adjust | D-pad or left stick | Arrows |
+| Accept / Back | A / B | Enter / Esc |
+| Change car in editor | LB / RB | Q / E |
+| Rotate / Auto spin | Right stick / X | J and L / Space |
+| Toggle factory comparison | Y | C |
+| Undo / Redo in editor | LT / RT | Z / Y |
+
+In the color editor, move up or down to select hue, saturation, value or
+the swatches. Left and right adjust the selection. Hold to speed up, then
+tap for fine adjustments. Accept on a slider to apply the draft. With a
+mouse or touchscreen, drag across the color square and hue strip, tap a
+swatch or type six HEX digits. The left sample shows the starting color.
+The right one follows the edit. Rotate by dragging the car.
+
+Single Player's **Custom Paint** switch controls whether saved overrides
+appear on the track. It does not disable the studio or erase your designs.
+
+## GT factory paint references
 
 These HEX values are editable starting points inferred from screenshots of the
 four selectable GT cars in Scud Race Plus. They are not official Sega palette
@@ -59,35 +87,36 @@ Run `npm run test:paint` from `client` to check the mapping with synthetic
 vertices. Then use a local ROM ZIP to verify the rendered result. Keep
 the ROM out of the repository and CI artifacts.
 
-1. Start Single Player, insert a credit and choose a course. Highlight each
-   GT car long enough for its 3D model to rotate.
-2. Open **Settings → Experimental → GT paint studio**. Choose **Factory
-   paint** and compare the two factory areas with the table above.
+1. Open **Main Menu → GT Studio**. Choose **Factory reset** and confirm.
+2. Rotate each car and compare the two factory areas with the table above.
 3. Apply magenta (`#FF00FF`) to primary only. Reset and apply green
    (`#00FF00`) to secondary only. Each change should affect a different
-   area. Apply both and compare the thumbnail, rotating model and studio
+   area. Apply both. Start Single Player with **Arcade selection** and
+   **Custom Paint** enabled. Insert a credit, choose a course and compare the thumbnail, rotating model and studio
    preview. Move the cursor across all four cars and check the highlighted
    and dimmed pictures. The names, frames and backgrounds should stay intact.
 4. Confirm the car and transmission. Compare the paint during the opening
    camera sequence and while driving. Check that the windows, sponsor
    logos, lamps and other cars retain their original appearance.
-5. Repeat for all four GT cars. Restart with saved paint and try **Factory
-   paint** on one car. Only that thumbnail and its 3D paint should reset.
+5. Repeat for all four GT cars. Restart with saved paint and try **Factory reset** on one car. Only that thumbnail and its 3D paint should reset.
 
 ## Save and share a paint job
 
-In **Experimental → GT paint studio**, choose a car and one of its five local
-preset slots. **Save preset** replaces the selected slot. **Load** applies
-the saved colors, finish, wheels and race number. **Delete** frees that slot and keeps the current paint.
-Use **Copy code** to share a livery. Paste it in **Paint code** and select
-**Apply code** to switch to its car and apply the design. For example,
+In **My liveries**, choose a slot and **Save here**. Overwriting or deleting a
+saved design requires confirmation. **Load** applies all five attributes.
+**Delete** keeps the active design. Undo and redo affect the active car's
+edits only. The undo history lasts for the current page session.
+
+Use **Paint code → Copy code** to share a design. In the import field,
+paste the code or select **Paste**, then choose **Import** and confirm the
+vehicle. Clipboard access depends on the browser. For example,
 `SRP1-0-FFD330-STOCK` sets the Porsche primary to yellow and restores the
 factory secondary. No login, seed, unlock or ROM data is part of the code.
 
 ## Team garage
 
 Connect to a slot and open **Items → Team garage**. Select a vehicle in the
-GT paint studio first. **Share selected car** sends one code for that vehicle
+GT Studio first. **Share selected car** sends one code for that vehicle
 to the team's Archipelago DataStorage key. A new share replaces the slot's
 previous design for that car. **Unshare selected car** removes the entry.
 Use **Refresh** on another device or team slot, select a design and press
@@ -105,12 +134,12 @@ the shading of custom colors on the 3D preview, selector model and race car.
 Matte softens reflections. Metallic increases contrast and highlights. Stock
 panels, decals and the flat selection cards keep their original shading.
 Presets and share codes carry the finish with the colors. Old codes load as
-Standard. **Factory paint** clears the finish and both color overrides.
+Standard. **Factory reset** clears the finish and both color overrides.
 
 ## Wheel color
 
-Select **Wheel color** in the GT paint studio to tint the rims independently.
-**Factory wheels** clears just that color. **Factory paint** clears all overrides.
+Select **Wheels** in the GT Studio to tint the rims independently.
+**Stock** followed by **Apply** clears just that color. **Factory reset** clears all overrides.
 Presets and share codes store the optional rim color. Earlier codes restore stock wheels.
 The 3D selector and race renderer verify all four axle positions before applying
 the color. Only the rim textures on the selected GT receive the override. Tyres
@@ -118,10 +147,8 @@ and the flat selection cards keep their original appearance.
 
 ## Race numbers
 
-In **Experimental → GT paint studio**, enter **00** through **99** in
-**Race number**. A single digit gains a leading zero when you leave the
-field. Clear the field to restore the car's original number and keep your
-other changes. **Factory paint** resets the whole design for that car.
+Choose **Race number** and select **00** through **99**. Use **Restore original**
+and **Apply** to restore only the car's markings.
 
 The studio, 3D selector and race use the car's existing number plates.
 Rotate the preview to see the door. The chase camera can hide the plates.
@@ -139,3 +166,14 @@ finish, wheel color, race number and up to five presets per car.
 **Import backup** applies the saved settings immediately. Import only
 updates fields present in the file, so older backups leave newer options
 untouched. An invalid number or a preset for the wrong car cancels the import.
+
+
+## Local integration test
+
+With the client running on its default loopback port, run
+`node tools/test-gt-studio-rom.js /path/to/your.zip` from `client` in an
+environment with Playwright and Chromium. Override `CHROMIUM_PATH` and
+`SCUDAP_PORT` if necessary. This optional test runs in a fresh browser
+profile, supplies a virtual standard gamepad, checks all four models,
+cancels and applies edits, loads presets and imports a code. It also checks
+the identity of the original arcade session. No ROM is included in CI.

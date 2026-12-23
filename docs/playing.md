@@ -422,33 +422,25 @@ while you bind buttons or test input. Use the mouse or keyboard to leave.
    steering returns to the stick. Set DSU to Off to use the original
    Sony WebHID option again. Wheel input takes priority over gamepad input.
 
-## GT paint studio
+## GT Studio
 
-Open **Settings → Experimental → GT paint studio** to customize any of the
-four GT cars at any time. All swatches, the color picker and the HEX field
-are always available. Paint is saved locally on this device.
+Open **Main Menu → GT Studio** after loading your ROM. Use LB/RB or Q/E to
+switch cars. Rotate with the right stick, J/L or a drag. Use the directional
+pad to select a color channel and adjust hue, saturation and value.
+A or Enter applies the preview. B or Esc cancels. Compare with the original
+using Y or C. The studio uses the game's own Real3D models and shaders.
 
-You can choose colors before starting a race. To see a car in the 3D
-preview, highlight it in Single Player during the current session. You
-can also open Settings during a race and see your changes when you resume.
-
-Drag the model to rotate it, or enable automatic rotation. Select
-**Primary body color** or **Secondary body color**, then choose a swatch or
-enter six hexadecimal digits. Each car has two independent colors. The preview uses
-the game's body geometry with simplified wheels, lighting and materials.
-
-Use **Wheel color** to tint the rims and **Race number** to choose a number
-from **00** to **99**. Clear the number field to bring back the original
-markings. Both changes appear on the 3D models. The flat selection cards
-show only the body colors. See the [GT paint guide](paint-customization.md)
-for local presets, share codes and the team garage.
+Each profile has five saved liveries per GT in addition to the active design.
+See the [GT Studio guide](paint-customization.md) for finishes, wheel colors,
+race numbers, presets, paint codes and the team garage. Enable **Custom Paint**
+in Single Player to use the active designs.
 
 All four GT cars support both colors. The selection screen shows each car's
 saved paint on its thumbnail, even before you highlight it. The same colors
 appear on the rotating 3D model and on your car during the race. The game
 still dims unselected cards and flashes the current choice. This lighting
 and the reflections on the 3D model can make the colors look different from
-the swatches. **Factory paint** resets the selected car’s body, finish,
+the swatches. **Factory reset** resets the selected car’s body, finish,
 wheels, number and thumbnail. Hidden vehicles and other players' clients stay unchanged.
 
 Factory color references are approximations from Scud Race Plus gameplay

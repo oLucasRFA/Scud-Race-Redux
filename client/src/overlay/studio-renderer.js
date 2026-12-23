@@ -1,0 +1,272 @@
+'use strict';
+// Render the arcade selection model with its own Real3D pipelines. Only the
+// framing changes. Never retain a view into a worker's WebAssembly memory.
+(() => {
+  const TAU = 2 * Math.PI, STEPS = 64;
+  const CPU = 0xffffffff, BLOCK = 65536;
+  const bin = angle => (Math.round(angle * STEPS / TAU) % STEPS + STEPS) % STEPS;
+  const garage = window.ScudAP.garage, paint = window.ScudAPPaint;
+
+  // The arcade clips CPU polygons before publishing each pose. Keep complete
+  // draw lists, never splice together surfaces from different viewpoints.
+  function capture(heap, u, model, id) {
+    if (!u[24] || !u[29] || u[3] !== 1 || u[1] < 1500 || (u[32] !== 8 && u[32] !== 9)) return;
+    const buffer = heap.buffer;
+    const inst = new Uint32Array(buffer, u[33], u[32]*20);
+    const b = paint.vehicleBase(inst, id);
+    if (b < 0) return;
+    const m = new Float32Array(buffer, u[33] + b*4, 12);
+    if (Math.abs(m[11]+6) > .01 || Math.abs(m[10]+1.64) > .02) return;
+    const angle = Math.atan2(m[2], m[0]), index = bin(angle);
+    if (model.poses[index] || Math.abs(Math.sin(angle - index*TAU/STEPS)) > .002) return;
+    const cpu = new Uint32Array(buffer, u[2], u[1]*20);
+    const vp = new Float32Array(buffer, u[4], 56);
+    if (!model.count) {
+      // Verify both the actual vehicle and the showroom before copying textures.
+      let body = false;
+      for (let i=0; i<cpu.length; i+=60) {
+        if (paint.panelRole(id, true, cpu[i+9], cpu[i+10], cpu[i+8])) { body = true; break; }
+      }
+      if (!body) return;
+      model.texture = new Uint16Array(buffer, u[5], 2048*2048).slice();
+      model.viewport = vp.slice();
+      model.statics = new Uint32Array(12000*24);
+      model.ids = new Map();
+    }
+    const src = new Uint32Array(buffer, u[31], u[30]*2);
+    const words = new Uint32Array(buffer);
+    const blocks = new Uint32Array(buffer, u[37], Math.ceil((u[36]-u[42])/BLOCK));
+    const refs = new Uint32Array(src.length);
+    let n=0;
+    function append(first, count) {
+      for (let j=first*2; j<(first+count)*2; j+=2) {
+        const instance = src[j+1], vertex = src[j];
+        if (instance === CPU) {
+          refs[n++] = vertex;
+          refs[n++] = CPU;
+        } else if (instance >= b/20 && instance < b/20+8) {
+          // Compact just the eight GT instances, excluding the menu scenery.
+          let key = model.ids.get(vertex);
+          if (key === undefined) {
+            const at = blocks[Math.floor((vertex-u[42])/BLOCK)]/4 + (vertex%BLOCK)*24;
+            if (!Number.isFinite(at) || vertex >= u[36]) throw Error('Missing Real3D geometry');
+            key = model.ids.size;
+            model.statics.set(words.subarray(at,at+24),key*24);
+            model.ids.set(vertex,key);
+          }
+          refs[n++] = key;
+          refs[n++] = instance-b/20;
+        }
+      }
+    }
+    append(vp[52],vp[53]);
+    const opaque = n/2;
+    append(vp[54],vp[55]);
+    model.poses[index] = {angle, opaque, refs:refs.subarray(0,n), cpu:cpu.slice(),
+      instances:inst.slice(b,b+160), colours:new Uint32Array(buffer,u[35],u[34]).slice()};
+    model.count++;
+    if (model.count === STEPS) {
+      model.statics = model.statics.slice(0,model.ids.size*24);
+      delete model.ids;
+    }
+  }
+
+  // A short-lived, silent cabinet uses the imported file and a disposable
+  // backup. The real session, input handlers, NVRAM and AP never see its RAM.
+  function loadModels(rom, models, report) {
+    let host, closed = false;
+    const timer = setTimeout(() => stop(Error('Showroom timeout')), 90000);
+    function stop(error) {
+      if (closed) return;
+      closed = true;
+      clearTimeout(timer);
+      if (host?.ctl) host.stop();
+      else host?.worker?.terminate();
+      host?.channel?.port1.close();
+      host?.channel?.port2.close();
+      host = null; // Drop the WASM heap as soon as the showroom is ready.
+      if (error) { console.warn('[GT Studio]', error); report(-1); }
+    }
+    async function run() {
+      const [{EngineHost},{makeBackup}] = await Promise.all([import('/engine-host.js'),import('/nvram.js')]);
+      if (closed) return;
+      host = new EngineHost({});
+      host.studio = true;
+      host.onError = (_, why) => stop(Error(why));
+      await host.load();
+      if (closed) return;
+      let ram = host.ramPtr;
+      host.worker.addEventListener('message', ({data}) => { if (data.t === 'ram') ram = data.ram; });
+      report(12);
+      const data = await rom.arrayBuffer();
+      if (closed) return;
+      const result = await host.importROM(new Uint8Array(data));
+      if (closed) return;
+      if (!result.ok) throw Error('ROM import failed');
+      await host.writeFile('/save/studio.bin',makeBackup(null,{link:0}));
+      if (closed) return;
+      const race = window.ScudReduxRace;
+      const launch = race.createLaunch(race.defaults);
+      let move = -100;
+      host.unpaced = true;
+      host.vsyncPresent = false;
+      host.present = packet => {
+        if (closed) return;
+        try {
+          const heap = host.heap(), phase = heap[ram+0x104004], step = heap[ram+0x180337];
+          const car = heap[ram+0x104f47], field = ++host.fields;
+          let cmd;
+          if (phase === 17 && step === 3) {
+            // Hold the select countdown in this private cabinet for four turns.
+            for (const addr of [0x18033b,0x10400b]) if (heap[ram+addr]<40) heap[ram+addr]=240;
+            const model = models[car-4];
+            if (model && model.count < STEPS && field-move > 12) {
+              capture(heap,new Uint32Array(heap.buffer,packet,44),model,car-4);
+            }
+            if (models.every(m => m.count === STEPS)) { report(100); stop(); return; }
+            if (model?.count === STEPS && field-move >= 28) move = field;
+            cmd = {buttons:0,steer:field-move<8 ? 255 : 128,gas:0};
+            if (!(field%8)) report(40+Math.floor(models.reduce((n,m)=>n+m.count,0)*60/(4*STEPS)));
+          } else {
+            if (!(field%24)) report(20+Math.min(19,Math.floor(field/40)));
+            cmd = launch.tick({phase,step,course:heap[ram+0x1804db],car,gearbox:0});
+          }
+          if (field > 2650) throw Error('Incomplete showroom capture: '+models.map(m=>m.count));
+          const p = host.inputPtr;
+          heap.fill(0,p,p+12);
+          heap[p]=cmd.buttons; heap[p+4]=cmd.steer; heap[p+5]=cmd.gas;
+        } catch (error) { stop(error); }
+      };
+      host.start({M3_BACKUP:'/save/studio.bin',DAYTO_GPU_XFORM:'1',M3_NO_SOUND:'1'});
+    }
+    run().catch(stop);
+    return stop;
+  }
+
+  // The original projection, lighting, paint shader, wheel transforms, colour
+  // tables and transparent passes stay together. Only the final composite is
+  // different: a transparent surface instead of the cabinet's 2D tile layers.
+  function createView(canvas, r) {
+    const device = r.device, q = device.queue;
+    const ctx = canvas.getContext('webgpu'), format = navigator.gpu.getPreferredCanvasFormat();
+    ctx.configure({device, format, alphaMode:'premultiplied'});
+    const module = device.createShaderModule({code:`
+      @group(0) @binding(0) var car: texture_2d<f32>;
+      @vertex fn vs(@builtin(vertex_index) i:u32) -> @builtin(position) vec4f {
+        return vec4f(f32((i<<1u)&2u)*2.-1., f32(i&2u)*2.-1., 0., 1.);
+      }
+      @fragment fn fs(@builtin(position) p:vec4f) -> @location(0) vec4f {
+        return textureLoad(car, vec2i(p.xy), 0);
+      }`});
+    const blit = device.createRenderPipeline({layout:'auto', vertex:{module,entryPoint:'vs'},
+      fragment:{module,entryPoint:'fs',targets:[{format}]}});
+    const texture = device.createTexture({size:[2048,2048],format:'r16uint',
+      usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
+    function group(layout, resources) {
+      return device.createBindGroup({layout,entries:resources.map((resource,binding)=>({binding,resource}))});
+    }
+    const texGroup = group(r.r3dLayout0,[texture.createView()]);
+    const uniforms = device.createBuffer({size:3*256,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+    const vpGroup = group(r.r3dLayout1,[{buffer:uniforms,size:192}]);
+    const [refs,statics,instances,cpu,colours] = [24000,12000*24,160,6000*20,256].map(words=>
+      device.createBuffer({size:words*4,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST}));
+    const sceneGroup = group(r.r3dLayout2,[refs,statics,instances,cpu,colours,instances].map(buffer=>({buffer})));
+    const vertices = new Uint32Array(cpu.size/4), transforms = new Uint32Array(160);
+    const floats = new Float32Array(vertices.buffer), matrix = new Float32Array(transforms.buffer);
+    const params = new Float32Array(3*64);
+    let color, depth, output, lastModel, lastPose;
+    function resize() {
+      const density = Math.min(2,1600/Math.max(canvas.clientWidth,canvas.clientHeight));
+      const w = Math.max(1,Math.round(canvas.clientWidth*density)), h = Math.max(1,Math.round(canvas.clientHeight*density));
+      if (color && canvas.width === w && canvas.height === h) return;
+      canvas.width=w; canvas.height=h;
+      color?.destroy(); depth?.destroy();
+      const usage=GPUTextureUsage.RENDER_ATTACHMENT;
+      color=device.createTexture({size:[w,h],format:'rgba16float',usage:usage|GPUTextureUsage.TEXTURE_BINDING});
+      depth=device.createTexture({size:[w,h],format:'depth32float',usage});
+      output=group(blit.getBindGroupLayout(0),[color.createView()]);
+    }
+    function draw(model, id, angle, zoom, design) {
+      resize();
+      const pose = model.poses[bin(angle)];
+      if (lastModel !== model) {
+        q.writeTexture({texture},model.texture,{bytesPerRow:4096},[2048,2048]);
+        q.writeBuffer(statics,0,model.statics);
+        lastModel = model;
+      }
+      if (lastPose !== pose) {
+        q.writeBuffer(refs,0,pose.refs);
+        q.writeBuffer(colours,0,pose.colours);
+        lastPose = pose;
+      }
+      const targets = {
+        primary:design.primary ? paint.encodeTarget(0,design.primary) : null,
+        secondary:design.secondary ? paint.encodeTarget(0,design.secondary) : null
+      };
+      vertices.set(garage.tint(pose.cpu,id,true,targets,design.finish) || pose.cpu);
+      transforms.set(garage.style(pose.instances,0,design));
+      // Continuous rotation within half a sector (at most 2.82 degrees).
+      // Apply the same rigid transform around the car centre to the two
+      // vertex paths; normals and basis vectors have no translation.
+      const delta=angle-pose.angle, c=Math.cos(delta), s=Math.sin(delta), pivot=matrix[11];
+      function turn(a,i,z0) {
+        const x=a[i], z=a[i+2]-z0;
+        a[i]=x*c-z*s; a[i+2]=x*s+z*c+z0;
+      }
+      let left=0, right=0;
+      for (let i=0;i<pose.cpu.length;i+=20) {
+        turn(floats,i,pivot); turn(floats,i+3,0);
+        const x = -floats[i]/floats[i+2];
+        left = Math.min(left,x); right = Math.max(right,x);
+      }
+      for (let i=0;i<160;i+=20) {
+        turn(matrix,i,0); turn(matrix,i+3,0); turn(matrix,i+6,0); turn(matrix,i+9,pivot);
+      }
+      q.writeBuffer(cpu,0,vertices,0,pose.cpu.length);
+      q.writeBuffer(instances,0,transforms);
+      const aspect=canvas.width/canvas.height;
+      const scale=Math.min(4.1,aspect*2.1)*zoom;
+      const vp=model.viewport;
+      params.set(vp.subarray(8,36));
+      params.set(vp.subarray(36,52),32);
+      params[0]=scale/aspect; params[5]=-scale;
+      params[8]=(left+right)*.5*params[0]; params[9]=scale*.195;
+      params[27]=0; params[28]=1; params[29]=1; params[31]=1;
+      params.copyWithin(64,0,48); params[64+28]=-1000;
+      params.copyWithin(128,0,48); params[128+28]=-1;
+      q.writeBuffer(uniforms,0,params);
+      const encoder=device.createCommandEncoder();
+      const attachment = view => ({view,clearValue:[0,0,0,0],loadOp:'clear',storeOp:'store'});
+      const pass=encoder.beginRenderPass({colorAttachments:[attachment(color.createView())],
+        depthStencilAttachment:{view:depth.createView(),depthClearValue:0,depthLoadOp:'clear',depthStoreOp:'discard'}});
+      pass.setBindGroup(0,texGroup); pass.setBindGroup(2,sceneGroup);
+      for (const [i,kind] of ['opaque','depth','trans'].entries()) {
+        pass.setPipeline(r.pullPipelines[kind]);
+        pass.setBindGroup(1,vpGroup,[i*256]);
+        if (!i) pass.draw(pose.opaque);
+        else pass.draw(pose.refs.length/2-pose.opaque,1,pose.opaque);
+      }
+      pass.end();
+      const composite=encoder.beginRenderPass({colorAttachments:[attachment(ctx.getCurrentTexture().createView())]});
+      composite.setPipeline(blit); composite.setBindGroup(0,output); composite.draw(3); composite.end();
+      q.submit([encoder.finish()]);
+    }
+    function destroy() {
+      for (const item of [color,depth,texture,uniforms,refs,statics,instances,cpu,colours]) item?.destroy();
+      ctx.unconfigure();
+    }
+    return {draw,destroy};
+  }
+
+  window.ScudStudioRenderer = (canvas, report) => {
+    const models = garage.cars.map(()=>({poses:[],count:0}));
+    const shell = window.ScudRedux;
+    const view = createView(canvas,shell.arcade.studioRenderer());
+    const cancel = loadModels(shell.studioROM,models,report);
+    return {
+      ready: id => models[id].count === STEPS,
+      draw: (id,...args) => view.draw(models[id],id,...args),
+      destroy() { cancel(); view.destroy(); }
+    };
+  };
+})();

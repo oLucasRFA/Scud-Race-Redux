@@ -25,13 +25,7 @@
 .scud-actions { margin:10px 0; }
 .scud-actions button { background:#205dcc; color:white; width:auto; cursor:pointer; }
 .scud-card meter { width:100%; }
-.garage .scud-grid { grid-template-columns:minmax(0,1.65fr) minmax(205px,1fr); }
-.studio { display:grid; place-items:center; min-height:180px; border-radius:7px; background:radial-gradient(ellipse at 50% 70%,#536986,#14223d 75%); }
-.studio canvas { width:100%; height:auto; cursor:grab; touch-action:none; }
-.studio p { color:white; padding:16px; text-align:center; }
-.studio p:empty { display:none; }
-.swatches { display:grid; gap:8px; }
-@media(max-width:720px) { .scud-grid,.garage .scud-grid { grid-template-columns:1fr; } }
+@media(max-width:720px) { .scud-grid { grid-template-columns:1fr; } }
 
 /* Archipelago shortcut in the mobile driving toolbar. */
 .touch-controls .scudap-touch-toggle {
