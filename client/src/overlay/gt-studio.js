@@ -47,6 +47,7 @@
   const chip=c=>`<i class="chip" style="background:${c}"></i>`;
   const history=garage.cars.map(()=>({undo:[],redo:[]}));
   let id, device, leave, mode, index, actions, editor, draft, channel, hsv, preset, prompt;
+  let digit=-1, slotPreview=null;
   let inspecting, view, frame, angle, spin, compare, dirty, last, held, repeatAt, since, notifyTimer;
   function toast(text) {
     clearTimeout(notifyTimer);
@@ -56,12 +57,14 @@
   function hints(source=device) {
     device=source;
     const pad=source==='pad'||source==='sony', sony=source==='sony', touch=source==='touch';
-    const pairs=inspecting && !touch ? [[pad?'RS':'J L','Rotate'],[pad?(sony?'□':'X'):'Space','Auto spin'],
+    const precision=mode==='color' && digit>=0 && !inspecting;
+    const pairs=precision ? [['← →','Digit'],['↑ ↓','Adjust'],[pad?(sony?'×':'A'):'Enter','Apply'],[pad?(sony?'○':'B'):'Esc','Sliders']] : inspecting && !touch ? [[pad?'RS':'J L','Rotate'],[pad?(sony?'□':'X'):'Space','Auto spin'],
       [pad?(sony?'△':'Y'):'C','Compare'],[pad?(sony?'○':'B'):'Esc','Editor']] : touch ? [['Drag','Rotate'],['Tap','Select']] : [
       [pad?'D-pad':'↑ ↓ ← →',mode==='color'?'Adjust':'Move'],
       [pad?(sony?'×':'A'):'Enter',mode==='color'?'Apply':'Select'],
       [pad?(sony?'○':'B'):'Esc','Back'],
       [pad?'RS':'J L','Rotate'],
+      ...(mode==='color'?[[pad?(sony?'L1 R1':'LB RB'):'Q E','HEX']]:[]),
       ...(mode==='main'?[[pad?(sony?'L1 R1':'LB RB'):'Q E','Car'],[pad?(sony?'△':'Y'):'C','Compare']]:[])
     ];
     const labels=touch?[]:pad?['R3',sony?'□':'X',sony?'△':'Y',sony?'L2':'LT',sony?'R2':'RT']:['I','Space','C','Z','Y'];
@@ -103,9 +106,18 @@
       }
     }
     if (mode==='main') $('#tip').textContent=items[index][2];
+    if (mode==='slots'||mode==='slot') {
+      const slot=mode==='slots'?index:preset;
+      const preview=mode==='slots'||index===1;
+      slotPreview=preview ? paint.parsePaintCode(garage.preset(slot+1)) : null;
+      $('#tip').textContent=slotPreview ? 'Previewing slot '+num(slot+1)+' · Load to apply this design.'
+        : 'Active design · Choose a slot to save this paint.';
+      compare=false; toolbar();
+    }
   }
   function screen(name,title,html,handlers,active=0,tip='') {
-    mode=name; actions=handlers;
+    mode=name; actions=handlers; digit=-1; slotPreview=null;
+    $('#toast').hidden=true;
     $('#heading').textContent=title; $('#tip').textContent=tip;
     const changed=panel.className!==name;
     panel.className=name; panel.innerHTML=html;
@@ -245,7 +257,8 @@
       `<button data-row="${j}" id="track${j}" class="slider">${label}<span><i></i></span><b></b></button>`).join('');
     const chips=palette.map(c=>`<button aria-label="${c}" data-chip="${c}" style="background:${c}"></button>`).join('');
     screen('color',items[i][0]+' color',`<div class="samples">${chip(original)}<span>›</span><i id="current" class="chip"></i>
-      <input id="hex" aria-label="Hex color" spellcheck="false" maxlength="7"></div>
+      <input id="hex" aria-label="Hex color" spellcheck="false" maxlength="7">
+      <div id="hexDigits" aria-label="Edit hex digits" hidden></div></div>
       <div id="square"><i id="cross"></i></div>${sliders}<div data-row="3" id="swatches">${chips}</div>
       <div class="pair">${button(4,'Stock')}${button(5,'Apply')}</div>`,
       [()=>accept(),()=>accept(),()=>accept(),()=>accept(),()=>{
@@ -284,6 +297,34 @@
     updateColor(false);
   }
 
+  // HSV steps cannot address every possible 24-bit color. Shoulder buttons
+  // also give pad users access to all six exact digits without a text dialog.
+  function editHex(action) {
+    const step=action==='next'||action==='right'?1:-1;
+    if (digit===-1) {
+      if (action!=='prev' && action!=='next') return false;
+      digit=step>0?0:5;
+      $('#hex').hidden=true;
+      $('#hexDigits').hidden=false;
+      panel.scrollTop=0;
+      panel.querySelector('[aria-current=true]')?.setAttribute('aria-current','false');
+      hints();
+    } else if (action==='back') {
+      digit=-1; $('#hex').hidden=false; $('#hexDigits').hidden=true;
+      hints(); focus(index); return true;
+    } else if (action==='accept') {
+      apply(draft); return true;
+    } else if (action==='up'||action==='down') {
+      const digits=toHex(hsv).slice(1).split('');
+      const next=wrap(parseInt(digits[digit],16)+(action==='up'?1:-1),16);
+      digits[digit]=next.toString(16);
+      hsv=fromHex('#'+digits.join(''));
+      updateColor();
+    } else if (['prev','next','left','right'].includes(action)) digit=wrap(digit+step,6);
+    else return false;
+    $('#hexDigits').innerHTML='#'+toHex(hsv).slice(1).split('').map((c,i)=>i===digit?'<mark>'+c+'</mark>':c).join('');
+    return true;
+  }
   function back() {
     if (inspecting) return act('inspect');
     if (mode==='confirm') return prompt();
@@ -300,6 +341,7 @@
       $('#toast').hidden=true;
       inspecting=!inspecting; toolbar(); hints(); return;
     }
+    if (mode==='color' && !inspecting && editHex(key)) return;
     if (key==='back') return back();
     if (inspecting && !['compare','spin'].includes(key)) {
       if (key==='accept') return act('inspect');
@@ -380,11 +422,12 @@
     }
   }
   page.onpointerdown=e=>{
+    if (digit>=0 && !inspecting) editHex('back');
     const next=e.pointerType==='touch'?'touch':'keyboard';
     if (next!==device) hints(next);
   };
   panel.onpointermove=e=>{
-    if (e.pointerType!=='mouse'||e.buttons||!(e.movementX||e.movementY)) return;
+    if (digit>=0||e.pointerType!=='mouse'||e.buttons||!(e.movementX||e.movementY)) return;
     const row=e.target.closest('[data-row]');
     if (row && +row.dataset.row!==index) focus(+row.dataset.row);
   };
@@ -433,7 +476,7 @@
         canvas.style.visibility=ready?'visible':'hidden';
         page.classList.toggle('ready',ready);
         if (ready) {
-          try { view.draw(id,angle,inspecting?1.04:1,compare?stock:draft); }
+          try { view.draw(id,angle,inspecting?1.04:1,compare?stock:(slotPreview||draft)); }
           catch (error) { console.warn('[GT Studio]',error);view.destroy();view=null;report(-1); }
         }
       }

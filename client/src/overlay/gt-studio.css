@@ -100,7 +100,9 @@
 #gt .codes input{width:100%;font-size:1.08em;color:white}
 #gt .samples,#gt .pair,#gt #swatches{display:flex;align-items:center;justify-content:space-between;gap:.55em;padding:2px}
 #gt .samples .chip{height:1.9em;flex:1}
-#gt #hex{width:43%;text-align:center}
+#gt #hex,#gt #hexDigits{width:43%;text-align:center}
+#gt #hexDigits{font:700 1em monospace;letter-spacing:.08em;padding:.5em;background:#061127;outline:2px solid #ffaf44}
+#gt #hexDigits mark{background:#ffbd3d;color:#021432;padding:.2em .15em}
 #gt #square{height:18vh;min-height:65px;flex:none;position:relative;margin:.4em 0;cursor:crosshair;touch-action:none;background:linear-gradient(transparent,#000),linear-gradient(90deg,white,var(--hue))}
 #cross,#gt .slider i{position:absolute;transform:translate(-50%,-50%);height:.97em;aspect-ratio:1;box-shadow:0 0 0 .09em #07132dcc, inset 0 0 0 .06em #07132d99;border:.14em solid white;border-radius:50%;pointer-events:none}
 #gt .slider{font-size:.8em;display:grid;grid-template-columns:29% 1fr 14%;padding:0 3%;font-style:normal;background:#12274e;min-height:2.7em;touch-action:none}

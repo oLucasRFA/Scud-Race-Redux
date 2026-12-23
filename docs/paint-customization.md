@@ -19,7 +19,12 @@ the entire active design after confirmation and keeps your five saved liveries.
 
 In the color editor, move up or down to select hue, saturation, value or
 the swatches. Left and right adjust the selection. Hold to speed up, then
-tap for fine adjustments. Accept on a slider to apply the draft. With a
+tap for fine adjustments. Accept on a slider to apply the draft.
+
+For exact HEX entry on a gamepad, press LB or RB in the color editor. Use
+left and right to select a digit and up and down to change it. A applies
+the design. B returns to the sliders with the draft intact. Q/E provide
+the same precision mode on the keyboard. With a
 mouse or touchscreen, drag across the color square and hue strip, tap a
 swatch or type six HEX digits. The left sample shows the starting color.
 The right one follows the edit. Rotate by dragging the car. **Inspect**
@@ -106,7 +111,9 @@ the ROM out of the repository and CI artifacts.
 
 ## Save and share a paint job
 
-In **My liveries**, choose a slot and **Save here**. Overwriting or deleting a
+Highlight a saved slot in **My liveries** to preview the design without
+changing the active paint. Choose an empty slot and **Save here** to keep
+the active design. Overwriting or deleting a
 saved design requires confirmation. **Load** applies all five attributes.
 **Delete** keeps the active design. Undo and redo affect the active car's
 edits only. The undo history lasts for the current page session.

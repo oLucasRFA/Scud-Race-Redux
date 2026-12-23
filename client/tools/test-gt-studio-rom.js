@@ -67,6 +67,9 @@ async function run() {
     assert(await page.locator('#gt #square').isVisible(), 'inspection returns to the draft');
     await press(B);
     assert.equal(await code(),'SRP1-0-STOCK-STOCK');
+    await press(A,RB,up,right,down,A);
+    assert.equal(await code(),'SRP1-0-0ED330-STOCK','edit exact HEX digits using the gamepad');
+    await press(LT);
     for (const id of [0,2,1,3]) {
       if (id) await press(RB);
       await ready();
@@ -92,7 +95,9 @@ async function run() {
       assert.equal(await page.evaluate(()=>ScudAP.garage.preset(1)),edited);
       await press(down,down,A,up,A);
       assert.equal(await code(),stock);
-      await press(up,up,A,A,A);
+      await press(up,up,A);
+      assert.equal(await code(),stock,'highlighting a preset must not apply it');
+      await press(A,A);
       assert.equal(await code(),edited);
       await press(up,up,up,up,up);
       console.log('GT',id,edited);
