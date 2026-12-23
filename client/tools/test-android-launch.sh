@@ -3,9 +3,14 @@
 set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
 sdk="${ANDROID_HOME:?Android SDK is required}"
-image='system-images;android-36;google_apis;x86_64'
 cli="$sdk/cmdline-tools/latest/bin"
 export PATH="$sdk/platform-tools:$sdk/emulator:$PATH"
+# The original API 36 image ships WebView 133 without the isolation API.
+# Use the newest stable Google APIs phone image available on the runner.
+image=$("$cli/sdkmanager" --list --channel=0 | awk '$1 ~ /^system-images;android-[0-9]+([.][0-9]+)?;google_apis;x86_64$/ {print $1}' | sort -Vu | tail -1)
+: "${image:?No stable Android phone image found}"
+target=$(cut -d ';' -f 2 <<<"$image")
+echo "Testing on $image"
 "$cli/sdkmanager" --install emulator "$image" >/dev/null
 # avdmanager and the emulator can use different default config roots on Linux.
 export ANDROID_USER_HOME="$RUNNER_TEMP/redux-android"
@@ -16,7 +21,7 @@ avd="$ANDROID_AVD_HOME/redux.avd"
 echo no | "$cli/avdmanager" create avd --force --name redux --package "$image" --device pixel_6 --path "$avd"
 test -s "$avd/config.ini"
 if [[ ! -s "$ANDROID_AVD_HOME/redux.ini" ]]; then
-  printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-36\n' "$avd" >"$ANDROID_AVD_HOME/redux.ini"
+  printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=%s\n' "$avd" "$target" >"$ANDROID_AVD_HOME/redux.ini"
 fi
 emulator -list-avds | grep -Fx redux
 if [[ ! -w /dev/kvm ]]; then
@@ -66,12 +71,50 @@ for launch in cold resumed; do
   adb shell pidof "$pkg"
   adb shell dumpsys activity activities | grep -E "(topResumedActivity|mResumedActivity).*io.github.scudraceap.debug"
   check_orientation landscape
-  adb shell input keyevent KEYCODE_HOME
-  sleep 2
+  if [[ "$launch" == cold ]]; then
+    adb shell input keyevent KEYCODE_HOME
+    sleep 2
+  fi
 done
-if adb logcat -d -s ScudRaceAP | grep -F 'Startup stage: menu'; then
-  echo "Redux WebView initialized."
-else
-  echo "::warning::Orientation verified. Check emulator WebView support before testing the ROM prompt."
-  adb shell dumpsys webviewupdate | head -18
-fi
+adb shell dumpsys webviewupdate | sed -n '1,14p'
+# Exercise the actual WebView prompt and Android document picker. This
+# disposable emulator never receives a ZIP or any user files.
+python3 - <<'PYTHON'
+import re
+import subprocess
+import time
+import xml.etree.ElementTree as ET
+
+def adb(*args):
+    return subprocess.check_output(["adb", *args], text=True, timeout=20)
+
+def tap(node):
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+    adb("shell", "input", "tap", str((x1+x2)//2), str((y1+y2)//2))
+
+for _ in range(4):
+    adb("shell", "uiautomator", "dump", "/sdcard/redux.xml")
+    nodes = ET.fromstring(adb("exec-out", "cat", "/sdcard/redux.xml")).findall(".//node")
+    labels = [(n, (n.get("text", "") or n.get("content-desc", "")).upper()) for n in nodes]
+    choose = next((n for n, label in labels if "CHOOSE ROM ZIP" in label), None)
+    if choose is not None:
+        print("Redux WebView: CHOOSE ROM ZIP visible")
+        tap(choose)
+        break
+    if any("ATUALIZE O ANDROID SYSTEM WEBVIEW" in label for n, label in labels):
+        print("::warning::Verified orientation. The emulator requires a newer Android System WebView for ROM import.")
+        raise SystemExit(0)
+    time.sleep(2)
+else:
+    raise RuntimeError("ROM prompt not visible: "+str([label for n,label in labels if label][:12]))
+
+for _ in range(12):
+    time.sleep(1)
+    activity = adb("shell", "dumpsys", "activity", "activities")
+    if re.search(r"(topResumedActivity|mResumedActivity).*?(documentsui|ResolverActivity|ChooserActivity)", activity, re.I):
+        print("Android document picker opened")
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        break
+else:
+    raise RuntimeError("Document picker did not open")
+PYTHON
