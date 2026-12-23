@@ -748,6 +748,7 @@
           return;
         }
         race.linkedDeath = true;
+        window.ScudRedux?.replays?.death();
         mem.write('ram', TIMER, 'u16be', 0);
         expired = true;
       }

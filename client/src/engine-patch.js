@@ -44,6 +44,7 @@ function patchEngineHost(src) {
       this.input.write(heap, this.inputPtr);
       window.ScudReduxRace?.filterInput?.(heap, this.inputPtr);
       window.ScudAP?.game?.filterInput?.(heap, this.inputPtr);
+      window.ScudRedux?.replays?.field(this,heap,this.inputPtr);
     }`);
 }
 

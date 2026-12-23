@@ -59,6 +59,7 @@ public final class MainActivity extends Activity {
     private String pendingReport;
     private JavaScriptReplyProxy pendingReply;
     private WebView webView;
+    private ReplayStore replays;
     private ValueCallback<Uri[]> fileChooserCallback;
     private boolean compatibilityMode = false;
     private String startupStage = "native startup";
@@ -143,6 +144,11 @@ public final class MainActivity extends Activity {
         cookies.setAcceptThirdPartyCookies(webView, true);
 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            if (replays == null) replays = new ReplayStore(this);
+            WebViewCompat.addWebMessageListener(webView, "ScudReplayFiles",
+                Collections.singleton("https://" + ASSET_HOST), (view, message, origin, mainFrame, reply) -> {
+                    if (mainFrame && view == webView) replays.handle(message.getData(), reply);
+                });
             WebViewCompat.addWebMessageListener(webView, "ScudReduxExit",
                 Collections.singleton("https://" + ASSET_HOST), (view, message, origin, mainFrame, reply) -> {
                     if (mainFrame && view == webView && "exit".equals(message.getData())) finish();
@@ -492,6 +498,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (replays != null && replays.result(requestCode, resultCode, data)) return;
         if (requestCode == DIAGNOSTIC_REQUEST) {
             saveReport(resultCode == RESULT_OK && data != null ? data.getData() : null);
             return;
@@ -544,6 +551,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (replays != null) replays.close();
         if (fileChooserCallback != null) {
             fileChooserCallback.onReceiveValue(null);
             fileChooserCallback = null;

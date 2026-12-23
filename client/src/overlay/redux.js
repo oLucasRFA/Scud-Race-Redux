@@ -67,6 +67,15 @@
     },
     ready(arcade, resuming) {
       this.arcade = arcade;
+      if (resuming === 'redux-replay') {
+        void this.replays.watch(intent.ref,intent.target);
+        return;
+      }
+      if (resuming === 'redux-return') {
+        load.hidden=true;
+        this.replays.ui.open();
+        return;
+      }
       if (resuming === 'redux-single' || resuming === 'redux-archipelago') {
         load.hidden = true;
         this.openRaceSetup?.(this.mode);
@@ -154,7 +163,7 @@
       @keyframes pulse { to { color:#ffc143; box-shadow:0 0 24px #ff990099 } }
     }`;
   const demoCSS = document.createElement('style');
-  demoCSS.textContent = 'html:not(.redux-ap) :is(#scudap-host,#scudap-touch-toggle), html.redux-demo :is(#touchControls,.fps,#scudap-host){display:none!important}';
+  demoCSS.textContent = 'html:not(.redux-ap) :is(#scudap-host,#scudap-touch-toggle), html:is(.redux-demo,.redux-viewer) :is(#touchControls,.fps,#scudap-host){display:none!important}';
   // The port still owns the file input, device bindings and network lobby.
   // No launcher surface may paint through the Redux shell, even on a reload.
   demoCSS.textContent += `
@@ -169,6 +178,7 @@
   // its field scheduler and clears all driving inputs in openMenu().
   const portrait = document.documentElement.hasAttribute('data-android') && matchMedia('(orientation:portrait)');
   shell.suspend = () => {
+    if (shell.replays?.watching) return shell.replays.pause();
     if (shell.phase === 'play' && shell.mode === 'local' && shell.arcade?.canResume()) shell.arcade.pause();
   };
   shell.checkVisibility = () => {

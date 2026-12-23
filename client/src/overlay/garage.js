@@ -194,7 +194,13 @@
     const code = profileStorage.getItem(name);
     return Paint.parsePaintCode(code)?.id === current ? code : null;
   }
-  ScudAP.garage = {panels, styleInstances, carSelect, cardPaint, applyCode, currentCode,
+  // A viewer owns a disposable page. Never commit another driver's design.
+  function previewReplay(code) {
+    const replay=code && Paint.parsePaintCode(code);
+    cars.forEach((_,id)=>{paintColors[id]=replay?.id===id?replay:{finish:'standard'};});
+    updatePaint();
+  }
+  ScudAP.garage = {previewReplay, panels, styleInstances, carSelect, cardPaint, applyCode, currentCode,
     cars, design, select, commit, preset, style, tint, get current() { return current; }};
   ScudAP.refreshGarage = () => {
     cars.forEach((_, id) => { paintColors[id] = storedDesign(id); });

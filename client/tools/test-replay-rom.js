@@ -1,0 +1,173 @@
+'use strict';
+// Optional integration test using a local, unmodified ZIP. Serve the Android
+// assets on loopback with COOP and COEP and install Playwright separately.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+async function run() {
+  const file = process.argv[2];
+  if (!file) throw Error('Pass the path to the local ROM ZIP');
+  const origin = 'http://127.0.0.1:' + Number(process.env.SCUDAP_PORT || 47811);
+  const browser = await chromium.launch({
+    executablePath:process.env.CHROMIUM_PATH,
+    args:['--enable-unsafe-webgpu','--ignore-gpu-blocklist','--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader','--enable-features=Vulkan','--use-vulkan=swiftshader','--disable-vulkan-surface']
+  });
+  try {
+    const landscape = {width:820,height:390};
+    const page = await browser.newPage({viewport:landscape,hasTouch:true,isMobile:true,
+      userAgent:'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/143.0 Mobile Safari/537.36'});
+    const errors = [];
+    page.on('console',msg=>{if (/\[Replays\]/.test(msg.text())) console.log(msg.text());});
+    page.on('pageerror',e=>{console.error(e);errors.push(e.message);});
+    page.on('console',m=>{ if (/GPUValidationError|Uncaptured.*error/i.test(m.text())) errors.push(m.text()); });
+    await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+    const wait=ms=>page.waitForTimeout(ms);
+    const until=(fn,arg)=>page.waitForFunction(fn,arg,{timeout:240000});
+    const phase=name=>until(s=>window.ScudRedux?.phase===s,name);
+    const tap=q=>page.locator(q).tap();
+    const item=name=>'[data-control="'+name+'"]';
+    const fields=()=>page.evaluate(()=>__scud.host.fields);
+    await page.addInitScript(()=>{
+      window.phaseId=()=>__scud.host.heap()[ScudAP.engine.ram+0x104004];
+      // Skip drawing transitions on software GPUs, without changing game
+      // memory. Render at least the first driving frame and its replay.
+      const timer=setInterval(()=>{
+        if (!window.__scud?.renderer) return;
+        clearInterval(timer);
+        const r=__scud.renderer, render=r.render;
+        r.render=function(...args) {
+          if (phaseId()!==21 || window.drewRace) return;
+          window.drewRace=true;
+          return render.apply(r,args);
+        };
+      },30);
+    });
+    // Optionally exercise the Android message protocol without an Activity.
+    // WebView's native side still needs a granted directory on an actual phone.
+    const bridge=process.env.SCUDAP_MOCK_SAF;
+    const files=new Map();
+    let folder='',pickers=0,exports=0;
+    if (bridge) {
+      await page.exposeFunction('fileOp',async ({op,name,data})=>{
+        if (op==='list') return {folder,files:Array.from(files.keys())};
+        if (op==='choose') { pickers++; folder='primary:Scud Race Replays'; return true; }
+        if (op==='read') return files.get(name);
+        if (op==='write') { assert(folder); files.set(name,data); return true; }
+        if (op==='delete') return files.delete(name);
+        if (op==='export') { exports++; assert.equal(files.get(name),data); return true; }
+        throw Error('Unknown operation '+op);
+      });
+      await page.addInitScript(()=>{
+        window.ScudReplayFiles={async postMessage(data){
+          const req=JSON.parse(data);
+          const value=await window.fileOp(req);
+          this.onmessage({data:JSON.stringify({id:req.id,value})});
+        }};
+      });
+    }
+    const shots=process.env.SCUDAP_SCREENSHOTS;
+    const shot=async name=>{if (shots) await page.screenshot({path:shots+'/'+name+'.png'});};
+    await page.goto(origin+'/?vsync=0&noaudio=1');
+    await page.setInputFiles('#romInput',path.resolve(file));
+    await phase('attract');
+    await tap('#start');
+    await phase('menu');
+    const library='#menu .row:has-text("Replays")';
+    await tap(library); await tap(library);
+    await phase('library');
+    await until(()=>!document.querySelector('#redux').shadowRoot.querySelector('#library').hasAttribute('aria-busy'));
+    await shot('empty');
+    assert.equal(await page.locator('.film').count(),0);
+    await tap('#libBack');
+    await tap('#menu .row:first-child'); await tap('#menu .row:first-child');
+    await phase('race');
+    await page.evaluate(()=>ScudAP.garage.applyCode('SRP1-0-99AA00-FF0011-M-W33BBFF-N24'));
+    if (process.env.SCUDAP_TIMELAP) await tap(item('raceMode')+' [data-step="-1"]');
+    await tap(item('startRace'));
+    await phase('play');
+    await page.evaluate(()=>{
+      // Press the accelerator through the normal controller sampling path.
+      const {host,controls}=__scud;
+      host.unpaced=true;
+      const sample=controls.sample.bind(controls);
+      controls.sample=()=>{
+        const s=sample(), stage=phaseId();
+        if ((stage===17 && host.fields%85<34) || stage===21) s.accel=100;
+        return s;
+      };
+    });
+    await until(()=>phaseId()===21);
+    console.log('Driving at field',await fields());
+    await until(()=>[22,23,26,27].includes(phaseId()));
+    await wait(1200);
+    const list=await page.evaluate(()=>ScudReplayStorage.list());
+    assert.equal(list.items.length,1);
+    const entry=list.items[0];
+    console.log('Saved',entry);
+    const data=await page.evaluate(ref=>ScudReplayStorage.read(ref),entry.ref);
+    assert(await page.evaluate(()=>window.drewRace));
+    await tap('[data-menu]');
+    await phase('pause');
+    await tap(item('quit'));
+    await phase('menu');
+    await tap(library); await tap(library);
+    await phase('library');
+    await page.locator('.film').waitFor();
+    await shot('library');
+    if (bridge) {
+      assert.equal(files.size,1);
+      assert.equal(pickers,1);
+      await tap('#share');
+      await page.locator('#libraryMessage').filter({hasText:/exported/i}).waitFor();
+      assert.equal(exports,1);
+    }
+    await tap('#remove'); await tap('#keep');
+    assert.equal(await page.locator('.film').count(),1);
+    await tap('#remove'); await tap('#erase');
+    await until(()=>!document.querySelector('#redux').shadowRoot.querySelector('.film'));
+    const upload=buffer=>page.setInputFiles('#srrFile',{name:'import.srr',mimeType:'application/octet-stream',buffer});
+    await upload(Buffer.from(data+'x'));
+    await page.locator('#libraryMessage').filter({hasText:/invalid|damaged/i}).waitFor();
+    await upload(Buffer.from(data));
+    await page.locator('.film').waitFor();
+    await upload(Buffer.from(data));
+    await page.locator('#libraryMessage').filter({hasText:/already/i}).waitFor();
+    const stats=await page.evaluate(()=>JSON.stringify(ScudReduxProfiles.stats()));
+    await tap('#watch');
+    await phase('watch');
+    await tap('#toggle');
+    await wait(350);
+    const count=await fields();
+    await wait(320);
+    assert.equal(count,await fields());
+    await tap('#forward');
+    await until(()=>ScudRedux.phase==='watch' && ScudRedux.replays.viewer.field>500);
+    await until(()=>window.drewRace || ScudRedux.replays.viewer.ended);
+    await page.keyboard.press('Space');
+    await shot('replay');
+    await page.keyboard.press('Space');
+    await page.evaluate(()=>__scud.host.unpaced=true);
+    await until(()=>ScudRedux.replays.viewer.ended);
+    const result=await page.evaluate(()=>{
+      const {ended,check,record,field}=ScudRedux.replays.viewer;
+      return {ended,field,check,expected:record.checks.length};
+    });
+    console.log('Played',result);
+    assert.equal(result.field,entry.fields);
+    assert.equal(result.ended,'Replay complete');
+    assert.equal(result.check,result.expected);
+    assert.equal(await page.evaluate(()=>JSON.stringify(ScudReduxProfiles.stats())),stats);
+    assert.equal((await page.evaluate(()=>ScudReplayStorage.list())).items.length,1);
+    await shot('end');
+    await tap('#libExit');
+    await phase('library');
+    await page.locator('.film').waitFor();
+    await page.keyboard.press('Escape');
+    await phase('menu');
+    assert.deepEqual(errors,[]);
+    console.log('ROM, local save, library, import, delete, playback, seek and profile isolation passed');
+  } finally { await browser.close(); }
+}
+run().catch(error=>{console.error(error);process.exitCode=1;});

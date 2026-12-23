@@ -1,0 +1,164 @@
+'use strict';
+(() => {
+  const shell=window.ScudRedux, format=window.ScudReplayFormat, storage=window.ScudReplayStorage;
+  const race=window.ScudReduxRace;
+  const tape=new format.Tape(), deaths=[];
+  let session, armed=false, rolling, active, last, stopped=false, write=Promise.resolve();
+  let viewer=null;
+  // Sample while the worker is waiting. Do not base anything on RAF, wall
+  // time, frame skips, the UI poll rate or how long the pause menu is open.
+  const phaseOf=(h,b)=>h[b+0x104004];
+  function signature(h,b) {
+    let value=0;
+    for (const i of [0x104004,0x10faa4,0x104f47,0x104f46,0x181298,0x1812d4,
+      0x10400c,0x10400d,0x10400e,0x10400f,0x104012,0x104013,0x10525c]) {
+      value=(Math.imul(value,31)+h[b+i])>>>0;
+    }
+    return value;
+  }
+  function save(result) {
+    if (!active) return;
+    const record=active;
+    active=null;
+    armed=false;
+    if (record.checks.at(-1)?.[0]!==last[0]) record.checks.push(last);
+    Object.assign(record,tape.snapshot(),{result,deaths:deaths.slice()});
+    write=write.then(async()=>{
+      const saved=await storage.store(await format.pack(record));
+      if (!saved) sessionStorage.setItem('srr-warning','Replay saved locally. Choose a writable folder in Replays.');
+    }).catch(error=>{
+      console.warn('[Replays] Could not save',error);
+      sessionStorage.setItem('srr-warning','Replay could not be saved. Check free space.');
+    });
+  }
+  function record(h,p,b) {
+    const n=tape.fields;
+    if (!tape.push(h,p)) { save('retired'); stopped=true; return; }
+    if (!b) return;
+    const phase=phaseOf(h,b);
+    if (!active && phase===17 && shell.phase==='play') { armed=true; rolling=null; }
+    if (!armed) return;
+    if (!active && phase===19 && rolling===null) rolling=n;
+    if (!active && phase===21) {
+      const car=h[b+0x104f47], course=h[b+0x10faa4], gear=h[b+0x104f46];
+      if (car>7 || course>4 || gear>1) return;
+      const ap=window.ScudAP, env=ap.engine.env;
+      const rules={...session,reverse:Number(env.DAYTO_REVERSE==='1'),secretCars:Number(env.DAYTO_SECRET_CARS==='1')};
+      const paint=car>=4 && rules.customPaint && ap.garage ?
+        window.ScudAPPaint.paintCode(car-4,ap.garage.design(car-4)):null;
+      active={date:Date.now(),driver:window.ScudReduxProfiles.current().name,mode:shell.mode,
+        rules,start:rolling??n,course,car,gear,paint,place:0,laps:0,splits:[],ticks:0,checks:[]};
+    }
+    if (!active) return;
+    last=[n,signature(h,b)];
+    if (!active.checks.length || n%57===0) active.checks.push(last);
+    if (phase>=21 && phase<=23) {
+      const lap=h[b+0x181298];
+      if (lap<=100) active.laps=Math.max(active.laps,lap);
+    }
+    if (phase===22 || phase===23) {
+      const pos=h[b+0x10525c];
+      active.place=pos<40?pos+1:0;
+      const view=new DataView(h.buffer,b);
+      const clock=window.ScudAP.timing?.readClock((off,type)=>type==='u8'?view.getUint8(off):view.getUint32(off));
+      if (clock) { active.ticks=clock.raceTicks; active.splits=clock.lapTicks; }
+      active.finishAt??=n;
+      if (n-active.finishAt>=90) save('finish');
+    } else if (active.finishAt!=null) save('finish');
+    else if (phase===26 || phase===27) save('timeout');
+    else if (phase!==21) save('retired');
+  }
+  function pause(value=true) {
+    if (!viewer || viewer.ended || !viewer.host) return;
+    viewer.host.setPaused(value);
+    viewer.paused=value;
+    api.ui?.update(viewer);
+  }
+  function end(reason) {
+    viewer.host?.setPaused(true);
+    shell.phase='watch';
+    viewer.ended=reason;
+    viewer.paused=true;
+    shell.arcade.finishWarmup();
+    shell.dismissLoader();
+    api.ui?.update(viewer);
+  }
+  function play(host,h,p,b) {
+    const v=viewer, r=v.record, n=v.field++;
+    v.host=host;
+    if (v.ended) return;
+    v.next(h,p);
+    if (r.deaths[v.death]===n) {
+      v.death++;
+      if (b && phaseOf(h,b)===21) h[b+0x104012]=h[b+0x104013]=0;
+    }
+    const check=r.checks[v.check];
+    if (check && check[0]===n) {
+      if (!b || signature(h,b)!==check[1]) {
+        console.warn('[Replays] Divergence at field',n,'phase',phaseOf(h,b),signature(h,b),check[1]);
+        return end('Replay out of sync');
+      }
+      v.check++;
+    }
+    if (n===v.target) {
+      shell.arcade.finishWarmup();
+      shell.dismissLoader();
+      shell.phase='watch';
+      shell.checkVisibility();
+      api.ui?.update(v);
+    }
+    if (n===r.fields-1) return end('Replay complete');
+    if (n%12===0) api.ui?.update(v);
+  }
+  async function watch(ref,target) {
+    shell.phase='replay-load';
+    shell.loading('Opening replay…');
+    try {
+      const {record,next}=await format.unpack(await storage.read(ref));
+      viewer={record,next,ref,field:0,check:0,death:0,paused:false,
+        target:Math.max(record.start,Math.min(Number(target)||0,record.fields-1))};
+      api.ui?.watch(viewer);
+      await shell.arcade.startReplay(record);
+    } catch (error) {
+      console.warn('[Replays]',error);
+      viewer=null;
+      shell.dismissLoader();
+      api.ui?.open('keyboard','Could not play this replay.');
+    }
+  }
+  function seek(target) {
+    if (!viewer) return;
+    const v=viewer;
+    target=Math.round(Math.max(v.record.start,Math.min(v.record.fields-1,target)));
+    if (target<v.field || v.ended) return shell.arcade.playReplay(v.ref,target);
+    v.target=target;
+    shell.phase='replay-load';
+    shell.loading('Seeking…');
+    shell.arcade.skipReplay();
+    pause(false);
+  }
+  const api=shell.replays={
+    begin(rules) { session=rules; },
+    get watching() { return !!viewer; },
+    get viewer() { return viewer; },
+    pause,seek,watch,
+    death() { if (active && deaths.length<256) deaths.push(tape.fields); },
+    flush() {
+      stopped=true;
+      save(active?.finishAt!=null?'finish':'retired');
+      return write;
+    },
+    field(host,h,p) {
+      if (stopped || (!session && !viewer)) return;
+      const ram=window.ScudAP.engine.ram;
+      try {
+        if (viewer) play(host,h,p,ram);
+        else record(h,p,ram);
+      } catch (error) {
+        console.warn('[Replays]',error);
+        if (viewer) end('Replay interrupted');
+        else stopped=true;
+      }
+    }
+  };
+})();

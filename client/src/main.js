@@ -167,7 +167,7 @@ function serveFile(req, res, filePath) {
       let html = fs.readFileSync(filePath, 'utf8');
       // Replace the stale upstream placeholder before the menu is rendered.
       html = require('./menu-patch').patchReduxRaceHtml(require('./menu-patch').patchBuildVersionHtml(html, app.getVersion()));
-      const tag = `<script src="/ap/redux-profiles.js"></script><script src="/ap/redux-race.js"></script><script src="/ap/redux.js"></script><script src="/ap/redux-menu.js"></script><script src="/ap/redux-panels.js"></script><script src="/ap/ap-inject.js" data-client-version="${app.getVersion()}"></script><link rel="stylesheet" href="/ap/menu.css"><style id="scudap-build-version-style">#buildVersion time{display:none!important}</style><script defer src="/ap/motion.js"></script>`;
+      const tag = `<script src="/ap/redux-profiles.js"></script><script src="/ap/redux-race.js"></script><script src="/ap/redux.js"></script><script src="/ap/redux-menu.js"></script><script src="/ap/redux-panels.js"></script><script src="/ap/replay-format.js"></script><script src="/ap/replay-storage.js"></script><script src="/ap/redux-replays.js"></script><script src="/ap/replay-library.js"></script><script src="/ap/ap-inject.js" data-client-version="${app.getVersion()}"></script><link rel="stylesheet" href="/ap/menu.css"><style id="scudap-build-version-style">#buildVersion time{display:none!important}</style><script defer src="/ap/motion.js"></script>`;
       html = /<head[^>]*>/i.test(html)
         ? html.replace(/<head[^>]*>/i, (m) => `${m}\n${tag}`)
         : tag + html;
@@ -399,6 +399,22 @@ function resetMotion() {
   stopMotion?.();
   stopMotion = null;
 }
+const replayStore = require('./replay-store');
+require('electron').ipcMain.handle?.('redux-replays', async (event,op,name,data) => {
+  if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame ||
+      new URL(event.senderFrame.url).origin !== ORIGIN) throw Error('Invalid replay source.');
+  if (op==='export') {
+    await require('./overlay/replay-format').unpack(data);
+    const options={defaultPath:'SRR-'+data.slice(5,37)+'.srr',filters:[{name:'Scud Race Replay',extensions:['srr']}]};
+    const result=await dialog.showSaveDialog(mainWindow,options);
+    if (result.canceled || !result.filePath) return false;
+    if (!result.filePath.toLowerCase().endsWith('.srr')) throw Error('Choose a .srr file.');
+    await fs.promises.writeFile(result.filePath,data);
+    return true;
+  }
+  return replayStore.request(replayStore.directory(app),op,name,data);
+});
+
 require('electron').ipcMain.on('scud-motion-select', (event, slot) => {
   if (event.sender !== mainWindow?.webContents || event.senderFrame?.url !== ORIGIN + '/') return;
   resetMotion();

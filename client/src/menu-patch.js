@@ -47,14 +47,27 @@ function patch(file, source) {
         }
       });`);
     replace("function restartWith(intent) { pageRestarting", "function restartWith(intent) { window.ScudRedux.loading('Loading…'); pageRestarting");
+    replace("function openMenu() {", "function openMenu() {\n  if (window.ScudRedux?.replays?.watching) return;");
     replace("function onField(h) {", "function onField(h) {\n  if (h.reduxWarmup && window.ScudRedux.demo) window.ScudRedux.onField(h);");
-    replace("host.start({ M3_BACKUP:", `if (window.ScudRedux?.demo || window.ScudRedux?.autoLaunch) {
+    replace("host.start({ M3_BACKUP:", `if (window.ScudRedux?.demo || window.ScudRedux?.autoLaunch || window.ScudRedux?.replays?.watching) {
     host.reduxWarmup = true;
     audio.setVolume(0);
   }
   host.start({ M3_BACKUP:`);
     replace("if (intent?.view === 'room' && intent.closed)", `window.ScudRedux?.ready({
       start: async () => { controls.enabled = false; await startSingle(); },
+      playReplay: (ref,target) => restartRedux({view:'redux-replay',mode:'local',ref,target}),
+      exitReplay: () => restartWith({view:'redux-return',mode:'local'}),
+      skipReplay: () => { host.reduxWarmup=true; audio.setVolume(0); },
+      startReplay: async record => {
+        sessionKind='single';
+        host.backupSaved=()=>{};
+        controls.enabled=false;
+        const race=window.ScudReduxRace.normalize(record.rules);
+        window.ScudReduxRace.activate(race);
+        window.ScudAP.garage?.previewReplay(record.paint);
+        await startEngine({backup:makeBackup(null,window.ScudReduxRace.cabinetOptions(race)),env:raceEnv(race)});
+      },
       pause: openMenu,
       raceRules: storedRace,
       launch: launchRedux,
@@ -88,9 +101,11 @@ function patch(file, source) {
       },
       resumeDemo: () => { void resumeGame(); controls.enabled = false; },
     }, intent?.view);
-    if (['redux-profile', 'redux-single', 'redux-archipelago'].includes(intent?.view)) { restartNotice(null); return; }
+    if (['redux-profile', 'redux-single', 'redux-archipelago', 'redux-replay', 'redux-return'].includes(intent?.view)) { restartNotice(null); return; }
     if (intent?.view === 'room' && intent.closed)`);
     replace("function restartWith(intent) {", `async function restartRedux(intent) {
+  if (window.ScudRedux?.replays?.watching) return restartWith(intent);
+  await window.ScudRedux?.replays?.flush();
   if (started && host?.module?.daytonaHost) {
     const original = host.backupSaved;
     await new Promise(resolve => {
@@ -129,6 +144,7 @@ function storedRace() {
   return window.ScudReduxRace.normalize(saved, localRules());
 }
 async function launchRedux(options) {
+  await window.ScudReplayStorage?.choose();
   const race = window.ScudReduxRace.normalize(options,localRules());
   storage.setItem(raceKey(), JSON.stringify(race));
   const shell = window.ScudRedux;
@@ -142,7 +158,7 @@ async function launchRedux(options) {
   await resumeGame();
 }
 ` + source.slice(end);
-    replace("appliedRace = race; sessionKind = 'single';", "appliedRace = race; if (localRules()) window.ScudReduxRace.activate(race); sessionKind = 'single';");
+    replace("appliedRace = race; sessionKind = 'single';", "appliedRace = race; window.ScudRedux?.replays?.begin(race); if (localRules()) window.ScudReduxRace.activate(race); sessionKind = 'single';");
     replace("makeBackup(await loadStored(nvramName), { link: 0 })", "makeBackup(await loadStored(nvramName), window.ScudReduxRace.cabinetOptions(race, localRules()))");
     replace("void startSingle().catch(() => restartNotice(null))", "void startSingle().catch(e => window.ScudRedux.arcade.error(e))");
     replace('canOpen: () => started &&', 'canOpen: () => !window.ScudRedux?.blocking && started &&');

@@ -1,0 +1,93 @@
+#library,#playback {
+  position:absolute;inset:0;isolation:isolate;overflow:hidden;
+  font:800 clamp(12px,min(1.5vw,2.62vh),38px)/1.18 Arial,sans-serif;
+  --blue:linear-gradient(100deg,#1554a5ee,#0b2756ed 60%,#09204acc);
+  --gold:linear-gradient(175deg,#fff4b6,#ffb527 54%,#ff7718);
+  --line:1px solid #7cc4ff70;
+  --bar:max(7vh,32px);
+}
+#library{background:linear-gradient(104deg,#0a2454ef,#07122aed 48%,#0f2755b8 70%,#060d22e6),url(./redux.webp) center/cover}
+#library:before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.55;
+  background:repeating-linear-gradient(111deg,transparent 0 7%,#74b4ff12 7% 9%,#74b4ff28 9% 9.1%);
+  mask-image:linear-gradient(#000,transparent)}
+#library header,#library footer {height:var(--bar);font-size:clamp(10px,1.7vh,24px)}
+#library header {top:0}
+#libHints{white-space:pre}
+#library button,#playback button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;
+  font-style:italic;font-weight:900;border:none;letter-spacing:inherit;text-transform:uppercase}
+#library #libBack{height:100%;background:none;padding:0 1em}
+#library .collection,#raceCard{position:absolute;top:calc(var(--bar) + 3.8vh);bottom:calc(var(--bar) + 7.2vh);
+  display:flex;flex-direction:column;gap:1.55vh}
+#library .collection{left:5%;width:43%}
+#library .shelf,#library .tools,#playback .tools,#transport>div{display:flex;align-items:center;justify-content:space-between;gap:.6em}
+#library h2{margin:0;font-size:1.45em;letter-spacing:-.045em}
+#library .shelf h2:before{content:'';display:inline-block;height:.8em;width:.19em;margin-right:.4em;
+  border-inline:.17em solid #ff9917;transform:skew(-13deg)}
+#library .tools button,#library #filter,#playback button{background:var(--blue);padding:.52em .85em;min-height:2.35em;
+  transform:skew(-8deg);border:var(--line);font-size:.9em;box-shadow:0 .13em .35em #02081766}
+#library #filter{font-size:.79em;min-width:9em}
+#library .tools button,#playback .tools button{flex:1}
+#filmList {flex:1;overflow:auto;padding:.25em .55em;scrollbar-color:#529adf #091834;scrollbar-width:thin}
+#library .film {position:relative;display:flex;align-items:center;gap:1em;padding:.72em .9em;margin-bottom:.55em;
+  min-height:9.6vh;width:100%;text-align:left;background:none;isolation:isolate}
+#library .film:before{content:'';position:absolute;inset:0;z-index:-1;background:var(--blue);transform:skew(-8deg);
+  border:var(--line);border-left:.26em solid #53c5ff}
+#library .film[aria-current=true]{color:#091c42}
+#library .film[aria-current=true]:before{background:var(--gold);border:2px solid #ffedbf}
+#library .film span{flex:1;overflow:hidden}
+#library .film small,#destination,#watchName,#raceData dd{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#library .film small{margin-top:.22em;font:600 .78em Arial;text-transform:none;color:inherit;letter-spacing:0}
+#library .film time,#transport time{font-variant-numeric:tabular-nums}
+#library .film i{font:900 .85em Arial;border-block:.18em dotted currentColor;padding:.3em .2em}
+#library #destination{color:#aacaf4;font-size:.75em;letter-spacing:.02em;direction:rtl;text-align:left}
+#raceCard{right:5%;width:43%;font:inherit;white-space:normal;padding:1.1em 1.4em;background:linear-gradient(155deg,#143d7add,#061633ed 65%);
+  border:var(--line);border-bottom:3px solid #237adc;box-shadow:0 .5em 2em #0004}
+#raceCard .poster{margin:-1.1em -1.4em 0;position:relative;display:flex;flex-direction:column;justify-content:flex-end;
+  padding:1.3em 1.4em;flex:1;min-height:0;isolation:isolate;border-bottom:3px solid #ff981c;
+  background:linear-gradient(0deg,#03133df5 0,#0414378c 49%,#06153a12),url(./redux.webp) center 46%/cover}
+#raceCard .poster:after{content:'';position:absolute;inset:.42em 0 auto;height:.28em;
+  background:repeating-linear-gradient(90deg,#fff7 0 .6em,transparent .6em 1em)}
+#raceCard strong{font-size:2.02em;line-height:1.07;font-style:italic;letter-spacing:-.055em;font-weight:1000;
+  text-transform:uppercase;text-shadow:0 .07em #133771,0 .12em .25em #0009}
+#badge{align-self:flex-start;color:#051839;background:var(--gold);padding:.23em .62em;transform:skew(-8deg);
+  text-transform:uppercase;font-size:.79em;letter-spacing:.055em;margin-bottom:.4em}
+#vehicle{margin-top:.32em;color:#ecf7ff}
+#raceData{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);font-size:.9em}
+#raceData dt,#raceData dd{margin:0;padding:.4em 0;border-bottom:1px solid #92c5ff25}
+#raceData dt{color:#9cc9ff}
+#raceData dd{text-align:right}
+#library #watch,#playback #toggle{background:var(--gold);color:#091a3a;border-color:#fff4c5}
+#library button:focus-visible,#library button:hover,#playback button:hover{outline:2px solid white;outline-offset:1px}
+#library #remove{color:#ffbf9c}
+#libraryMessage{position:absolute;left:5%;right:5%;bottom:calc(var(--bar) + 2vh);color:#ffbe62;font-size:.86em}
+#library[aria-busy=true] .collection,#library[aria-busy=true] article{pointer-events:none;opacity:.64}
+#deleteReplay{width:min(90vw,25em);font-size:1em}
+#deleteReplay button{margin:.6em .4em 0 0;padding:.7em 1.2em;background:#164783}
+#deleteReplay #erase{background:#9e381d}
+:host([data-viewer]){background:transparent}
+#playback #replayTag{position:absolute;right:3vw;top:4vh;letter-spacing:.08em;font-size:.78em;border-left:.3em solid #ff8b16}
+#transport{position:absolute;bottom:4%;width:min(72%,52em);left:50%;transform:translateX(-50%);
+  background:linear-gradient(105deg,#091930f2,#0c3163ee);border:var(--line);border-top:3px solid #ff9b19;
+  padding:.8em 1.3em;box-shadow:0 1em 2.5em #02081877}
+#transport>div:first-child{font-size:.9em}
+#watchState{color:#ffb344;text-transform:uppercase}
+#watchName{flex:1;text-align:center}
+#timeline{display:block;width:100%;height:2em;accent-color:#ff990e;margin:.25em 0;cursor:pointer;touch-action:none}
+#playback .tools button{padding:.44em .4em}
+@media(max-height:495px){
+  #library .collection,#raceCard{top:calc(var(--bar) + 2vh);bottom:calc(var(--bar) + 6vh);gap:1.15vh}
+  #raceData dt,#raceData dd{padding:.22em 0}
+  #raceCard .poster{padding:.75em 1.3em}
+  #raceCard strong{font-size:1.72em}
+  #transport{width:84%}
+  #libraryMessage{bottom:calc(var(--bar) + 1.3vh)}
+  #library .tools button,#playback .tools button{min-height:2.6em}
+}
+@media(max-width:700px){
+  #library .collection{left:3%;width:45%}
+  #raceCard{right:3%;width:46%}
+  #library .tools button,#library #filter{padding:.4em .2em}
+  #library .shelf h2{font-size:1.14em}
+  #library .film{gap:.5em}
+  #libHints{font-size:.84em}
+}
