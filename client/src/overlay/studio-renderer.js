@@ -152,11 +152,29 @@
     ctx.configure({device, format, alphaMode:'premultiplied'});
     const module = device.createShaderModule({code:`
       @group(0) @binding(0) var car: texture_2d<f32>;
+      struct Ground { projection:vec4f, body:vec4f, axles:vec4f }
+      @group(0) @binding(1) var<uniform> floorData:Ground;
       @vertex fn vs(@builtin(vertex_index) i:u32) -> @builtin(position) vec4f {
         return vec4f(f32((i<<1u)&2u)*2.-1., f32(i&2u)*2.-1., 0., 1.);
       }
       @fragment fn fs(@builtin(position) p:vec4f) -> @location(0) vec4f {
-        return textureLoad(car, vec2i(p.xy), 0);
+        let col = textureLoad(car, vec2i(p.xy), 0);
+        if (col.a >= 1.) { return col; }
+        // Intersect the viewing ray with the floor, then project the shadow
+        // and four tire contact patches in the vehicle's local coordinates.
+        let screen = 2.*p.xy/vec2f(textureDimensions(car)) - 1.;
+        let proj = floorData.projection;
+        let body = floorData.body;
+        if (screen.y+proj.w <= 0.) { return col; }
+        let distance = body.z*proj.y/(screen.y+proj.w);
+        let pos = vec2f((screen.x+proj.z)*distance/proj.x,-distance-body.w);
+        let local = vec2f(abs(dot(pos,body.xy)),dot(pos,vec2f(-body.y,body.x)));
+        let bounds = abs(local)-vec2f(.74,1.85);
+        let edge = length(max(bounds,vec2f(0.)))+min(max(bounds.x,bounds.y),0.);
+        let wheels = floorData.axles;
+        let contact = min(length(local-wheels.xy),length(local-wheels.zw));
+        let shade = max(1.-smoothstep(.06,.45,contact),.82*(1.-smoothstep(-.14,.48,edge)));
+        return vec4f(col.rgb, col.a + (1.-col.a)*shade*(1.-smoothstep(.88,1.,screen.y)));
       }`});
     const blit = device.createRenderPipeline({layout:'auto', vertex:{module,entryPoint:'vs'},
       fragment:{module,entryPoint:'fs',targets:[{format}]}});
@@ -174,6 +192,8 @@
     const vertices = new Uint32Array(cpu.size/4), transforms = new Uint32Array(160);
     const floats = new Float32Array(vertices.buffer), matrix = new Float32Array(transforms.buffer);
     const params = new Float32Array(3*64);
+    const floorData = new Float32Array(12);
+    const floorUniform = device.createBuffer({size:48,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
     let color, depth, output, lastModel, lastPose;
     function resize() {
       const density = Math.min(2,1600/Math.max(canvas.clientWidth,canvas.clientHeight));
@@ -184,7 +204,7 @@
       const usage=GPUTextureUsage.RENDER_ATTACHMENT;
       color=device.createTexture({size:[w,h],format:'rgba16float',usage:usage|GPUTextureUsage.TEXTURE_BINDING});
       depth=device.createTexture({size:[w,h],format:'depth32float',usage});
-      output=group(blit.getBindGroupLayout(0),[color.createView()]);
+      output=group(blit.getBindGroupLayout(0),[color.createView(),{buffer:floorUniform}]);
     }
     function draw(model, id, angle, zoom, design) {
       resize();
@@ -235,6 +255,15 @@
       params.copyWithin(64,0,48); params[64+28]=-1000;
       params.copyWithin(128,0,48); params[128+28]=-1;
       q.writeBuffer(uniforms,0,params);
+      const cos=matrix[0], sin=matrix[2];
+      floorData.set([params[0],scale,params[8],params[9],cos,sin,-matrix[10],pivot]);
+      for (let axle=0;axle<2;axle++) {
+        const base=80+40*axle;
+        const x=matrix[base+9], z=matrix[base+11]-pivot;
+        floorData[8+axle*2]=Math.abs(cos*x+sin*z);
+        floorData[9+axle*2]=cos*z-sin*x;
+      }
+      q.writeBuffer(floorUniform,0,floorData);
       const encoder=device.createCommandEncoder();
       const attachment = view => ({view,clearValue:[0,0,0,0],loadOp:'clear',storeOp:'store'});
       const pass=encoder.beginRenderPass({colorAttachments:[attachment(color.createView())],
@@ -252,21 +281,35 @@
       q.submit([encoder.finish()]);
     }
     function destroy() {
-      for (const item of [color,depth,texture,uniforms,refs,statics,instances,cpu,colours]) item?.destroy();
+      for (const item of [color,depth,texture,uniforms,floorUniform,refs,statics,instances,cpu,colours]) item?.destroy();
       ctx.unconfigure();
     }
     return {draw,destroy};
   }
 
+  // Re-entering the editor from the main menu can reuse a completed sweep.
+  // Keep only CPU copies for a short return visit, never an engine or GPU
+  // resources. Drop them immediately when starting or resuming the game.
+  let pending, expiry;
+  function clearCache() { clearTimeout(expiry); pending = null; }
   window.ScudStudioRenderer = (canvas, report) => {
-    const models = garage.cars.map(()=>({poses:[],count:0}));
-    const shell = window.ScudRedux;
+    const shell = window.ScudRedux, rom = shell.studioROM;
+    const saved = pending?.rom === rom ? pending?.models : null;
+    clearCache();
+    const models = saved || garage.cars.map(()=>({poses:[],count:0}));
     const view = createView(canvas,shell.arcade.studioRenderer());
-    const cancel = loadModels(shell.studioROM,models,report);
+    const cancel = saved ? null : loadModels(rom,models,report);
     return {
       ready: id => models[id].count === STEPS,
       draw: (id,...args) => view.draw(models[id],id,...args),
-      destroy() { cancel(); view.destroy(); }
+      destroy(keep=false) {
+        cancel?.(); view.destroy();
+        if (keep && models.every(m=>m.count===STEPS) && (navigator.deviceMemory||8)>=6) {
+          pending = {rom,models};
+          expiry = setTimeout(clearCache,45000);
+        }
+      }
     };
   };
+  window.ScudStudioRenderer.clearCache = clearCache;
 })();

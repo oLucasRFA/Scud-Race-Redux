@@ -15,6 +15,7 @@
       <canvas aria-label="Real3D vehicle preview. Drag to rotate."></canvas>
       <button id="loading"><span></span><i></i></button>
       <div class="viewer">
+        <button data-act="inspect"></button>
         <button data-act="spin"></button><button data-act="compare">Compare</button>
         <button data-act="undo">Undo</button><button data-act="redo">Redo</button>
       </div>
@@ -46,7 +47,7 @@
   const chip=c=>`<i class="chip" style="background:${c}"></i>`;
   const history=garage.cars.map(()=>({undo:[],redo:[]}));
   let id, device, leave, mode, index, actions, editor, draft, channel, hsv, preset, prompt;
-  let view, frame, angle, spin, compare, dirty, last, held, repeatAt, since, notifyTimer;
+  let inspecting, view, frame, angle, spin, compare, dirty, last, held, repeatAt, since, notifyTimer;
   function toast(text) {
     clearTimeout(notifyTimer);
     $('#toast').textContent=text; $('#toast').hidden=false;
@@ -55,13 +56,16 @@
   function hints(source=device) {
     device=source;
     const pad=source==='pad'||source==='sony', sony=source==='sony', touch=source==='touch';
-    const pairs=touch ? [['Drag','Rotate'],['Tap','Select']] : [
+    const pairs=inspecting && !touch ? [[pad?'RS':'J L','Rotate'],[pad?(sony?'□':'X'):'Space','Auto spin'],
+      [pad?(sony?'△':'Y'):'C','Compare'],[pad?(sony?'○':'B'):'Esc','Editor']] : touch ? [['Drag','Rotate'],['Tap','Select']] : [
       [pad?'D-pad':'↑ ↓ ← →',mode==='color'?'Adjust':'Move'],
       [pad?(sony?'×':'A'):'Enter',mode==='color'?'Apply':'Select'],
       [pad?(sony?'○':'B'):'Esc','Back'],
       [pad?'RS':'J L','Rotate'],
       ...(mode==='main'?[[pad?(sony?'L1 R1':'LB RB'):'Q E','Car'],[pad?(sony?'△':'Y'):'C','Compare']]:[])
     ];
+    const labels=touch?[]:pad?['R3',sony?'□':'X',sony?'△':'Y',sony?'L2':'LT',sony?'R2':'RT']:['I','Space','C','Z','Y'];
+    $('.viewer').querySelectorAll('button').forEach((b,i)=>{b.dataset.shortcut=labels[i]||'';});
     $('#guide').innerHTML=pairs.map(([key,label])=>`<span><kbd>${key}</kbd>${label}</span>`).join('');
   }
   function carInfo() {
@@ -73,11 +77,15 @@
     dirty=true;
   }
   function toolbar() {
+    page.classList.toggle('inspect',inspecting);
+    $('[data-act=inspect]').textContent=inspecting?'Editor':'Inspect';
     $('[data-act=spin]').textContent=spin?'Pause spin':'Auto spin';
     $('[data-act=compare]').textContent=compare?'Show edit':'Compare';
     for (const key of ['spin','compare']) $('[data-act='+key+']').setAttribute('aria-pressed',key==='spin'?spin:compare);
     for (const key of ['undo','redo']) $('[data-act='+key+']').disabled=mode!=='main'||!history[id][key].length;
     page.classList.toggle('editing',mode!=='main');
+    $('#cars').parentElement.inert=mode!=='main';
+    $('aside').inert=inspecting;
     page.classList.toggle('stock',compare);
     dirty=true;
   }
@@ -99,7 +107,11 @@
   function screen(name,title,html,handlers,active=0,tip='') {
     mode=name; actions=handlers;
     $('#heading').textContent=title; $('#tip').textContent=tip;
+    const changed=panel.className!==name;
     panel.className=name; panel.innerHTML=html;
+    if (changed && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+      panel.animate([{opacity:.4,transform:'translateX(3%)'},{opacity:1,transform:'none'}],{duration:145,easing:'ease-out'});
+    }
     compare=false; focus(active); hints(); toolbar();
   }
   function button(n,text,cl='') {
@@ -148,8 +160,8 @@
   function option(i) {
     const key=i===3?'finish':'number';
     const list=i===3?finishes:['',...Array.from({length:100},(_,j)=>num(j))];
-    const adjust=dir=>{
-      draft[key]=list[wrap(list.indexOf(draft[key])+dir,list.length)];
+    const adjust=(dir,fast)=>{
+      draft[key]=list[wrap(list.indexOf(draft[key])+dir*(i===4&&fast?5:1),list.length)];
       $('#choice').textContent=draft[key]||'Stock'; dirty=true;
     };
     screen('optionList',items[i][0],button(0,'<span data-delta="-1">‹</span><b id="choice"></b><span data-delta="1">›</span>')+
@@ -207,6 +219,7 @@
   }
   function updateColor(custom=true) {
     const [h,s,v]=hsv, hex=toHex(hsv);
+    if (compare) {compare=false;toolbar();}
     if (custom) draft[channel]=hex;
     panel.style.setProperty('--hue',toHex([h,1,1]));
     panel.style.setProperty('--sat',toHex([h,1,v]));
@@ -272,17 +285,27 @@
   }
 
   function back() {
+    if (inspecting) return act('inspect');
     if (mode==='confirm') return prompt();
     if (mode==='slot') return slots(preset);
     if (mode!=='main') return main();
-    dispose(); leave(device);
+    dispose(true); leave(device);
   }
   function switchCar(car) {
-    if (mode!=='main' || id===car) return;
+    if (mode!=='main' || inspecting || id===car) return;
     id=car; garage.select(car); main(index);
   }
   function act(key,fast=false) {
+    if (key==='inspect') {
+      $('#toast').hidden=true;
+      inspecting=!inspecting; toolbar(); hints(); return;
+    }
     if (key==='back') return back();
+    if (inspecting && !['compare','spin'].includes(key)) {
+      if (key==='accept') return act('inspect');
+      if (key==='left'||key==='right') rotate(key==='left'?-.12:.12);
+      return;
+    }
     if (key==='prev'||key==='next') return switchCar(order[wrap(order.indexOf(id)+(key==='next'?1:-1),4)]);
     if (key==='undo'||key==='redo') { if (mode==='main') undo(key); return; }
     if (key==='spin'||key==='compare') {
@@ -317,8 +340,13 @@
       return;
     }
     if (e.altKey||e.metaKey) return;
+    if (mode==='optionList' && editor===4 && !inspecting && /^\d$/.test(e.key)) {
+      e.preventDefault();
+      if (!e.repeat) { draft.number=(draft.number+e.key).slice(-2).padStart(2,'0'); actions[0].adjust(0); focus(0); }
+      return;
+    }
     const action={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',
-      KeyQ:'prev',KeyE:'next',KeyC:'compare',KeyZ:'undo',KeyY:'redo',Space:'spin',
+      KeyI:'inspect',KeyQ:'prev',KeyE:'next',KeyC:'compare',KeyZ:'undo',KeyY:'redo',Space:'spin',
       Enter:'accept',NumpadEnter:'accept',Escape:'back',Backspace:'back',KeyJ:'rotate',KeyL:'rotate',
       Tab:e.shiftKey?'up':'down'}[e.code];
     if (!action) return;
@@ -331,7 +359,7 @@
     if (!pad) {held=null;return;}
     const pressed=n=>pad.buttons[n]?.pressed;
     const [x,y,r]=pad.axes;
-    const action=pressed(1)?'back':pressed(0)||pressed(9)?'accept':pressed(2)?'spin':pressed(3)?'compare':
+    const action=pressed(1)?'back':pressed(11)?'inspect':pressed(0)||pressed(9)?'accept':pressed(2)?'spin':pressed(3)?'compare':
       pressed(4)?'prev':pressed(5)?'next':pressed(6)?'undo':pressed(7)?'redo':
       pressed(12)||y<-.55?'up':pressed(13)||y>.55?'down':
       pressed(14)||x<-.55?'left':pressed(15)||x>.55?'right':null;
@@ -388,7 +416,7 @@
   }
   function prepare() {
     view?.destroy(); view=null;
-    report(0);
+    loader.hidden=false; report(0);
     try { view=window.ScudStudioRenderer(canvas,report); }
     catch(error) {console.warn('[GT Studio]',error);report(-1);}
   }
@@ -405,24 +433,25 @@
         canvas.style.visibility=ready?'visible':'hidden';
         page.classList.toggle('ready',ready);
         if (ready) {
-          try { view.draw(id,angle,1,compare?stock:draft); }
+          try { view.draw(id,angle,inspecting?1.04:1,compare?stock:draft); }
           catch (error) { console.warn('[GT Studio]',error);view.destroy();view=null;report(-1); }
         }
       }
     }
     frame=requestAnimationFrame(tick);
   }
-  function dispose() {
+  function dispose(keep=false) {
     cancelAnimationFrame(frame);
     clearTimeout(notifyTimer);
     page.hidden=true; $('#toast').hidden=true;
-    view?.destroy();view=null;
+    view?.destroy(keep);view=null;
   }
   function open(source,onLeave) {
     leave=onLeave; device=source||'keyboard';
     $('#driver').textContent=window.ScudReduxProfiles.current().name;
     id=garage.current; page.hidden=false; angle=-2.38;
-    held=undefined; last=performance.now(); spin=false;
+    held=undefined; last=performance.now(); spin=false; inspecting=false;
+    canvas.style.visibility='hidden'; page.classList.remove('ready');
     main(0); prepare(); frame=requestAnimationFrame(tick);
   }
   addEventListener('resize',()=>{dirty=true;});

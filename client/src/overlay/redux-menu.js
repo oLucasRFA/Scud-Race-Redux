@@ -78,7 +78,8 @@
     return button;
   });
 
-  function hide() {
+  function hide(keepStudio=false) {
+    if (!keepStudio) window.ScudStudioRenderer?.clearCache();
     clearTimeout(idle);
     cancelAnimationFrame(frame);
     menu.hidden = host.hidden = true;
@@ -148,7 +149,7 @@
     if (label === 'Single Player' || label === 'Archipelago') return switchMode(label === 'Archipelago' ? 'ap' : 'local');
     if (label === 'GT Studio') {
       if (!shell.studio) return openDialog('GT Studio', 'Garage unavailable. Reload the game and try again.');
-      hide();
+      hide(true);
       shell.phase = 'studio';
       host.hidden = false;
       shell.studio.open(source, device => { hints(device); shell.openMenu(); });

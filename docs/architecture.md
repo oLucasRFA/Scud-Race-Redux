@@ -89,7 +89,10 @@ the four body parts and four wheels. The viewer uses the active renderer's
 Real3D pipelines and a transparent target. Between samples both vertex
 paths rotate together by at most 2.82 degrees. The showroom background and
 framing are Redux-specific. Draft edits use the same body and instance
-paint functions as the race. All geometry stays in memory.
+paint functions as the race. All geometry stays in memory. On exit the GPU resources are destroyed.
+Completed CPU data can be reused for 45 seconds in the main menu. This
+cache is skipped on devices reporting less than 6 GB of RAM. Leaving
+the menu for the race, attract mode or other modes clears it immediately.
 
 Each car has five local preset slots. A validated paint code can be copied,
 pasted or imported without sharing account, ROM or seed data. Sharing is

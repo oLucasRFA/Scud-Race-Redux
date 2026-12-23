@@ -58,6 +58,15 @@ async function run() {
     await until(()=>ScudRedux.phase==='studio');
     await ready();
     assert.match(await page.locator('#gt #guide').textContent(),/×/);
+    await press(A,right,11);
+    assert(await page.locator('#gt.inspect').isVisible());
+    await page.evaluate(()=>{ testPad.axes[2]=.85; });
+    await press(Y,Y);
+    await page.evaluate(()=>{ testPad.axes[2]=0; });
+    await press(B);
+    assert(await page.locator('#gt #square').isVisible(), 'inspection returns to the draft');
+    await press(B);
+    assert.equal(await code(),'SRP1-0-STOCK-STOCK');
     for (const id of [0,2,1,3]) {
       if (id) await press(RB);
       await ready();
@@ -96,6 +105,11 @@ async function run() {
     await press(B);
     await until(()=>ScudRedux.phase==='menu');
     assert(await page.evaluate(()=>cabinet===ScudAP.engine.memory && started===ScudAP.engine.startedAt));
+    await press(A);
+    await ready();
+    assert.equal(await code(),'SRP1-1-101010-00AABB-G-WFFEEDD-N42');
+    await press(B);
+    await until(()=>ScudRedux.phase==='menu');
     assert.deepEqual(errors,[]);
     console.log('GT Studio ROM, gamepad, paint codes, presets and cabinet isolation passed');
   } finally { await browser.close(); }

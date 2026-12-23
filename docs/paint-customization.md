@@ -12,6 +12,7 @@ the entire active design after confirmation and keeps your five saved liveries.
 | Move or adjust | D-pad or left stick | Arrows |
 | Accept / Back | A / B | Enter / Esc |
 | Change car in editor | LB / RB | Q / E |
+| Inspect / Return to editor | Click right stick / B | I / Esc |
 | Rotate / Auto spin | Right stick / X | J and L / Space |
 | Toggle factory comparison | Y | C |
 | Undo / Redo in editor | LT / RT | Z / Y |
@@ -21,7 +22,10 @@ the swatches. Left and right adjust the selection. Hold to speed up, then
 tap for fine adjustments. Accept on a slider to apply the draft. With a
 mouse or touchscreen, drag across the color square and hue strip, tap a
 swatch or type six HEX digits. The left sample shows the starting color.
-The right one follows the edit. Rotate by dragging the car.
+The right one follows the edit. Rotate by dragging the car. **Inspect**
+expands the preview without applying the draft. Compare and rotate in this
+view, then go back to continue editing. In **Race number**, use left and
+right or type two digits on the keyboard.
 
 Single Player's **Custom Paint** switch controls whether saved overrides
 appear on the track. It does not disable the studio or erase your designs.

@@ -44,11 +44,11 @@
    repeating-linear-gradient(0deg,#7cc2ff42 0 1px,transparent 1px 5vw),linear-gradient(#6597c9,#193960 17%,#06152e 37%);
 }
 #gt .podium{
-  left:0;right:0;top:52%;height:26%;border-radius:50%;
+  left:0;right:0;top:43%;height:35%;border-radius:50%;
   background:radial-gradient(ellipse,#335582 20%,#1b3250 59%,#6993bc 64%,#182e49 65% 68%,#71d8ff 69%);
   box-shadow:0 2px 1px white,0 .5vh 1.4vh #68ceff,0 1.8vh #07152a,0 4vh 3vh #031127;
 }
-#gt .shadow{left:12%;right:9%;height:23%;top:51%;background:radial-gradient(ellipse,#000d 30%,#02040dcc 43%,transparent 71%);opacity:0}
+#gt .shadow{left:12%;right:9%;height:23%;top:50%;background:radial-gradient(ellipse,#0006 30%,#02040d55 43%,transparent 71%);opacity:0}
 #gt.ready .shadow{opacity:1}
 #gt .badge{position:absolute;top:6%;left:7%;text-transform:uppercase;font-style:italic;line-height:.95;pointer-events:none}
 #gt #fleet{display:block;font-size:.69em;letter-spacing:.21em;color:#8ad9ff;margin-bottom:.9em;white-space:pre;font-style:normal}
@@ -128,6 +128,7 @@
   #gt .bay{width:100%;bottom:53%}
   #gt aside{top:47%;width:100%;padding:1.1vh 7vw;background:linear-gradient(#06152c,#07102b)}
   #gt .badge{font-size:.79em;top:3%}
+  #gt .podium{top:45%;height:33%}
   #gt .viewer{height:8%;bottom:13%}
   #gt .fleet{height:9%}
   #gt #heading{font-size:1.13em;margin:0 0 .2em}
@@ -136,4 +137,31 @@
   #gt footer{font-size:min(2.7vw,14px)}
   #gt #guide span:nth-child(n+4){display:none}
   #gt #toast{left:50%;bottom:61%;width:max-content;max-width:95%}
+}
+#gt .viewer button[data-shortcut]:not([data-shortcut=""]):before{content:attr(data-shortcut);color:#8ad9ff;margin-right:.48em;font-size:.88em}
+#gt .viewer button{padding:0 .78em}
+#gt.inspect aside,#gt.inspect .fleet,#gt.inspect .viewer [data-act=redo],#gt.inspect .viewer [data-act=undo]{display:none}
+#gt.inspect .bay{width:100%;bottom:max(7vh,32px)}
+#gt.inspect canvas{width:90%;left:5%;height:84%;top:2%}
+#gt.inspect .badge{left:4%;font-size:.82em;z-index:1}
+#gt.inspect .podium{left:6%;right:6%;top:41%;height:42%}
+#gt.inspect .shadow{left:18%;right:18%;height:30%;top:49%}
+#gt.inspect .viewer{bottom:4%;font-size:.86em;height:7%}
+#gt.inspect #toast{left:50%;bottom:17%}
+#gt.inspect .wall{transform:skewY(-1deg);background-size:88%}
+#gt.inspect .ceiling{background-color:#0b1d3f}
+#gt .option:hover:before{filter:brightness(1.08)}
+@media(max-width:1000px),(max-height:520px){
+  #gt .viewer{gap:.3em}
+  #gt .viewer button{padding:0 .62em}
+  #gt .viewer button[data-shortcut]:not([data-shortcut=""]):before{display:none}
+}
+@media(max-aspect-ratio:6/5){
+  #gt.inspect canvas{width:100%;left:0;height:60%;top:16%}
+  #gt.inspect .badge{font-size:1.12em}
+  #gt.inspect .podium{left:0;right:0;height:19%;top:49%}
+  #gt.inspect .shadow{top:46%;height:18%}
+  #gt.inspect .wall{bottom:46%}
+  #gt.inspect .floor{top:54%}
+  #gt.inspect .viewer{bottom:10%}
 }
