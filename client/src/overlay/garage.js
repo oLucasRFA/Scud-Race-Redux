@@ -98,7 +98,7 @@
   let activeModel = -1;
   function styleInstances(heap, u, queue, buffer) {
     const paint = paintColors[activeModel];
-    if (!paint || (!paint.rims && !paint.number) || u[32] < 8) return;
+    if (window.ScudReduxRace?.paintEnabled() === false || !paint || (!paint.rims && !paint.number) || u[32] < 8) return;
     const words = new Uint32Array(heap.buffer, u[33], u[32]*20);
     const base = Paint.vehicleBase(words, activeModel);
     if (base < 0) return;
@@ -140,6 +140,7 @@
     }
 
     activeModel = model;
+    if (window.ScudReduxRace?.paintEnabled() === false) return;
     const {primary, secondary} = targets[model];
     if (primary === null && secondary === null) return;
     const primaryFlag = Paint.panelFlags(model, Paint.PRIMARY, paintColors[model].finish);
@@ -281,6 +282,7 @@
   }
   updatePaint();
   function cardPaint(data, offset) {
+    if (window.ScudReduxRace?.paintEnabled() === false) return false;
     data.set(cardColors, offset);
     return hasOverrides;
   }

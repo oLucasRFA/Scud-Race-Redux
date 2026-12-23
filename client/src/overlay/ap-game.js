@@ -788,7 +788,8 @@
       const valid = reasons.length === 0;
       const blocked = reasons.join(', ');
       game.race = { variant, car, transmission, valid, blocked, finishedSeen: finished, pending: null,
-        local, localProfile: local ? window.ScudReduxProfiles.id : null,
+        local, raceMode: local ? window.ScudReduxRace?.modeName(window.ScudReduxRace.active.raceMode) || 'standard' : null,
+        localProfile: local ? window.ScudReduxProfiles.id : null,
         localId: local ? crypto.randomUUID() : null,
         startedAt: Date.now(), lastPosition: null, lastOvertakeCounter: null, overtakes: 0,
         lastLap: null, completedLaps: 0,
@@ -930,9 +931,10 @@
     }
     if (field('currentLap') && Object.keys(game.addresses.lapValues).length) {
       // Six completed laps can appear on the final crossing of Super Beginner.
-      const lap = v.finishedFlag && v.currentLap === 6 && game.addresses.lapValues[0] === 'Lap 1'
+      const endurance = race.local && race.raceMode === 'endurance' && game.addresses?.version === 3;
+      const lap = endurance && Number.isInteger(v.currentLap) && v.currentLap >= 0 && v.currentLap < 100 ? v.currentLap + 1 : v.finishedFlag && v.currentLap === 6 && game.addresses.lapValues[0] === 'Lap 1'
         ? 7 : mappedOrdinal(game.addresses.lapValues, v.currentLap);
-      if (lap >= 1 && lap <= 7) {
+      if (lap >= 1 && lap <= (endurance ? 100 : 7)) {
         if (race.lastLap === null || lap > race.lastLap) {
           // Reconnecting mid-race must not re-credit laps already observed.
           const delta = lap - (race.lastLap ?? (cumulative() ? lap : 1));
@@ -962,7 +964,7 @@
   function recordLocalRace(race, position) {
     if (race.localRecorded) return;
     const record = { id: race.localId, variant: race.variant, car: race.car, transmission: race.transmission,
-      mode: 'single', position, laps: race.completedLaps, overtakes: race.overtakes, date: Date.now() };
+      mode: 'single', raceMode: race.raceMode || 'standard', position, laps: race.completedLaps, overtakes: race.overtakes, date: Date.now() };
     if (position != null && game.addresses?.version === 3 && ScudAP.timing) {
       const clock = race.localClock || ScudAP.timing.readClock((off, type) => mem.read('ram', off, type));
       if (clock) Object.assign(record, clock);

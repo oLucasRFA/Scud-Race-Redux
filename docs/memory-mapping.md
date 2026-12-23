@@ -40,6 +40,16 @@ Addresses are stored **relative to the arcade RAM** the engine reports
 (`{"base": "ram", "offset": …}`), so they survive restarts even if the engine
 allocates its memory differently. See `source-analysis.md` for what is known.
 
+## Redux local cabinet rules
+
+The pinned ROM's GAME ASSIGNMENTS menu and exported 93C46 backup confirmed
+the big-endian EEPROM bytes 31 (player number minus one) and 35 (game mode:
+0 Normal/Sprint, 1 arcade Grand Prix, 2 Endurance). The local setup uses 0
+or 2 and lets the original backup writer recalculate CRC and mirror the
+payload. Time Lap uses Sprint with the Start input held during phase 17,
+transmission substates 5–7. No race-position or clock bytes are changed by
+these options. Linked sessions and Archipelago retain their own rules.
+
 ## Fields
 
 | Field                | Meaning                                                        | Required for |

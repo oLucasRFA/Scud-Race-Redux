@@ -9,7 +9,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { patchEngineHost, patchEngineWorker, INPUT_WRITE, NEEDLE } = require('../src/engine-patch');
-const { patch, patchVersion, patchBuildVersionHtml } = require('../src/menu-patch');
+const { patch, patchVersion, patchBuildVersionHtml, patchReduxRaceHtml } = require('../src/menu-patch');
 const { patchAndroidMain, patchAndroidRenderer, patchAndroidHtml } = require('../src/android-startup-patch');
 const { patchRaceShader } = require('../src/race-shader');
 const { patchCardShader } = require('../src/card-paint');
@@ -80,7 +80,7 @@ function main() {
   if (!worker.source.includes(NEEDLE)) fail('engine-worker.js no longer has the expected RAM probe point.');
   writePatched('engine-worker.js', patchEngineWorker, 'shared RAM probe');
 
-  for (const name of ['main.js', 'input.js', 'webgpu-renderer.js']) {
+  for (const name of ['main.js', 'nvram.js', 'input.js', 'webgpu-renderer.js']) {
     writePatched(name, source => patch(name, source), 'desktop integration patch', name !== 'main.js');
   }
   for (const name of ['d1/controller-tilt.js', 'd1/touch-tilt.js', 'room-ui.js', 'ffb-helper.js']) {
@@ -93,9 +93,9 @@ function main() {
   writePatched('shaders/compose.wgsl', patchCardShader, 'GT selection cards');
 
   const { file: htmlFile, source: originalHtml } = read('index.html');
-  let html = patchAndroidHtml(patchBuildVersionHtml(originalHtml, VERSION));
+  let html = patchAndroidHtml(patchReduxRaceHtml(patchBuildVersionHtml(originalHtml, VERSION)));
   const injected = [
-    `<script src="/ap/redux-profiles.js"></script><script src="/ap/redux.js"></script><script src="/ap/redux-menu.js"></script><script src="/ap/ap-inject.js" data-client-version="${VERSION}"></script><script defer src="/ap/race-profiles.js"></script>`,
+    `<script src="/ap/redux-profiles.js"></script><script src="/ap/redux-race.js"></script><script src="/ap/redux.js"></script><script src="/ap/redux-menu.js"></script><script src="/ap/ap-inject.js" data-client-version="${VERSION}"></script><script defer src="/ap/race-profiles.js"></script>`,
     '<link rel="stylesheet" href="/ap/menu.css">',
     '<style id="scudap-build-version-style">#buildVersion time{display:none!important}</style>',
   ].join('\n');

@@ -203,7 +203,7 @@
       const format = t => window.ScudAP?.timing?.format(t) || (t / 57).toFixed(2) + 's';
       for (const {race,lap} of rows) {
         const item = document.createElement('li');
-        item.textContent = `${race.variant} · ${race.car} · ${race.transmission || '—'} · ${race.lapTicks.length} laps · ${format(race.raceTicks)} / best lap ${format(lap)}`;
+        item.textContent = `${race.variant} · ${race.raceMode && race.raceMode !== 'standard' ? race.raceMode + ' · ' : ''}${race.car} · ${race.transmission || '—'} · ${race.lapTicks.length} laps · ${format(race.raceTicks)} / best lap ${format(lap)}`;
         list.append(item);
       }
       best.append(list);

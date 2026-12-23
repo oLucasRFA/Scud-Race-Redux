@@ -6,7 +6,7 @@
 
 On the Redux branch, press Start during the arcade demonstration. Select the profile name in the top right of the main menu (or press P / controller Y), or open Profiles in Options. Create, rename, switch and view local driver statistics. Switching requires confirmation and reloads the cabinet with that driver's settings and saved ROM. Each driver has an independent garage, five livery presets per GT, graphics, sound, controls, local cabinet saves and race records. The original Player 1 retains existing preferences. New inactive profiles can be deleted after confirmation.
 
-Choose Single Player for independent local play. Choose Archipelago from the main menu before connecting for randomizer play. A mode/profile switch restarts the cabinet and ends active connections; reconnect from the Archipelago setup when needed. Local races do not send checks and Archipelago races do not update the local records. The original game ROM is shared.
+Choose Single Player for independent local play. Its race settings include Standard, original arcade Endurance, Time Lap, player number 1–8, secret vehicles, course direction and Custom Paint. Switching the paint off keeps all your designs saved. New cabinet settings restart the arcade. Choose Archipelago from the main menu before connecting for randomizer play. A mode/profile switch restarts the cabinet and ends active connections; reconnect from the Archipelago setup when needed. Local races do not send checks and Archipelago races do not update the local records. The original game ROM is shared.
 
 ## Your first race
 

@@ -92,8 +92,8 @@
       const result = { ...race, position: finished ? pos : null };
       data.attempts++;
       data.finishes += Number(finished);
-      data.wins += Number(finished && pos === 1);
-      data.podiums += Number(finished && pos <= 3);
+      data.wins += Number(finished && race.raceMode !== 'time-lap' && pos === 1);
+      data.podiums += Number(finished && race.raceMode !== 'time-lap' && pos <= 3);
       data.laps += Math.max(0, Number(race.laps) || 0);
       data.overtakes += Math.max(0, Number(race.overtakes) || 0);
       data.history = [result, ...data.history].slice(0, 100);
@@ -102,7 +102,7 @@
           Array.isArray(race.lapTicks) && race.lapTicks.length > 0 && race.lapTicks.length <= 6 &&
           race.lapTicks.every(t => Number.isInteger(t) && t > 0) &&
           race.lapTicks.reduce((a,b) => a+b, 0) === race.raceTicks) {
-        const key = JSON.stringify([race.variant, race.car, race.transmission, race.lapTicks.length]);
+        const key = JSON.stringify([race.variant, race.car, race.transmission, race.lapTicks.length, ...(race.raceMode && race.raceMode !== 'standard' ? [race.raceMode] : [])]);
         const previous = data.best[key], lap = Math.min(...race.lapTicks);
         data.best[key] = { race: !previous || previous.race.raceTicks > race.raceTicks ? result : previous.race,
           lap: Math.min(previous?.lap ?? Infinity, lap) };

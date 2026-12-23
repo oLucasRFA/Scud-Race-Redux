@@ -20,6 +20,10 @@ Passe por Archipelago no menu para abrir um gabinete separado e conectar ao serv
 
 O layout de abertura, demonstração e menu é provisório e poderá mudar com as próximas etapas do Redux.
 
+## Single Player: regras de corrida
+
+O novo formulário local oferece Standard (Sprint), Endurance nativo do gabinete e Time Lap (Start na confirmação de câmbio, automatizado). Grand Prix continua sendo a entrada reservada ao futuro campeonato Redux. Escolha o número de jogador de 1 a 8, Secret Cars, sentido e Custom Paint. Desligar Custom Paint desativa as intervenções gráficas sem apagar a garagem; o GT Studio permanece editável. Preferências ficam no perfil ativo. O número e o modo de jogo são aplicados ao EEPROM local por meio dos campos validados no TEST da ROM; o Archipelago e as salas ligadas não recebem essas novas regras. O modo Endurance segue as regras de duração da ROM. Os recordes de Time Lap são separados dos de Standard, sem creditar vitórias e pódios fictícios. Tempos oficiais de provas com mais de seis voltas ainda precisam de mapeamento.
+
 ## Abertura e navegação
 
 1. Sobre preto, mostrar em sequência os créditos do jogo original e da SEGA, do port e do Redux. Usar transições curtas, permitir pular e identificar o Redux como projeto de fãs. Conferir nomes e atribuições no [NOTICE do port](https://github.com/oLucasRFA/scudrace-plus-web/blob/8c0e87b9e846fc14cb1e6c2f6568bdc50120c925/NOTICE) antes da arte final.
@@ -111,7 +115,7 @@ Logo após a primeira corrida pelo menu novo, investigar em paralelo ao planejam
 
 - Time Lap será uma prova de melhor volta, uma corrida contra o tempo total ou terá as duas classificações?
 - Grand Prix: quantos pilotos pontuam, qual o critério de desempate e o que acontece quando o tempo acaba?
-- Endurance será definido por tempo ou por voltas?
+- Endurance usa inicialmente a regra nativa do arcade. Avaliar uma duração personalizada em etapa futura.
 - Split Screen deve permitir convidados sem perfil salvo?
 
 A base inicial permanece WebAssembly e WebGPU. Avaliar uma versão nativa separadamente se os testes identificarem uma limitação concreta. Cada implementação deve ter seu próprio commit, atualizar o guia e ser testada com a ROM antes da validação. Referências: [arquitetura](architecture.md), [guia do jogador](playing.md), [GT Studio](paint-customization.md) e [mapeamento de memória](memory-mapping.md).

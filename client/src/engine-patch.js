@@ -37,6 +37,7 @@ const INPUT_WRITE = 'if (this.input) this.input.write(heap, this.inputPtr);';
 function patchEngineHost(src) {
   return src.replace(INPUT_WRITE, `if (this.input) {
       this.input.write(heap, this.inputPtr);
+      window.ScudReduxRace?.filterInput?.(heap, this.inputPtr);
       window.ScudAP?.game?.filterInput?.(heap, this.inputPtr);
     }`);
 }

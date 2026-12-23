@@ -52,3 +52,45 @@
   background:linear-gradient(145deg,#3478e5,#1d4fa9);
   box-shadow:0 0 0 1px #4a8cff55,0 0 12px #3478e588;
 }
+
+/* Local Redux setup: the same restrained blue/orange palette as the main
+   menu; the original Archipelago setup and settings remain independent. */
+#overlay:has(#menuDialog.redux-local-race) {
+  background:linear-gradient(110deg,#071228e8,#1b1012c9),url("/ap/redux.webp") center/cover;
+}
+#menuDialog.redux-local-race {width:min(96vw,940px);--ui-ink:#e7efff;--ui-muted:#bacbe0;--ui-border:#5075aa;--ui-red:#ffac45}
+#menuDialog.redux-local-race .single-player-panel {
+  background:linear-gradient(145deg,#132e58,#09172f); color:#fff;
+  padding:clamp(12px,2.4vw,30px); border:1px solid #6289bd; border-top:4px solid #ff9a2c;
+  box-shadow:0 20px 60px #0007;
+}
+#menuDialog.redux-local-race .single-heading h2 {color:#fff;font-size:clamp(23px,3vw,34px)}
+#menuDialog.redux-local-race .single-heading p,
+#menuDialog.redux-local-race .single-race-option p,
+#menuDialog.redux-local-race .single-race-footer p,
+#menuDialog.redux-local-race .single-saved-note {color:#b9cbe3}
+#menuDialog.redux-local-race .room-eyebrow {color:#ffb55a}
+#menuDialog.redux-local-race #singlePlayerPanel .single-race-option {background:#102445;border:1px solid #3d6091;box-shadow:none;border-radius:3px}
+#menuDialog.redux-local-race .single-race-option label {color:#f0f5ff}
+#menuDialog.redux-local-race .single-race-option .ui-icon {color:#ffad50}
+#menuDialog.redux-local-race .single-race-option select {background-color:#08162f;color:#fff;color-scheme:dark;border-color:#6787b4}
+#menuDialog.redux-local-race .single-race-option select:focus-visible {outline:2px solid #ffac45}
+#menuDialog.redux-local-race .single-heading .ui-button {color:#fff;background:#142e56;border-color:#6488b7}
+#menuDialog.redux-local-race .single-race-footer {border-color:#45638c}
+#menuDialog.redux-local-race #singleStart {background:linear-gradient(#ffbd57,#f48420);color:#14213b;border-color:#ffe0a2}
+#menuDialog.redux-local-race #singleStart span {color:#14213b}
+#menuDialog.redux-local-race .single-cabinet-spec span {color:#c4d7ef;border-color:#5d7ca5;background:#0a1830}
+#menuDialog.redux-local-race .single-race-options {grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:760px) {
+  #menuDialog.redux-local-race .single-race-options {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #menuDialog.redux-local-race .single-race-option p {min-height:0}
+}
+@media(max-width:340px) {
+  #menuDialog.redux-local-race .single-race-options {grid-template-columns:1fr}
+}
+#menuDialog.redux-local-race #mainMenu > .rom-modal {
+  background:transparent;border:0;box-shadow:none;padding:0;overflow:visible;
+}
+#menuDialog.redux-local-race #mainMenu > .rom-modal > :is(.modal-stripe,.game-logo) {display:none}
+#menuDialog.redux-local-race .single-heading {border-color:#466288}
+#menuDialog.redux-local-race .project-support {display:none}
