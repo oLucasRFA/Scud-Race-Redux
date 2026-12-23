@@ -7,24 +7,40 @@ image='system-images;android-36;google_apis;x86_64'
 cli="$sdk/cmdline-tools/latest/bin"
 export PATH="$sdk/platform-tools:$sdk/emulator:$PATH"
 "$cli/sdkmanager" --install emulator "$image" >/dev/null
-echo no | "$cli/avdmanager" create avd --force --name redux --package "$image" --device pixel_6
+# avdmanager and the emulator can use different default config roots on Linux.
+export ANDROID_USER_HOME="$RUNNER_TEMP/redux-android"
+export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+avd="$ANDROID_AVD_HOME/redux.avd"
+echo no | "$cli/avdmanager" create avd --force --name redux --package "$image" --device pixel_6 --path "$avd"
+test -s "$avd/config.ini"
+if [[ ! -s "$ANDROID_AVD_HOME/redux.ini" ]]; then
+  printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-36\n' "$avd" >"$ANDROID_AVD_HOME/redux.ini"
+fi
+emulator -list-avds | grep -Fx redux
 if [[ ! -w /dev/kvm ]]; then
   sudo chgrp "$(id -gn)" /dev/kvm
   sudo chmod g+rw /dev/kvm
 fi
 export ANDROID_SERIAL=emulator-5554
 emulator -avd redux -port 5554 -no-window -no-snapshot -noaudio -no-boot-anim \
-  -gpu swiftshader_indirect -camera-back none -accel on >"$RUNNER_TEMP/avd.log" 2>&1 &
+  -gpu swiftshader -camera-back none -accel on >"$RUNNER_TEMP/avd.log" 2>&1 &
 pid=$!
 cleanup() {
   if [[ "$?" != 0 ]]; then
     tail -60 "$RUNNER_TEMP/avd.log"
-    adb logcat -d -s ScudRaceAP AndroidRuntime | tail -50 || true
+    timeout 5 adb logcat -d -s ScudRaceAP AndroidRuntime | tail -50 || true
   fi
   kill "$pid" || true
 }
 trap cleanup EXIT
-timeout 150 adb wait-for-device
+for attempt in {1..60}; do
+  kill -0 "$pid" || exit 1
+  if timeout 3 adb get-state 2>/dev/null | grep -Fx device; then break; fi
+  sleep 2
+done
+timeout 10 adb wait-for-device
 timeout 180 bash -c 'until [[ $(adb shell getprop sys.boot_completed | tr -d "\r") == 1 ]]; do sleep 2; done'
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
