@@ -9,7 +9,7 @@
  *  2. Sends the COOP/COEP headers the game needs (SharedArrayBuffer +
  *     WebAssembly threads). With them, the game's coi-register.js sees a
  *     cross-origin isolated page and never installs its service worker.
- *  3. Injects <script src="/ap/ap-inject.js"> at the top of index.html's
+ *  3. Injects <script src="/ap/redux.js"></script><script src="/ap/ap-inject.js"> at the top of index.html's
  *     <head>. Nothing else of the game is modified: the overlay observes the
  *     engine worker's messages and reads its shared memory from the page.
  *  4. Opens a Chromium window (BrowserWindow) pointing at that server.
@@ -167,7 +167,7 @@ function serveFile(req, res, filePath) {
       let html = fs.readFileSync(filePath, 'utf8');
       // Replace the stale upstream placeholder before the menu is rendered.
       html = require('./menu-patch').patchBuildVersionHtml(html, app.getVersion());
-      const tag = `<script src="/ap/ap-inject.js" data-client-version="${app.getVersion()}"></script><link rel="stylesheet" href="/ap/menu.css"><style id="scudap-build-version-style">#buildVersion time{display:none!important}</style><script defer src="/ap/motion.js"></script>`;
+      const tag = `<script src="/ap/redux.js"></script><script src="/ap/ap-inject.js" data-client-version="${app.getVersion()}"></script><link rel="stylesheet" href="/ap/menu.css"><style id="scudap-build-version-style">#buildVersion time{display:none!important}</style><script defer src="/ap/motion.js"></script>`;
       html = /<head[^>]*>/i.test(html)
         ? html.replace(/<head[^>]*>/i, (m) => `${m}\n${tag}`)
         : tag + html;
