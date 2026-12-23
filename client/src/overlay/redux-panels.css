@@ -90,3 +90,11 @@
   #pitRows .pit-item{animation:pit-enter .18s ease-out both}
   @keyframes pit-enter{from{opacity:0;transform:translateX(2%)}}
 }
+:host([data-paused]) {background:transparent}
+#pit[data-page=pause]{background:linear-gradient(110deg,#02091c94,#030b1bbb 48%,#071c3c91)}
+#pit[data-page=pause]:before,#pit[data-page=pause] .pit-left{display:none}
+#pit[data-page=pause] .pit-right{width:clamp(300px,36vw,800px);max-width:86%;right:50%;transform:translateX(50%)}
+#pit[data-page=pause] h2{font-size:2.55em;letter-spacing:-.055em;text-shadow:0 3px #0e3985,0 6px 12px #000b;margin-bottom:3vh}
+#pit[data-page=pause] .pit-item{min-height:max(10vh,41px);font-size:1.25em}
+#pit[data-page=pause] #pitTip{text-shadow:0 2px 4px black;text-align:center;color:white}
+#pit[data-page=pause] #pitBack{visibility:hidden}

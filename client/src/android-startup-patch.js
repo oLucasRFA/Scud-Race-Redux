@@ -111,6 +111,7 @@ ${dimensions}
 }
 
 function patchAndroidHtml(source) {
+  source = replaceOnce(source, '<html lang="en">', '<html lang="en" data-android>', 'Android landscape guard');
   // The native loader already supplies isolation headers. The GitHub Pages
   // service-worker bootstrap is unnecessary here, and a reload can repeat the
   // failing startup. Other app assets, including worker scripts, are retained.

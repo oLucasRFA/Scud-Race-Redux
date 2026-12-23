@@ -24,6 +24,7 @@
     direction:'M3 7h17l-4-4m4 4-4 4M21 17H4l4 4m-4-4 4-4',
     driver:'M3 17V12a9 9 0 0 1 18 0v6H6zM21 11H10l2 4h9',
     paint:'M3 4h15v6H3z M18 7h3v6h-9v3 M10 16h4v6h-4z',
+    exit:'M11 3H4v18h7M10 12h12m-5-5 5 5-5 5',
     play:'M7 4l12 8-12 8z',
     link:'M9 6a3 3 0 1 0 6 0a3 3 0 1 0-6 0M2 18a3 3 0 1 0 6 0a3 3 0 1 0-6 0M16 18a3 3 0 1 0 6 0a3 3 0 1 0-6 0M10 9l-4 6m8-6 4 6M8 18h8',
   };
@@ -168,6 +169,27 @@
     describe();
     if (error) $('#pitTip').textContent=error;
     hints(device);
+  }
+  function pause(device,selected=0) {
+    function resume() {
+      leave();
+      void shell.arcade.resume();
+    }
+    device=open('pause','Single Player',device,resume);
+    host.dataset.paused='';
+    start=resume;
+    draw([
+      {id:'continue',icon:'play',label:'Continue',run:resume},
+      {id:'options',icon:'tune',label:'Options',run:()=>options(source,true)},
+      {id:'quit',icon:'exit',label:'Exit to Menu',tip:'Leave this race and return to the main menu.',run:()=>{
+        leave();
+        shell.phase='starting';
+        shell.loading('Returning to menu…');
+        void shell.arcade.restartProfile();
+      }}
+    ],'Paused',selected);
+    hints(device);
+    rows[selected].node.focus({preventScroll:true});
   }
   // The port remains the single source of truth for preferences, bindings
   // and renderer updates. Route each adjustment through its normal events.
@@ -317,5 +339,5 @@
   root.getElementById('profiles').addEventListener('close',()=>{
     if (shell.phase==='options') $('header span').textContent=window.ScudReduxProfiles.current().name;
   });
-  shell.panels={race,options};
+  shell.panels={race,options,pause};
 })();

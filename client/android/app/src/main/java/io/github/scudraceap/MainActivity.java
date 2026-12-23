@@ -507,11 +507,17 @@ public final class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack();
+        final WebView view = webView;
+        if (view == null) {
+            super.onBackPressed();
             return;
         }
-        super.onBackPressed();
+        // Give Redux the first chance to pause, dismiss a subpage or resume.
+        view.evaluateJavascript("Boolean(window.ScudRedux?.back?.())", handled -> {
+            if (view != webView || isFinishing() || isDestroyed() || "true".equals(handled)) return;
+            if (view.canGoBack()) view.goBack();
+            else super.onBackPressed();
+        });
     }
 
     @Override
@@ -522,7 +528,10 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
-        if (webView != null) webView.onPause();
+        if (webView != null) {
+            webView.evaluateJavascript("window.ScudRedux?.suspend?.()", null);
+            webView.onPause();
+        }
         super.onPause();
     }
 

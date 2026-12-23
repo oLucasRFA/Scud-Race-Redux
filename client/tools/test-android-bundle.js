@@ -142,6 +142,13 @@ assert.match(nativeHost, /\?cputile=1/);
 const manifest = fs.readFileSync(path.join(clientDir, 'android', 'app', 'src', 'main', 'AndroidManifest.xml'), 'utf8');
 assert.match(manifest, /android:screenOrientation="sensorLandscape"/);
 assert.match(manifest, /android:appCategory="game"/);
+assert.match(html, /<html lang="en" data-android>/);
+assert.match(nativeHost, /ScudRedux\?\.back/);
+assert.match(nativeHost, /ScudRedux\?\.suspend/);
+assert.match(read('ap/redux.js'), /orientation:portrait/);
+assert.match(read('ap/redux-panels.js'), /label:'Exit to Menu'/);
+assert.match(main, /\.padPause\(navigationGamepad\(\)\)/);
+assert.doesNotMatch(main, /launcher-open'\);\s*host.setPaused\(false\);\s*return true;/, 'layout editing must not resume play');
 assert.doesNotMatch(main, /fullscreenOrientation.*unlock/);
 assert.match(manifest, /android:usesCleartextTraffic="true"/);
 

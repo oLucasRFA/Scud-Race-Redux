@@ -165,6 +165,53 @@
     #errorNotice:not([hidden]) { z-index:2147483647!important }`;
   document.head.appendChild(demoCSS);
 
+  // Only a running local cabinet can open the pause menu. The port freezes
+  // its field scheduler and clears all driving inputs in openMenu().
+  const portrait = document.documentElement.hasAttribute('data-android') && matchMedia('(orientation:portrait)');
+  shell.suspend = () => {
+    if (shell.phase === 'play' && shell.mode === 'local' && shell.arcade?.canResume()) shell.arcade.pause();
+  };
+  shell.checkVisibility = () => {
+    if (document.hidden || portrait?.matches) shell.suspend();
+  };
+  document.addEventListener('visibilitychange', shell.checkVisibility);
+  if (portrait) {
+    const cover = document.createElement('div');
+    cover.id = 'rotateDevice';
+    cover.textContent = 'Rotate your device to landscape';
+    document.documentElement.appendChild(cover);
+    demoCSS.textContent += `
+      #rotateDevice { display:none }
+      @media(orientation:portrait) {
+        #rotateDevice { display:grid; position:fixed; inset:0; z-index:2147483647; place-items:center;
+          padding:10vw; text-align:center; font:italic 900 7vw/1.2 Arial; text-transform:uppercase; color:white;
+          background:linear-gradient(135deg,#06275a,#08142b 70%,#aa4b0d); border-block:6px solid #ff9f27 }
+      }`;
+    portrait.addEventListener('change',shell.checkVisibility);
+  }
+  shell.back = () => {
+    if (shell.apPanel && document.getElementById('scudap-host')?.shadowRoot?.querySelector('.panel.open')) {
+      window.ScudAP.ui.toggle(false);
+      return true;
+    }
+    const cancel = document.querySelector('.touch-layout-bar:not([hidden]) [data-cancel]');
+    if (cancel?.getClientRects().length) { cancel.click(); return true; }
+    if (phase === 'rom' || phase === 'error' || phase === 'attract') return false;
+    if (phase === 'starting' || phase === 'launcher') return true;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key:'Escape', code:'Escape', bubbles:true, cancelable:true }));
+    return true;
+  };
+  let startDown;
+  shell.padPause = pad => {
+    const down = !!pad?.buttons[9]?.pressed;
+    if (down && startDown === false && phase === 'play' && shell.mode === 'local') {
+      // Start is a modifier for secrets and Time Lap during selection.
+      const {ram,memory} = window.ScudAP?.engine || {};
+      const state = ram && memory && new Uint8Array(memory.buffer,ram + 0x104004,1)[0];
+      if (state >= 19 && state <= 23) shell.suspend();
+    }
+    startDown = down;
+  };
   let heldStart = false;
   function showDemo() {
     load.hidden = true;

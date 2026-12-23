@@ -349,9 +349,13 @@
     select(index);
     frame = requestAnimationFrame(poll);
   };
-  shell.onResume = () => { if (shell.autoLaunch) return; shell.dismissLoader(); shell.fromDemo = false; shell.phase = 'play'; };
+  shell.onResume = () => { if (shell.autoLaunch) return; shell.dismissLoader(); shell.fromDemo = false; shell.phase = 'play'; queueMicrotask(shell.checkVisibility); };
   shell.onPause = () => {
     if (window.ScudReduxRace?.launching) { window.ScudReduxRace.cancelLaunch(); shell.autoLaunch = false; }
+    if (shell.phase === 'play' && shell.mode === 'local') {
+      shell.panels.pause(source);
+      return;
+    }
     if (!shell.demo && shell.arcade) { pausedRace = true; shell.phase = 'setup'; }
   };
   shell.onModes = () => {

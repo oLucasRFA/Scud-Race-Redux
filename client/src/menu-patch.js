@@ -162,6 +162,8 @@ async function launchRedux(options) {
     if (started) { e.preventDefault(); $('overlay').hidden`);
     // Device layout editing may expose the frozen canvas, never resume the cabinet.
     replace("html.classList.remove('launcher-open');\n    host.setPaused(false);", "html.classList.remove('launcher-open');");
+    replace("menuControls?.update(now); gamepadHome.update();",
+      "menuControls?.update(now); gamepadHome.update(); window.ScudRedux?.padPause(navigationGamepad());");
     replace("function openMenu() {", `function openMenu() {
   if (sessionKind === 'single') window.ScudRedux?.onPause?.();`);
     replace("async function resumeGame() {", `async function resumeGame() {
