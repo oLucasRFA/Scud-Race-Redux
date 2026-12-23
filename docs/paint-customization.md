@@ -100,8 +100,8 @@ the ROM out of the repository and CI artifacts.
 2. Rotate each car and compare the two factory areas with the table above.
 3. Apply magenta (`#FF00FF`) to primary only. Reset and apply green
    (`#00FF00`) to secondary only. Each change should affect a different
-   area. Apply both. Start Single Player with **Arcade selection** and
-   **Custom Paint** enabled. Insert a credit, choose a course and compare the thumbnail, rotating model and studio
+   area. Apply both. Enable **Custom Paint** in Single Player and select
+   **Start race**. Choose a course and compare the thumbnail, rotating model and studio
    preview. Move the cursor across all four cars and check the highlighted
    and dimmed pictures. The names, frames and backgrounds should stay intact.
 4. Confirm the car and transmission. Compare the paint during the opening

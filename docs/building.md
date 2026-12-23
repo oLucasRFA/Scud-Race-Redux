@@ -42,6 +42,34 @@ The local HTTP server uses port 47811. Set \`SCUDAP_PORT\` to change it.
 Changing the origin can require importing the ROM again. The optional
 \`SCUDAP_UNSAFE_WEBGPU=1\` override bypasses Chromium's GPU allowlist.
 
+## Optional Redux tests with a local ROM
+
+Run `npm run build:android` in `client`. Serve `android/app/src/main/assets`
+on loopback with COOP `same-origin`, COEP `require-corp` and the proper WASM
+MIME type. Install Playwright separately. Set `SCUDAP_PORT` to the local port
+(default 47811) and optionally set `CHROMIUM_PATH` to your browser binary.
+
+```sh
+node tools/test-redux-session-rom.js /path/to/your.zip
+node tools/test-gt-studio-rom.js /path/to/your.zip
+```
+
+The session test uses Android touch emulation, a simulated controller and
+real cabinet fields. It checks invalid ROM recovery, initial demonstration,
+local selectors, pause, settings, resume, exit, automatic restore, portrait
+guard and AP isolation. On a slow software GPU, set
+`SCUDAP_SKIP_TRANSITION_DRAWS=1` to skip drawing the transitions from the
+selectors to the starting line. The ROM still runs those fields. Leave this
+unset for visual checks. The studio test checks all four vehicles, rotation,
+reflection coordinates, paint codes, saved slots and cabinet isolation.
+Keep ROMs and local profile data out of Git and CI.
+
+Pushes to `scud-race-redux` build the APK and portable Windows client.
+A manual **Build** run on that branch or a commit containing
+`[android-smoke]` also installs the APK on a disposable Android emulator.
+The test checks cold launch and resume with the launcher locked to portrait.
+This native test does not upload a ROM or exercise a physical gyro.
+
 ## Package the world and client
 
 From the repository root run

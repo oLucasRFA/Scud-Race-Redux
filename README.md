@@ -4,13 +4,17 @@
 </p>
 <img src="readme/divider.svg" width="100%" alt>
 
-<h1 align="center">Scud Race Plus × Archipelago</h1>
+<h1 align="center">Scud Race Redux</h1>
+
+This development branch includes local racing and the GT Studio alongside
+Archipelago. See the [Redux roadmap](docs/redux-roadmap.md) for current and
+planned modes.
 
 Race to unlock courses, cars and transmissions for yourself and other
 players in [Archipelago Multiworld](https://archipelago.gg). Complete races,
 earn checks and send items across games while playing Scud Race Plus.
 
-**[Download the latest release](https://github.com/oLucasRFA/Scud-Race-Plus-Archipelago/releases/latest)** ·
+**[Download the stable release](https://github.com/oLucasRFA/Scud-Race-Plus-Archipelago/releases/latest)** ·
 [Player guide](docs/playing.md) ·
 [GT paint studio](docs/paint-customization.md) ·
 [OBS browser source](docs/streaming.md) ·
@@ -19,18 +23,10 @@ earn checks and send items across games while playing Scud Race Plus.
 
 ## Start playing
 
-1. Download the Windows portable executable or Android APK, together with
-   \`scudrace.apworld\`, from the [latest release](https://github.com/oLucasRFA/Scud-Race-Plus-Archipelago/releases/latest).
-   The Windows client runs without installation. See the [Android guide](client/android/README.md)
-   for WebView requirements and device-specific behavior.
-2. Install the APWorld in Archipelago 0.6.4 or later. Double-click the file or
-   copy it to the \`custom_worlds\` folder. Use **F9 → YAML** in the desktop
-   client to choose a goal and export a player file. On Android, use the **AP**
-   button in the game toolbar to open the Archipelago panel.
-3. Launch the client and select your own legal MAME \`scudplus\` dump in a
-   single non-merged ZIP. **No ROM is included.**
-4. Connect to the server before starting **Single Player**. The Archipelago
-   badge marks locked content and the client reports eligible races automatically.
+1. For Redux, open a successful [branch build](https://github.com/oLucasRFA/Scud-Race-Plus-Archipelago/actions/workflows/build.yml?query=branch%3Ascud-race-redux) and download **windows-client** or **android-apk**. Archipelago players also need **apworld**. See the [Android guide](client/android/README.md) for WebView requirements.
+2. In **Scud Race Redux**, choose your own complete Scud Race Plus ZIP on first launch. The app verifies it and reuses the saved local copy on later launches. **No ROM is included.**
+3. Press Start during the demonstration. For local play, select **Single Player → Start race**. Choose the course, vehicle and transmission in the arcade. Open the pause menu with Esc, the touch menu or Android Back.
+4. For Archipelago, install the APWorld in Archipelago 0.6.4 or later. Double-click the file or copy it to the `custom_worlds` folder. Choose **Archipelago** in the Redux menu. Use **YAML** to export a player file and connect through **Connection** before entering the arcade. F9 and the Android AP button are available only in Archipelago mode.
 5. Check inventory, race history and goal progress in the panel. Scud Coins
    can be spent on official Archipelago Priority hints. Enable **DeathLink**
    to share timeouts with other linked players.
@@ -52,7 +48,7 @@ earn checks and send items across games while playing Scud Race Plus.
   results; personal race and lap records; team time trials; CSV/JSON history
   exports; a local race benchmark and optional OBS browser source.
 - **Android client:** native WebView APK with the pinned mobile touch layout,
-  an Archipelago toolbar shortcut, phone tilt steering, adaptive race resolution,
+  landscape orientation, phone tilt steering, adaptive race resolution,
   device-aware race profiles and optional haptic feedback.
 
 ## Documentation

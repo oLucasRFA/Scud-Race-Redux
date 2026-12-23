@@ -27,6 +27,9 @@ uses AndroidX WebViewAssetLoader and a stable HTTPS application origin.
 
 | Component | Responsibility |
 |---|---|
+| `redux.js`, `redux-menu.js` and `redux-panels.js` | Restore the ROM, cover boot, present the demo, route navigation and expose settings and pause. |
+| `redux-race.js` and `menu-patch.js` | Load profile rules, hand off to the native selectors and bridge the cabinet pause and device controls. |
+| `studio-renderer.js` | Capture the ROM showroom in a separate worker, rotate around the axle midpoint and interpolate reflections. |
 | \`main.js\` | Desktop server, game asset serving, Electron window, local routes and WebHID permissions. |
 | \`android-startup-patch.js\` and \`scripts/build-android.js\` | Prepare the pinned game and integration assets for the native Android WebView. |
 | \`engine-patch.js\` and \`ap-inject.js\` | Validate the pinned worker hooks and expose the game's shared WebAssembly memory to the page integration. |
@@ -58,10 +61,10 @@ position. The reader supplies these values to \`ap-game.js\`; the player does
 not need to run a manual scan to report races. See the
 [RAM reference](memory-mapping.md) for offsets, field meanings and limits.
 
-In Single Player, the integration applies menu input guards while the game is
+In Archipelago mode, the integration applies menu input guards while the game is
 choosing locked courses, cars or transmissions. It steers the selection toward
-an available choice and prevents confirmation of locked content. Linked arcade
-sessions bypass these single-player guards and automatic race checks.
+an available choice and prevents confirmation of locked content. Single Player and linked arcade
+sessions bypass these inventory guards and Archipelago checks.
 
 ## GT paint rendering and persistence
 
@@ -139,7 +142,7 @@ their feature.
 
 ## Local tools and Android behavior
 
-The race benchmark measures up to thirty seconds of active Single Player
+The race benchmark measures up to thirty seconds of active Archipelago
 rendering. It excludes menus, pauses and background time. Its summary includes
 FPS, simulation rate, frame-time percentiles, CPU submission time, render
 dimensions and target/draw-buffer memory. The report remains local until the

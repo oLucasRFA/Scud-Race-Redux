@@ -26,8 +26,10 @@ They are not production release signatures for Google Play.
 
 ## Android runtime
 
-- In Enhanced mode, **Settings → Graphics → Adaptive race resolution** limits the 3D target during race phases 19–23. The initial budget is 1280 × 720 pixels including tilt padding, scaled to the display aspect ratio. The existing cadence controller can lower the scale in 5% steps under sustained load and raise it after recovery. The visible scene retains at least 384 lines unless the selected scale is already lower. The canvas and 2D layers keep their normal dimensions. Explicit dynamic resolution, manual override, energy saving and Classic mode take priority.
-- The cold launch no longer allocates the WebAssembly engine or compiles the WebGPU renderer until a ROM is selected. A saved ROM can be opened via **Use saved ROM**; intentional in-game restarts still restore it automatically.
+- In Enhanced mode, **Options → Graphics → Adaptive racing** limits the 3D target during race phases 19–23. The initial budget is 1280 × 720 pixels including tilt padding, scaled to the display aspect ratio. The existing cadence controller can lower the scale in 5% steps under sustained load and raise it after recovery. The visible scene retains at least 384 lines unless the selected scale is already lower. The canvas and 2D layers keep their normal dimensions. Explicit dynamic resolution, manual override, energy saving and Classic mode take priority.
+- Android starts in landscape and supports both landscape rotations. A portrait window covers the game and pauses a local session.
+- Choose your ZIP on first launch. The app restores a verified local ROM and the driver's cabinet backup automatically. **Change ROM** opens the replacement screen. Press Start during the demonstration to reach the Redux menu.
+- In Single Player, use the touch menu or Android Back to pause. **Continue** resumes the cabinet. **Options** keeps it paused, including during touch layout editing. **Exit to Menu** ends the session. Leaving the app pauses an active local race.
 - The normal profile retains GPU tile rendering. The optional Android compatibility profile keeps WebGPU for 3D, but uses the existing CPU tile compositor and a 50% default 3D render scale (saved preferences take precedence). This is not a software-only rendering mode.
 - If the WebView renderer exits, the app detaches and destroys it, then shows a shareable diagnostic with the Android/WebView version and last startup stage. Retry or switch the graphics profile from that screen. No automatic crash loop.
 - The packaged Android client serves WASM, JavaScript and shader files with explicit MIME types. Missing optional assets return a valid HTTP 404 instead of copying the asset loader's unset status and reason into the WebView response. The hosting-only COI reload script is removed; native isolation headers are used instead.
@@ -38,7 +40,7 @@ They are not production release signatures for Google Play.
 - The app adds the COOP/COEP and Document-Isolation-Policy headers required by the game and its workers. Cleartext networking is enabled so the existing Archipelago client can connect to user-selected local/LAN ws:// servers; public endpoints without an explicit scheme still use secure WebSockets.
 - The Android document picker imports the player's own ROM ZIP.
 - The original touch layout and DeviceOrientationEvent tilt steering are
-  included from the pinned game source. Its top toolbar includes an **AP**
+  included from the pinned game source. Only Archipelago mode adds an **AP**
   shortcut beside the game, sound and fullscreen controls. It opens and closes
   the Archipelago panel without automatically opening the Android keyboard;
   F9 remains available when a hardware keyboard is connected.
@@ -56,7 +58,7 @@ message if the required WebView API is not available.
 
 ## Race profile and haptic feedback
 
-In **Settings → Graphics → Race performance**, choose a device-local race
+In **Options → Graphics → Race profile**, choose a device-local race
 profile:
 
 - **Performance** targets up to 960 × 540 at 16:9.
@@ -71,7 +73,7 @@ aspect ratio, tilt padding, minimum scene size and other graphics overrides.
 Thermal status is sampled while the relevant setting is active; it is a system
 severity level, not a direct temperature measurement.
 
-Enable **Archipelago race vibration** in the same settings area for optional
+In an Archipelago session, enable **Options → Controls → Race haptics** for optional
 haptic feedback: a short pulse on an overtake, a medium pulse on a completed
 lap and a longer pulse at the finish. It is off by default, requires a device
 with vibration support and an active Archipelago race, and does not vibrate

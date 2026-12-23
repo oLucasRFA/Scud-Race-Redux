@@ -2,15 +2,54 @@
 
 [Setup](../README.md#start-playing) · [Items](#items) · [Checks](#checks) · [Goals](#goals) · [YAML](#yaml-reference) · [Panel and HUD](#panel-hud-and-statistics) · [Race benchmark](#race-benchmark) · [DeathLink](#deathlink) · [RAM checks](#automatic-race-reporting)
 
-## Redux branch: local profiles
+## Starting Redux
 
-On the Redux branch, press Start during the arcade demonstration. Select the profile name in the top right of the main menu (or press P / controller Y), or open Profiles in Options. Create, rename, switch and view local driver statistics. Switching requires confirmation and reloads the cabinet with that driver's settings and saved ROM. Each driver has an independent garage, five livery presets per GT, graphics, sound, controls, local cabinet saves and race records. The original Player 1 retains existing preferences. New inactive profiles can be deleted after confirmation.
+Select your own Scud Race Plus ZIP on first launch. The next time you start
+the app, it loads that verified local copy and the current driver's saved
+cabinet data. Use **Change ROM** in the main menu to select a replacement.
+The credits can be skipped. Press Start during the arcade demonstration.
 
-Choose Single Player for independent local play. Its race settings include Standard, original arcade Endurance, Time Lap, player number 1–8, secret vehicles, course direction and Custom Paint. Switching the paint off keeps all your designs saved. Select a course, GT or eligible secret vehicle, and transmission; Start Race restarts the local cabinet, confirms the choices using the game's input controls and hands control back at the rolling start. Super Beginner stays forward. Secret vehicles are available on Super Beginner, or every course with Secret Cars enabled. Choose Arcade selection for manual cabinet navigation. The native single cabinet accepts the player number, but different original liveries have not yet been confirmed in that mode. New cabinet settings restart the arcade. Choose Archipelago from the main menu before connecting for randomizer play. A mode/profile switch restarts the cabinet and ends active connections; reconnect from the Archipelago setup when needed. Local races do not send checks and Archipelago races do not update the local records. The original game ROM is shared.
+### Profiles and Options
 
-## Your first race
+Select the profile name at the top right, press P or controller Y, or open
+**Options → Driver → Local profiles**. Each driver has a garage with five
+presets per GT, video, audio, controls, cabinet saves and records. Player 1
+retains previous preferences. Switching requires confirmation and reloads
+the cabinet. You can rename drivers and delete inactive custom profiles.
 
-Connect through **F9 → Connection** before starting Single Player. Your seed
+Select a category by touch, Q and E or the controller shoulder buttons.
+Use up and down to select a row, then left and right to adjust the value.
+**Graphics** controls display, render scale and motion. **Resolution** has
+dynamic resolution, fixed overrides, energy saving and advanced settings.
+**Sound** adjusts the mix. **Controls** includes vibration, sensitivity,
+dead zone, device bindings and the Android touch layout.
+
+### Single Player and pause
+
+Choose Standard, Endurance or Time Lap. Set secret car availability, track
+direction, player number (1 to 8) and Custom Paint. Switching paint off keeps
+your designs saved. The player number is written to the local cabinet.
+Distinct factory liveries for every number have not been verified in solo play.
+
+**Start race** inserts a credit and starts the arcade. Use the original
+game selectors for course, vehicle and transmission. Hold Start in vehicle
+selection for secret cars on Super Beginner or on every track with **All tracks**.
+Super Beginner always runs forward. Time Lap supplies the Start modifier
+during transmission selection. New rules can restart the local cabinet.
+
+Press Esc, use the touch menu, or press Android Back to pause. Controller
+Start pauses on the track. **Continue** resumes the same race. **Options**
+keeps the game paused, including during touch layout editing. Switching
+drivers is available from the main menu. **Exit to Menu** abandons the race.
+The Android app plays in landscape and pauses local races in the background.
+
+### Your first Archipelago race
+
+Choose **Archipelago** in the main menu. Its cabinet and progression are
+separate from local races. The connection panel opens automatically.
+Connect before choosing **Enter arcade**. Use F9 or the Android AP button
+in this mode to return to the panel. Switching modes or drivers restarts the
+cabinet and ends the connection. Local races never send checks. Your seed
 starts you with one random course, one random GT car and, by default, Automatic.
 The **Items** tab shows what you own. A badge covers each locked menu card.
 The client steers past locked choices and blocks confirmation until the choice
@@ -256,18 +295,18 @@ See the [RAM reference](memory-mapping.md) for offsets and the
 
 ## Panel, HUD and statistics
 
-Press **F9** to open the Archipelago panel. The complete panel can be resized
+In Archipelago mode, press **F9** to open the panel. The complete panel can be resized
 from its lower-right corner. Its dimensions are saved on this computer and
 restored the next time the client opens. The panel has **Connection**, **Items**,
 **Stats**, **Chat** and **YAML** tabs.
 
 ### Android touch access
 
-The Android APK keeps the game's touch toolbar. Tap **AP** beside the game,
+In an Archipelago race, tap **AP** beside the game,
 sound and fullscreen controls to open or close the Archipelago panel without
 automatically opening the on-screen keyboard. The fullscreen control appears
-when the installed WebView supports the Fullscreen API. Use the game settings
-to edit the touch-button layout; the steering pad, accelerator, brake and
+when the installed WebView supports the Fullscreen API. Use **Options → Controls → Touch & keyboard**
+to edit the touch layout. The steering pad, accelerator, brake and
 gear controls support simultaneous touch input.
 
 ### Session progress and race history
@@ -366,7 +405,7 @@ connection messages and the server-rendered announcement for Scud Coin hints.
 
 ## Android race performance
 
-Open **Settings → Graphics → Race performance**. **Adaptive race resolution**
+Open **Options → Graphics**. **Adaptive racing**
 is on by default in Enhanced mode. It limits how many pixels the GPU draws
 for the 3D scene from the starting sequence through the race. The image can
 look softer, especially on high-resolution screens. Menus, the car selection
@@ -395,7 +434,7 @@ comparison, keep the same car, course, camera and motion settings.
 ### Phone tilt steering (Android)
 
 The pinned mobile game source includes **Mobile Tilt Steering**. Enable it in
-the game's settings, hold the phone in landscape as if it were a steering
+**Options → Controls → Touch & keyboard**, hold the phone in landscape as if it were a steering
 wheel with the screen facing you, then select **Calibrate center** and keep
 the phone still for the three-second calibration. Touch steering remains
 available. You can adjust the full steering angle and dead zone or invert the
@@ -404,7 +443,7 @@ sensors in Android browser site settings and reload the game. Recalibrate
 after rotating the screen.
 
 
-Open **Settings → Control → Steering & feedback → Motion steering**.
+Open **Options → Controls → Controller setup → Steering & feedback → Motion steering**.
 Controller menu navigation pauses in Control, Keyboard and Experimental
 while you bind buttons or test input. Use the mouse or keyboard to leave.
 
@@ -452,7 +491,7 @@ when both overrides are cleared.
 
 Open **F9 → Stats → Race benchmark** on Windows or use the Archipelago
 button on Android. Press **Start benchmark**, close the menus and drive.
-The test collects up to 30 seconds during active single-player racing.
+The test collects up to 30 seconds during an active Archipelago race.
 It stops when the race ends or you press **Stop**. Keep the car, camera
 and course the same when comparing two runs.
 
@@ -505,7 +544,7 @@ split can differ by a hundredth from the cabinet display. History exports retain
 
 ### Android race vibration
 
-Enable **Settings → Graphics → Race performance → Archipelago race vibration**
+Enable **Options → Controls → Race haptics** in an Archipelago session
 for a short pulse on an overtake, a medium pulse for completing a lap and a
 longer pulse at the finish. This device preference starts off. It needs a phone
 with vibration support and a valid Archipelago race. Closely spaced pass pulses

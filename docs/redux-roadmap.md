@@ -4,15 +4,17 @@ Direção aprovada para planejamento • Branch `scud-race-redux` • Base inici
 
 O objetivo é abrir o jogo como um título de corrida de console, com o arcade rodando por trás e o Archipelago como uma das formas de jogar. A primeira entrega deve permitir sair da abertura, iniciar uma corrida e voltar ao menu usando apenas o controle. O nome será **Scud Race Redux**. O catálogo deve permitir novos carros e pistas sem invalidar campeonatos salvos, pinturas ou replays antigos. Usar identificadores estáveis para veículos e pistas.
 
-## Primeira etapa implementada
+## Abertura e menu implementados
 
-A abertura pode ser pulada. Importe a ROM na primeira execução. No Android, confirme o uso da ROM salva. Durante a demonstração, use Enter, Espaço, Start do controle ou toque em **Press Start** para abrir o menu sem gastar créditos. Esc ou Voltar retorna à demonstração. O texto INSERT COIN(S) da ROM é ocultado na composição da demonstração; o arcade mantém a indicação de crédito ao jogar. Após 60 segundos de inatividade no menu inicial sem conexão, a demonstração volta automaticamente.
+Na primeira execução, **Choose ROM ZIP** abre o seletor de arquivos. Depois da verificação, a cópia local da ROM e a NVRAM do piloto voltam automaticamente nas próximas aberturas. **Change ROM** permite substituir o arquivo ou voltar à cópia anterior. A ROM não faz parte do aplicativo.
 
-Single Player abre o novo formulário de corrida local. Escolha o circuito, veículo, transmissão e regras e pressione Start Race; o cliente confirma a seleção na ROM automaticamente. A opção Arcade selection mantém os seletores originais (use 5 e Enter com os atalhos padrão). Esc durante o jogo abre o menu de pausa. Multi Player abre o lobby online existente. Archipelago, GT Studio e Options dão acesso à conexão, à garagem e às configurações atuais. Grand Prix, Replays e Ghost Battle são prévias. As demais funções descritas abaixo continuam no planejamento.
+O gabinete inicializa por trás dos créditos, que podem ser pulados. A demonstração aparece com a pista já visível. **Press Start** aceita toque, Enter, Espaço ou Start do controle e abre o menu sem gastar créditos. Esc ou Voltar retorna à demonstração. O texto INSERT COIN(S) da ROM fica oculto nessa fase. Após 60 segundos de inatividade no menu principal sem conexão, a demonstração volta automaticamente.
+
+**Single Player** abre as cinco regras da corrida local. **Multi Player** leva ao lobby online. **Archipelago** abre a conexão de uma sessão separada. **GT Studio** e **Options** abrem a garagem e as configurações. Grand Prix, Replays e Ghost Battle continuam como prévias. Grand Prix permanece na última etapa do roadmap.
 
 ## Perfis locais implementados
 
-Acesse o nome do piloto no canto superior direito do menu principal, pressione P no teclado ou Y no controle, ou use Profiles em Options. O primeiro perfil, Player 1, conserva as configurações e a garagem da instalação anterior. Crie outros perfis com um nome único e alterne usando Switch (com confirmação). A troca reinicia o gabinete, restaura a ROM salva e carrega as preferências do piloto antes de disponibilizar o menu.
+Acesse o nome do piloto no canto superior direito do menu principal, pressione P no teclado ou Y no controle, ou use **Options → Driver → Local profiles**. O primeiro perfil, Player 1, conserva as configurações e a garagem da instalação anterior. Crie outros perfis com um nome único e alterne usando Switch (com confirmação). A troca reinicia o gabinete, restaura a ROM salva e carrega as preferências do piloto antes de disponibilizar o menu.
 
 Cada perfil tem pintura ativa e cinco presets por GT, opções de vídeo, áudio, controles, giroscópio, HUD, configurações de corrida, NVRAM própria, contadores de corridas e recordes pessoais. A tela de perfis mostra tentativas, chegadas, vitórias, pódios, voltas, ultrapassagens e tempos oficiais disponíveis. Resultados recentes ficam limitados aos últimos 100 sem apagar recordes pessoais. A demonstração e o multiplayer online não somam aos resultados locais. Resultados incompletos por tempo esgotado contam como tentativa, sem tempo de recorde. Outros modos ainda serão implementados; a API de progresso local permite salvar seu estado por perfil e modo.
 
@@ -24,15 +26,21 @@ O layout de abertura, demonstração e menu é provisório e poderá mudar com a
 
 O novo formulário local oferece Standard (Sprint), Endurance nativo do gabinete e Time Lap (Start na confirmação de câmbio, automatizado). Grand Prix continua sendo a entrada reservada ao futuro campeonato Redux. Escolha o número de jogador de 1 a 8, Secret Cars, sentido e Custom Paint. Desligar Custom Paint desativa as intervenções gráficas sem apagar a garagem; o GT Studio permanece editável. Preferências ficam no perfil ativo. O número e o modo de jogo são aplicados ao EEPROM local por meio dos campos validados no TEST da ROM; o Archipelago e as salas ligadas não recebem essas novas regras. O modo Endurance segue as regras de duração da ROM (a prova Medium exibiu 40 voltas no teste). Comparações do mesmo GT com os números 1 e 8 em um gabinete single mostraram a mesma pintura de fábrica: os números foram configurados no EEPROM, mas as oito variações gráficas distintas ainda não foram validadas. Custom Paint continua disponível independentemente do número. Os recordes de Time Lap são separados dos de Standard, sem creditar vitórias e pódios fictícios. Tempos oficiais de provas com mais de seis voltas ainda precisam de mapeamento.
 
-### Seleção direta implementada
+### Seleção do arcade e pausa
 
-O formulário Redux apresenta os cinco circuitos e os quatro GTs. Os quatro carros secretos aparecem como opções elegíveis em Super Beginner, ou em todos os circuitos quando Secret Cars está ligado. O sentido de Super Beginner permanece normal. O câmbio pode ser automático ou manual. Os identificadores do catálogo são estáveis e independentes da ordem visual.
+**Start race** insere um crédito e aciona Start. O jogador escolhe circuito, carro e câmbio na ROM. Os campos antigos de seleção direta são ignorados ao carregar um perfil. **Secret cars** permite usar os carros secretos em Super Beginner ou em todas as pistas. Segure Start na seleção de carro. Super Beginner continua no sentido normal.
 
-Start Race reinicia apenas o gabinete local, preservando o save e a ROM, e usa comandos de controle sincronizados aos campos da simulação para inserir crédito, selecionar a pista, carro e câmbio e confirmar a largada. Não sobrescreve curso, modelo, posição ou física em RAM. Antes de devolver os controles, verifica na ROM se as escolhas confirmadas correspondem às do formulário. Em caso de falha ou tempo limite, retorna à preparação com uma mensagem; Arcade selection mantém o fluxo clássico para recuperação. A troca de tela pode levar alguns segundos, pois o gabinete nativo precisa inicializar. O botão Resume do menu de pausa continua disponível. Testes com a ROM confirmaram a largada nos cinco circuitos, quatro GTs e quatro carros secretos, incluindo Medium em Endurance e Beginner (Night) em Time Lap, nos dois sentidos elegíveis e nos dois câmbios. A seleção e a pintura personalizada do McLaren foram testadas também com o bundle WebView Android em navegador. Não substitui o teste em aparelho físico nem uma conclusão de todas as provas.
+Durante a seleção ou a prova, use Esc, o botão de menu do jogo ou Voltar no Android. Na pista, Start do controle também pausa. A pausa interrompe os campos da emulação e libera os comandos de direção. **Continue** retoma a sessão. **Options** mantém a pausa até mesmo ao editar os controles sobre a imagem da corrida. **Exit to Menu** abandona a prova e volta ao menu principal. A sessão em rede continua seguindo as regras do lobby.
+
+### Options e Android
+
+Escolha Graphics, Resolution, Sound, Controls ou Driver por toque, com Q e E ou pelos botões superiores do controle. As preferências usam o perfil atual. A troca de piloto fica disponível fora da pausa. O Android inicia em paisagem e permite os dois lados. Se uma janela forçada a retrato for detectada, o jogo local pausa e pede a rotação do aparelho. A ida para segundo plano também pausa a partida local.
+
+F9, o aviso de atalho, a HUD e o botão AP de toque ficam restritos à preparação e à partida do modo Archipelago.
 
 ## GT Studio implementado
 
-O GT Studio tem uma tela própria no menu principal. A garagem abre os quatro GTs da ROM sem exigir uma corrida anterior. O direcional controla matiz, saturação e brilho. O analógico direito gira o carro. A edição inclui dois canais da carroceria, rodas, acabamento e número. É possível comparar com a pintura original, desfazer e refazer, manter cinco pinturas por veículo e perfil e importar códigos SRP1. O [guia do GT Studio](paint-customization.md) detalha os comandos.
+O GT Studio tem uma tela própria no menu principal. A garagem abre os quatro GTs da ROM sem exigir uma corrida anterior. O modelo gira em torno do ponto médio entre os eixos, com projeção fixa e transição dos reflexos entre ângulos adjacentes. O direcional controla matiz, saturação e brilho. O analógico direito gira o carro. A edição inclui dois canais da carroceria, rodas, acabamento e número. É possível comparar com a pintura original, desfazer e refazer, manter cinco pinturas por veículo e perfil e importar códigos SRP1. O [guia do GT Studio](paint-customization.md) detalha os comandos.
 
 ## Abertura e navegação
 
@@ -51,24 +59,24 @@ O rodapé acompanha a última entrada intencional. Teclado usa setas, Enter e Es
 
 | Opção | Ícone sugerido | Texto ao selecionar |
 |---|---|---|
-| Single Player | Capacete | Choose your race settings and hit the track. |
+| Single Player | Capacete | Choose the rules and start the arcade. |
 | Grand Prix | Taça | Choose a championship and race for the title. |
 | Multi Player | Dois carros | Race online, over a local network or in split screen. |
 | Replays | Filme | Watch your races or import a friend's replay. |
 | Ghost Battle | Carro em contorno | Chase a Time Lap ghost and beat its time. |
 | Archipelago | Ilhas conectadas | Connect to a multiworld and race for checks. |
 | GT Studio | Pistola de pintura | Design, save and share your liveries. |
-| Options | Engrenagem | Manage your profile, graphics and controls. |
+| Options | Engrenagem | Manage your profile, graphics, sound and controls. |
 | Exit | Porta | Save your settings and exit the game. |
 
-Durante o desenvolvimento, sinalizar as opções indisponíveis. Manter no protótipo uma forma de abrir o menu atual para testar e recuperar configurações.
+Sinalizar as opções em desenvolvimento e manter todos os caminhos de configuração no Redux.
 
 ## Etapas e critérios de conclusão
 
 | Etapa | Entrega | Como validar |
 |---|---|---|
-| 1. Abertura e menu | Créditos, ROM, attract mode, Start, navegação, Options básicas e Exit. Ligar Single Player à corrida atual. | Abrir com e sem ROM salva, repetir dois ciclos da demonstração, segurar Start, trocar de dispositivo, correr e voltar ao mesmo item. |
-| 2. Single Player e GT Studio | Corrida local, seleção e garagem implementadas. A verificação das oito variações originais continua pendente. | Testar as pinturas de fábrica por número de jogador, carregar os cinco espaços por GT e conferir a corrida. |
+| 1. Abertura e menu | Créditos, ROM, attract mode, Start, navegação, Options por perfil e Exit. Iniciar a corrida pelo Redux. | Abrir com e sem ROM salva, repetir dois ciclos da demonstração, segurar Start, trocar de dispositivo, correr e voltar ao mesmo item. |
+| 2. Single Player e GT Studio | Corrida local, seleção do arcade, pausa e garagem implementadas. A verificação das oito variações originais continua pendente. | Testar as pinturas de fábrica por número de jogador, carregar os cinco espaços por GT e conferir a corrida. |
 | 3. Archipelago | Conexão, preparação de corrida, progressão e retorno ao menu. | Testar com um slot restrito, desconectar, reconectar e confirmar que uma corrida livre não altera o progresso. |
 | 4. Replays | Gravação automática, biblioteca, reprodução, importação e exclusão. | Reabrir o aplicativo e reproduzir uma prova completa. Importar em outra instalação compatível e comparar voltas, tempo e resultado. |
 | 5. Ghost Battle | Seleção de replays Time Lap elegíveis e adversário visual sem colisão. | Comparar o fantasma ao replay de origem em pontos conhecidos e na chegada. Verificar que ele não interfere em posição, física ou checks. |
@@ -77,11 +85,11 @@ Durante o desenvolvimento, sinalizar as opções indisponíveis. Manter no prot�
 
 ### Corrida, perfil e pintura
 
-- **Single Player** oferece Standard e Endurance. Proposta: incluir **Time Lap** como terceira opção para gravar uma tentativa sem entrar em Ghost Battle. **Grand Prix** tem entrada própria no menu principal.
+- **Single Player** oferece Standard, Endurance e Time Lap. **Grand Prix** tem entrada própria no menu principal.
 - Reaproveitar **Secret Cars** em todas as pistas e **Reverse Tracks**. A base atual mantém Super Beginner no sentido normal. Mostrar a limitação até verificar a compatibilidade com a ROM.
 - Separar o nome do perfil, o número de jogador de 1 a 8 que determina a pintura original e o slot do Archipelago. Validar como a ROM seleciona essas pinturas e se a troca exige reiniciar o arcade.
 - **Custom Paint** desligado recupera a pintura do jogador sem apagar seu desenho. Ligado aplica a pintura ativa do GT escolhido. Manter as cores primária e secundária, rodas, acabamento, número, cinco pinturas por GT e código compartilhável. Verificar a correspondência entre miniatura, modelo 3D e corrida. Avaliar carros secretos separadamente.
-- **Options** reúne nome do perfil/save, gráficos, áudio, controles, giroscópio, acessibilidade e armazenamento. Propor migração das preferências existentes para o primeiro perfil. Confirmar antes de sobrescrever ou excluir dados.
+- **Options** reúne perfis, gráficos, resolução, áudio, controles e giroscópio. Acessibilidade e gerenciamento de armazenamento ficam para etapas futuras.
 - **Archipelago** reutiliza os controles de preparação de corrida e mantém conexão e desbloqueios próprios. Separar o progresso por sala, equipe e slot. Nenhuma corrida local ou do Grand Prix gera checks. Nenhuma corrida de Archipelago altera a campanha, pontos ou recordes locais. Um desbloqueio ou bloqueio em um modo não afeta o outro. Testar a troca de modo com o mesmo perfil e o retorno após desconexão.
 
 ### Perfis locais e tela dividida
