@@ -1,8 +1,8 @@
 # Scud Race Redux
 
-Proposta para discussão • Branch `scud-race-redux` • Base inicial `a938839`
+Direção aprovada para planejamento • Branch `scud-race-redux` • Base inicial `a938839`
 
-O objetivo é abrir o jogo como um título de corrida de console, com o arcade rodando por trás e o Archipelago como uma das formas de jogar. A primeira entrega deve permitir sair da abertura, iniciar uma corrida e voltar ao menu usando apenas o controle.
+O objetivo é abrir o jogo como um título de corrida de console, com o arcade rodando por trás e o Archipelago como uma das formas de jogar. A primeira entrega deve permitir sair da abertura, iniciar uma corrida e voltar ao menu usando apenas o controle. O nome será **Scud Race Redux**. O catálogo deve permitir novos carros e pistas sem invalidar campeonatos salvos, pinturas ou replays antigos. Usar identificadores estáveis para veículos e pistas.
 
 ## Abertura e navegação
 
@@ -11,7 +11,7 @@ O objetivo é abrir o jogo como um título de corrida de console, com o arcade r
 3. Rodar o attract mode real em loop com **Press Start**. Consumir o comando até a soltura do botão. Abrir o menu sem inserir crédito, iniciar corrida, gravar replay ou gerar checks.
 4. Proposta para inatividade no menu principal: voltar à demonstração após 60 segundos e recuperar a opção anterior no próximo Start. Suspender o temporizador em submenus, importações, salas e sessões conectadas.
 
-Usar os menus de Daytona USA de Dreamcast, PS3 e Xbox 360 como referência de ritmo e legibilidade. Criar arte e ícones próprios para Scud Race. Primeira proposta visual: oito opções em uma coluna à esquerda, carro e cenário à direita, faixas superior e inferior em gradiente azul e laranja. Começar com uma captura limpa do próprio jogo para evitar manter uma segunda cena 3D ativa.
+Usar os menus de Daytona USA de Dreamcast, PS3 e Xbox 360 como referência de ritmo e legibilidade. Criar arte e ícones próprios para Scud Race. O fundo do menu será um papel de parede estático. Usar provisoriamente a imagem enviada com os quatro GTs, escurecida e com uma camada laranja independente. Preservar a imagem original. A prévia experimenta a lista de nove modos à direita para manter o carro azul e laranja visível à esquerda. Usar faixas em gradiente azul e laranja no topo e no rodapé.
 
 A opção em foco ganha destaque de cor e um ícone. Sua descrição curta surge do título, desce suavemente e ganha opacidade em cerca de 180 ms. Reservar espaço para duas linhas sem deslocar as outras opções. Ao navegar rapidamente, cancelar a animação anterior. Oferecer movimento reduzido.
 
@@ -22,6 +22,7 @@ O rodapé acompanha a última entrada intencional. Teclado usa setas, Enter e Es
 | Opção | Ícone sugerido | Texto ao selecionar |
 |---|---|---|
 | Single Player | Capacete | Choose your race settings and hit the track. |
+| Grand Prix | Taça | Pick one car and fight for the championship across five circuits. |
 | Multi Player | Dois carros | Race online, over a local network or in split screen. |
 | Replays | Filme | Watch your races or import a friend's replay. |
 | Ghost Battle | Carro em contorno | Chase a Time Lap ghost and beat its time. |
@@ -38,6 +39,7 @@ Durante o desenvolvimento, sinalizar as opções indisponíveis. Manter no prot�
 |---|---|---|
 | 1. Abertura e menu | Créditos, ROM, attract mode, Start, navegação, Options básicas e Exit. Ligar Single Player à corrida atual. | Abrir com e sem ROM salva, repetir dois ciclos da demonstração, segurar Start, trocar de dispositivo, correr e voltar ao mesmo item. |
 | 2. Single Player e GT Studio | Modos, variantes, jogador, pintura e perfis. | Comparar os oito números de jogador com pintura personalizada ligada e desligada. Salvar e carregar os cinco espaços de cada GT após reabrir. |
+| 2B. Grand Prix | Escolha única de carro, calendário, pontos, classificação e resultado final. | Completar as cinco etapas com o mesmo carro. Conferir o somatório e impedir pontuação duplicada ao retomar. |
 | 3. Archipelago | Conexão, preparação de corrida, progressão e retorno ao menu. | Testar com um slot restrito, desconectar, reconectar e confirmar que uma corrida livre não altera o progresso. |
 | 4. Replays | Gravação automática, biblioteca, reprodução, importação e exclusão. | Reabrir o aplicativo e reproduzir uma prova completa. Importar em outra instalação compatível e comparar voltas, tempo e resultado. |
 | 5. Ghost Battle | Seleção de replays Time Lap elegíveis e adversário visual sem colisão. | Comparar o fantasma ao replay de origem em pontos conhecidos e na chegada. Verificar que ele não interfere em posição, física ou checks. |
@@ -45,12 +47,32 @@ Durante o desenvolvimento, sinalizar as opções indisponíveis. Manter no prot�
 
 ### Corrida, perfil e pintura
 
-- **Single Player** oferece Standard, Grand Prix e Endurance. Proposta: incluir **Time Lap** como quarta opção, para gravar uma tentativa sem entrar em Ghost Battle. Confirmar regras, número de voltas, tráfego e condições de término de cada modo antes de implementar.
+- **Single Player** oferece Standard e Endurance. Proposta: incluir **Time Lap** como terceira opção para gravar uma tentativa sem entrar em Ghost Battle. **Grand Prix** tem entrada própria no menu principal.
 - Reaproveitar **Secret Cars** em todas as pistas e **Reverse Tracks**. A base atual mantém Super Beginner no sentido normal. Mostrar a limitação até verificar a compatibilidade com a ROM.
 - Separar o nome do perfil, o número de jogador de 1 a 8 que determina a pintura original e o slot do Archipelago. Validar como a ROM seleciona essas pinturas e se a troca exige reiniciar o arcade.
 - **Custom Paint** desligado recupera a pintura do jogador sem apagar seu desenho. Ligado aplica a pintura ativa do GT escolhido. Manter as cores primária e secundária, rodas, acabamento, número, cinco pinturas por GT e código compartilhável. Verificar a correspondência entre miniatura, modelo 3D e corrida. Avaliar carros secretos separadamente.
 - **Options** reúne nome do perfil/save, gráficos, áudio, controles, giroscópio, acessibilidade e armazenamento. Propor migração das preferências existentes para o primeiro perfil. Confirmar antes de sobrescrever ou excluir dados.
-- **Archipelago** compartilha a tela de preparação de Single Player, respeitando o que o slot permite. Manter o painel rápido durante a corrida. Somente corridas válidas de uma sessão Archipelago devem reportar progresso. Ao sair, salvar o perfil e encerrar a conexão.
+- **Archipelago** reutiliza os controles de preparação de corrida e mantém conexão e desbloqueios próprios. Separar o progresso por sala, equipe e slot. Nenhuma corrida local ou do Grand Prix gera checks. Nenhuma corrida de Archipelago altera a campanha, pontos ou recordes locais. Um desbloqueio ou bloqueio em um modo não afeta o outro. Testar a troca de modo com o mesmo perfil e o retorno após desconexão.
+
+### Perfis locais e tela dividida
+
+Cada perfil possui garagem, cinco pinturas por GT, estatísticas, configurações, recordes pessoais e progresso próprios. Trocar de perfil deve restaurar tudo antes da próxima corrida. Validar com dois perfis que usam o mesmo carro com pinturas diferentes, inclusive após fechar o jogo. A progressão local pode evoluir independentemente do Archipelago. O GT Studio continua livre.
+
+Para Split Screen, propor a escolha de um perfil diferente por controle. Cada participante traz seus comandos e sua pintura e recebe apenas os próprios resultados. Usar os gráficos e o áudio do anfitrião para a saída comum. Convidado temporário e gravação simultânea ainda precisam de validação.
+
+### Grand Prix
+
+Acessar diretamente em **Main Menu → Grand Prix**. Escolher um carro uma única vez para todo o campeonato. Mostrar o calendário e o carro antes da primeira largada. O calendário inicial segue os [nomes de pista do cliente](../client/src/overlay/ap-data.js).
+
+1. Super Beginner
+2. Beginner (Day)
+3. Beginner (Night)
+4. Medium
+5. Expert
+
+Ao terminar cada prova, apresentar posição e pontos da etapa, atualizar a classificação geral e mostrar o próximo circuito. Após Expert, exibir a classificação final, o campeão e os resultados por etapa. Proposta: salvar automaticamente após cada prova no perfil ativo, registrando a etapa uma única vez.
+
+Provar com a ROM se é possível acompanhar os mesmos adversários e obter a ordem de chegada completa nas cinco provas. A classificação precisa de identidades persistentes. Uma posição de largada ou um modelo de carro por si só não identifica um piloto. Definir a regra para ausências e abandonos antes de fechar a tabela de pontos.
 
 ### Replays e fantasmas
 
@@ -72,8 +94,8 @@ Logo após a primeira corrida pelo menu novo, investigar em paralelo ao planejam
 ## Decisões para a próxima conversa
 
 - Time Lap será uma prova de melhor volta, uma corrida contra o tempo total ou terá as duas classificações?
-- Grand Prix terá calendário e pontuação entre provas? Endurance será definido por tempo ou por voltas?
-- O fundo do menu será uma cena fixa por opção ou uma demonstração contínua do arcade?
-- As pinturas serão compartilhadas por todos os perfis ou cada perfil terá sua própria garagem?
+- Grand Prix: quantos pilotos pontuam, qual o critério de desempate e o que acontece quando o tempo acaba?
+- Endurance será definido por tempo ou por voltas?
+- Split Screen deve permitir convidados sem perfil salvo?
 
 A base inicial permanece WebAssembly e WebGPU. Avaliar uma versão nativa separadamente se os testes identificarem uma limitação concreta. Cada implementação deve ter seu próprio commit, atualizar o guia e ser testada com a ROM antes da validação. Referências: [arquitetura](architecture.md), [guia do jogador](playing.md), [GT Studio](paint-customization.md) e [mapeamento de memória](memory-mapping.md).
