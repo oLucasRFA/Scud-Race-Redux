@@ -35,7 +35,7 @@ pid=$!
 cleanup() {
   if [[ "$?" != 0 ]]; then
     tail -60 "$RUNNER_TEMP/avd.log"
-    timeout 5 adb logcat -d -s ScudRaceAP AndroidRuntime | tail -50 || true
+    timeout 5 adb logcat -d -s ScudRaceAP chromium | tail -60 || true
   fi
   kill "$pid" || true
 }
@@ -92,10 +92,18 @@ def tap(node):
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
     adb("shell", "input", "tap", str((x1+x2)//2), str((y1+y2)//2))
 
-for _ in range(4):
+for _ in range(6):
     adb("shell", "uiautomator", "dump", "/sdcard/redux.xml")
     nodes = ET.fromstring(adb("exec-out", "cat", "/sdcard/redux.xml")).findall(".//node")
     labels = [(n, (n.get("text", "") or n.get("content-desc", "")).upper()) for n in nodes]
+    # A clean Android installation explains immersive mode above the app.
+    if any("VIEWING FULL SCREEN" in label for n, label in labels):
+        got_it = next((n for n, label in labels if label == "GOT IT"), None)
+        if got_it is not None:
+            tap(got_it)
+            print("Closed Android first-run fullscreen tutorial")
+            time.sleep(1)
+            continue
     choose = next((n for n, label in labels if "CHOOSE ROM ZIP" in label), None)
     if choose is not None:
         print("Redux WebView: CHOOSE ROM ZIP visible")
@@ -103,6 +111,7 @@ for _ in range(4):
         break
     if any("ATUALIZE O ANDROID SYSTEM WEBVIEW" in label for n, label in labels):
         print("::warning::Verified orientation. The emulator requires a newer Android System WebView for ROM import.")
+        print("Android WebView diagnostic:", [label for n, label in labels if label][:5])
         raise SystemExit(0)
     time.sleep(2)
 else:
