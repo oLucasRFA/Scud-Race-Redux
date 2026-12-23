@@ -136,6 +136,9 @@ assert.doesNotMatch(nativeHost, /response\.getStatusCode\(\)|response\.getReason
 assert.match(nativeHost, /ServiceWorkerControllerCompat/);
 assert.match(nativeHost, /\?cputile=1/);
 const manifest = fs.readFileSync(path.join(clientDir, 'android', 'app', 'src', 'main', 'AndroidManifest.xml'), 'utf8');
+assert.match(manifest, /android:screenOrientation="sensorLandscape"/);
+assert.match(manifest, /android:appCategory="game"/);
+assert.doesNotMatch(main, /fullscreenOrientation.*unlock/);
 assert.match(manifest, /android:usesCleartextTraffic="true"/);
 
 assert.match(nativeHost, /parseResult/);

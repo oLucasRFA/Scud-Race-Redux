@@ -27,6 +27,9 @@ function applyDisplay() {
   racePerformance.checked = display.racePerformance !== false;
   racePerformance.disabled = display.mode === 'classic';
   if (renderer) renderer.racePerformance = racePerformance.checked;`, 'race performance setting');
+  // The Activity owns both landscape orientations, even after leaving fullscreen.
+  replace("try { fullscreenOrientation?.unlock?.(); } catch { /* Already unlocked by the browser. */ }",
+    "", "keep Activity orientation");
   replace("stage = 'checking WebGPU';", "stage = 'checking WebGPU'; androidStage('WebGPU adapter');", 'GPU stage');
   replace("navigator.gpu.requestAdapter({ powerPreference: 'high-performance' })", "navigator.gpu.requestAdapter()", 'default Android adapter');
   replace("await Daytona2Renderer.create($('screen'), './shaders/', { gpuTilegen: !params.has('cputile') })",
