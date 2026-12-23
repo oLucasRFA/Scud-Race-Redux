@@ -78,60 +78,83 @@
     // Linked cabinets synchronize their results in 30/31 before Time Up.
     else if (phase!==21 && !(network && (phase===30 || phase===31))) save('retired');
   }
-  // head is the last simulated field. field-1 is the picture on screen.
-  // Only play() advances the SRR reader, link, death events and signatures.
+  // Simulate and verify the SRR once before enabling the timeline. The cabinet
+  // stays parked at the last field. Only presentation moves during playback.
   const COMPLETE='Replay complete';
+  function stop(v) {
+    v.request++;
+    clearTimeout(v.timer);
+    v.cache?.sound.stop();
+    v.clock=null;
+  }
   function end(reason) {
     const v=viewer;
-    ++v.request;
-    clearTimeout(v.timer);
+    stop(v);
+    v.cache?.finish();
     v.host?.setPaused(true);
     v.ended=reason;
     v.paused=true;
     v.goal=null;
-    shell.arcade.finishWarmup();
-    if (shell.phase!=='watch') {
+    if (shell.phase==='replay-load') {
+      shell.arcade.finishWarmup();
       shell.dismissLoader();
       shell.phase='watch';
     }
     api.ui?.update(v);
   }
-  function live(v) {
-    v.goal=null;
-    shell.arcade.finishWarmup();
-    if (v.field===v.record.fields) return end(COMPLETE);
-    v.host.setPaused(v.paused);
-    api.ui?.update(v);
-  }
-  function cachedTick(v) {
-    if (v.paused || v.ended) return;
-    if (v.field>v.head) return live(v);
-    const now=performance.now();
-    v.due=Math.max(now-50,(v.due??now)+(v.host.fieldMs||17.385));
-    v.timer=setTimeout(()=>restore(v,v.field,v.request,true),Math.max(0,v.due-now));
-  }
-  async function restore(v,target,request,ticking=false) {
-    try {
-      const n=Math.min(target,v.head);
-      const cache=v.cache;
-      const commit=cache && cache.at!==n ? await cache.prepare(n) : null;
-      if (request!==v.request || v!==viewer) return;
-      commit?.();
-      if (target>v.head) {
-        // Only run fields we haven't seen yet. Keep the old picture visible.
-        shell.arcade.skipReplay();
-        v.host.setPaused(false);
+  function start(v) {
+    if (v.paused || v.held || v.ended || v.goal!=null || v.clock || shell.phase!=='watch') return;
+    const sound=v.cache.sound;
+    const ms=v.host.fieldMs||17.385;
+    const first=v.field-1;
+    const running=sound.start(first-v.record.start,ms);
+    const time=running?()=>sound.elapsed():()=>performance.now();
+    const base=running?0:time();
+    const request=v.request;
+    v.clock={first,ms};
+    function tick() {
+      if (request!==v.request) return;
+      // Autoplay may have been blocked until the first user gesture.
+      // Switch from wall time to audio at the currently visible field.
+      if (!running && sound.available) {
+        v.clock=null;
+        return start(v);
+      }
+      const elapsed=time()-base;
+      const n=first+Math.floor(elapsed/ms);
+      if (n>=v.field) {
+        void restore(v,Math.min(n,v.head),request,tick);
         return;
       }
+      // A slow draw can drop a picture, never delay or replay its audio.
+      v.timer=setTimeout(tick,Math.max(1,(v.field-first)*ms-elapsed));
+    }
+    tick();
+  }
+  async function restore(v,n,request,tick) {
+    try {
+      const commit=await v.cache.prepare(n);
+      if (request!==v.request || v!==viewer) return;
+      commit();
       v.field=n+1;
       v.goal=null;
-      if (v.host.reduxWarmup) shell.arcade.finishWarmup();
+      const opening=shell.phase==='replay-load';
+      if (opening) {
+        shell.arcade.finishWarmup();
+        shell.dismissLoader();
+        shell.phase='watch';
+      }
       v.host.pendingDraw=false;
-      v.host.draw?.(1);
-      if (ticking) cache?.playSound(n);
-      if (n===v.head) return live(v);
-      if (!ticking || n%6===0) api.ui?.update(v);
-      cachedTick(v);
+      v.host.draw(1);
+      if (v.ended) return;
+      if (n===v.head) return end(COMPLETE);
+      if (!tick || n>=v.nextUpdate) {
+        v.nextUpdate=n+5;
+        api.ui?.update(v);
+      }
+      if (opening) shell.checkVisibility();
+      if (tick) tick();
+      else start(v);
     } catch (error) {
       if (request!==v.request) return;
       console.warn('[Replays]',error);
@@ -140,34 +163,37 @@
   }
   function seek(target,paused=viewer?.paused) {
     const v=viewer;
-    if (!v?.host || shell.phase!=='watch' || (v.ended && v.ended!==COMPLETE) || !Number.isFinite(target)) return;
-    target=Math.round(Math.max(v.record.start,Math.min(v.record.fields-1,target)));
-    ++v.request;
-    clearTimeout(v.timer);
-    v.due=null;
+    if (!v?.cache || shell.phase!=='watch' || (v.ended && v.ended!==COMPLETE) || !Number.isFinite(target)) return;
+    stop(v);
     v.ended=null;
-    v.goal=target;
+    v.goal=Math.round(Math.max(v.record.start,Math.min(v.head,target)));
     v.paused=paused;
-    v.host.setPaused(true);
     api.ui?.update(v);
-    // A field already released to the worker must finish its upload first.
-    if (!v.host.inFlight) void restore(v,target,v.request);
+    void restore(v,v.goal,v.request);
   }
   function step(delta) {
-    if (viewer) seek((viewer.goal??(viewer.field-1))+delta,true);
+    if (viewer) seek((viewer.goal??(viewer.field-1))+delta);
+  }
+  // The transport owns the playhead while pressed. Play/pause remains the
+  // user's intent, including changes made before an async seek completes.
+  function hold(value) {
+    const v=viewer;
+    if (!v || v.held===value) return;
+    v.held=value;
+    if (!value) start(v);
   }
   function pause(value=true) {
     const v=viewer;
-    if (!v?.host || shell.phase!=='watch' || v.ended || v.paused===value) return;
-    if (v.goal!=null || v.field<=v.head || v.host.inFlight) return seek(v.field-1,value);
+    if (!v?.cache || shell.phase!=='watch' || v.ended || v.paused===value) return;
     v.paused=value;
-    v.host.setPaused(value);
+    if (value && v.clock) stop(v);
+    if (!value) start(v);
     api.ui?.update(v);
   }
   function play(host,h,p,b,packet) {
     const v=viewer, r=v.record;
     v.host=host;
-    if (v.ended) return;
+    if (v.ended || v.head===v.target) return;
     const n=++v.head;
     v.next(h,p);
     if (r.deaths[v.death]===n) {
@@ -187,33 +213,20 @@
       v.cache??=new window.ScudReplayFrames(host);
       v.cache.capture(n,h,packet,phaseOf(h,b),r.car,r.start);
     }
-    if (shell.phase==='replay-load') {
-      v.field=n+1;
-      if (n<v.target) {
-        if (n%12===0) api.ui?.update(v);
-        return;
-      }
-      shell.dismissLoader();
-      shell.phase='watch';
-      live(v);
-      shell.checkVisibility();
-      return;
-    }
-    if (v.goal!=null && n>v.goal) {
-      host.setPaused(true);
-      shell.arcade.skipReplay();
-      const request=v.request;
-      queueMicrotask(()=>{ if (request===v.request) void restore(v,v.goal,request); });
-      return;
-    }
-    if (v.goal!=null && n<v.goal) {
-      if (host.paused) { shell.arcade.skipReplay(); host.setPaused(false); }
+    v.field=n+1;
+    if (n!==v.target) {
       if (n%12===0) api.ui?.update(v);
       return;
     }
-    v.field=n+1;
-    if (v.goal!==null || n===r.fields-1) return live(v);
-    if (n%6===0) api.ui?.update(v);
+    host.setPaused(true);
+    if (!v.cache?.frames.length) return end(COMPLETE); // headless verification
+    v.cache.finish();
+    // EngineHost still has to upload this packet and acknowledge its models.
+    v.goal=r.start;
+    const request=v.request;
+    queueMicrotask(()=>{
+      if (request===v.request) void restore(v,r.start,request);
+    });
   }
   async function watch(ref) {
     shell.phase='replay-load';
@@ -222,7 +235,7 @@
       const {record,next}=await format.unpack(await storage.read(ref));
       if (record.network) linkBuffer=await format.expandLink(record.network);
       viewer={record,next,ref,field:0,head:-1,check:0,death:0,paused:false,
-        goal:null,request:0,target:record.start,camera:new window.ScudReplayCamera()};
+        goal:null,held:false,request:0,target:record.fields-1,camera:new window.ScudReplayCamera()};
       api.ui?.watch(viewer);
       await shell.arcade.startReplay(record);
     } catch (error) {
@@ -251,7 +264,8 @@
     },
     get watching() { return !!viewer; },
     get viewer() { return viewer; },
-    pause,seek,step,watch,
+    pause,seek,step,hold,watch,
+    close() { if (viewer) stop(viewer); },
     failed() { if (viewer) end('Replay interrupted'); },
     death() { if (active && deaths.length<256) deaths.push(tape.fields); },
     flush() {

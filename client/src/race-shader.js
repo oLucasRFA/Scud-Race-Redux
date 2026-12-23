@@ -56,9 +56,17 @@ function patchRaceShader(source) {
       return `    if (${src}.a > ${dst}.a) { ${dst} = vec4<f32>(${src}.rgb, ${dst}.a); }`;
     }).join('\n') + '\n    return mix(mix(a, bb, f.x), mix(c, d, f.x), f.y);');
 
+  // Freecam can cross to the opposite side of any submitted model.
+  // Keep alpha testing and depth, but draw either winding of the polygon.
+  replace('back && (kind & GPU_DOUBLE_SIDED) == 0u', 'back && vp.quality.y >= 0.0 && (kind & GPU_DOUBLE_SIDED) == 0u');
+  // Keep the outward normal on newly visible bodywork. The texture
+  // footprint still needs the same sign correction as a double-sided face.
+  replace('if (back) { v.nrm = -v.nrm;', 'if (back) { if ((kind & GPU_DOUBLE_SIDED) != 0u) { v.nrm = -v.nrm; }');
+  replace('if (vp.fog_color.w < 0.0 &&', 'if (vp.quality.y >= 0.0 && vp.fog_color.w < 0.0 &&');
+
   // No color writes in this pass. Every surface whose texture could affect
   // alpha is discarded, so only vertex alpha and the clip plane are needed.
-  const clip = 'if (vp.fog_color.w < 0.0 && dot(i.view_pos, vp.sun.xyz) + vp.fog_color.x > vp.fog_color.y) { discard; }';
+  const clip = 'if (vp.quality.y >= 0.0 && vp.fog_color.w < 0.0 && dot(i.view_pos, vp.sun.xyz) + vp.fog_color.x > vp.fog_color.y) { discard; }';
   if (!source.includes(clip)) throw new Error('Unsupported Real3D clip plane');
   replace(`  if (vp.quality.x <= -1000.0) {   // translucent depth prepass
     if ((flags & (TEX_ALPHA | ALPHA_TEST | LUMINOUS)) != 0u) { discard; }

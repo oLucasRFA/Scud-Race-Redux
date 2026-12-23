@@ -240,7 +240,7 @@
   function update(v) {
     const r=v.record;
     if (shell.phase==='replay-load' && !v.ended) {
-      root.querySelector('#load p').textContent='Preparing replay  '+Math.floor(v.field*100/(v.target+1))+'%';
+      root.querySelector('#load p').textContent='Indexing replay  '+Math.floor(v.field*100/(v.target+1))+'%';
       return;
     }
     const failed=v.ended && v.ended!=='Replay complete';
@@ -250,7 +250,7 @@
     }
     if (failed) reveal(true);
     const n=Math.max(r.start,v.field-1);
-    $('watchState').textContent=v.ended || (v.goal>v.head?'Seeking':v.paused?'Paused':'Playing');
+    $('watchState').textContent=v.ended || (v.paused?'Paused':'Playing');
     $('toggle').dataset.paused=v.paused;
     const label=v.ended?'Restart':v.paused?'Play':'Pause';
     $('toggle').setAttribute('aria-label',label);
@@ -272,16 +272,18 @@
   function cancelHold() {
     clearTimeout(repeatTimer);
     held=null;
+    api.hold(false);
   }
   function hold(source,delta) {
     cancelHold();
     held=source;
+    api.hold(true);
     reveal();
     api.step(delta);
     function repeat() {
       if (held!==source || shell.phase!=='watch') return;
       const v=api.viewer;
-      // Don't keep adding work while a long seek or decompression is pending.
+      // Wait until the last requested picture is visible.
       if (v.goal==null) api.step(delta);
       repeatTimer=setTimeout(repeat,65);
     }
@@ -300,9 +302,10 @@
     b.onclick=e=>{ if (!e.detail) api.step(+b.dataset.step); };
   }
   $('libExit').onclick=()=>{
-    cancelHold();
-    player.hidden=true;
     shell.phase='launcher';
+    cancelHold();
+    api.close();
+    player.hidden=true;
     shell.arcade.exitReplay();
   };
   $('toggle').onclick=()=>{
@@ -333,7 +336,7 @@
     const v=api.viewer;
     if (shell.phase!=='watch') return;
     v.camera[action](...args);
-    if (v.paused || v.field<=v.head) v.host?.draw?.(1);
+    if (v.paused || v.held) v.host?.draw?.(1);
     if (action==='toggle' || action==='cycle') { update(v); reveal(); }
   }
   $('camera').onclick=()=>camera('cycle');
@@ -457,7 +460,7 @@
         watch && hit(8)?'hide':step|| (hit(12)||y<-.6?'up':hit(13)||y>.6?'down':
         hit(14)||x<-.6?'left':hit(15)||x>.6?'right':null);
       if (held==='pad' && previous!==cmd) cancelHold();
-      if (cmd && previous===null) {
+      if (cmd && (previous===null || (typeof cmd==='number' && cmd!==previous))) {
         hints(/sony|dualshock|dualsense|054c/i.test(pad.id)?'sony':'pad');
         if (typeof cmd==='number') hold('pad',cmd);
         else key(cmd);

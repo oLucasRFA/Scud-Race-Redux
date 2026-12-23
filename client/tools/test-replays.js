@@ -105,7 +105,7 @@ async function transport() {
     paint:null,driver:'Driver',date:123,mode:'local',laps:0,ticks:0,splits:[],place:0,result:'retired',
     checks:[[29,0]],deaths:[10]});
   const shell={phase:'library',loading(){opened++;},dismissLoader(){},checkVisibility(){},
-    arcade:{startReplay(){started++;},finishWarmup(){},skipReplay(){}}};
+    arcade:{startReplay(){started++;},finishWarmup(){}}};
   const window={ScudRedux:shell,ScudReplayStorage:{read:()=>raw},ScudReplayFormat:format,
     ScudReplayFrames,ScudReplayCamera,ScudAP:{engine:{ram:b}}};
   vm.runInNewContext(await fs.readFile(path.join(__dirname,'../src/overlay/redux-replays.js'),'utf8'),
@@ -142,41 +142,49 @@ async function transport() {
     assert.equal(v.field-1,n);
     assert.equal(host.paused,true);
   };
-  for (let n=0;n<=8;n++) advance(n);
-  api.step(5);
-  for (let n=9;n<=13;n++) advance(n);
-  await settle(13);
+  // Build the entire index before exposing the playhead. No future seek,
+  // forward or backward, may release the worker or consume another input.
+  v.paused=true;
+  for (let n=0;n<30;n++) advance(n);
+  await settle(4);
+  assert.equal(shell.phase,'watch');
+  assert.equal(v.head,29);
+  assert.equal(v.death,1);
+  assert.equal(v.check,1);
+  api.seek(28);
+  await settle(28);
+  assert.deepEqual([picture,texture,tiles],[28,28,28]);
   api.step(-1);
-  await settle(12);
-  assert.deepEqual([picture,texture,tiles],[12,12,12]);
+  await settle(27);
   api.step(-5); api.step(1);
-  await settle(8);
-  assert.deepEqual([picture,texture,tiles],[8,8,8]);
-  assert.equal(v.head,13);
+  await settle(23);
+  assert.deepEqual([picture,texture,tiles],[23,23,23]);
   api.seek(-10);
   await settle(4);
+  api.hold(true);
+  api.step(5);
+  await settle(9);
+  api.hold(false);
+  assert.equal(v.paused,true);
   api.pause(false);
-  for (let i=0;i<500 && host.paused;i++) await new Promise(resolve=>setTimeout(resolve,2));
-  assert.equal(host.paused,false);
-  assert.equal(v.field,14);
-  assert.equal(v.death,1);
-  host.inFlight=true;
-  api.step(-1);
-  advance(14);
-  host.inFlight=false;
-  await settle(12);
-  api.seek(1000);
-  for (let i=0;i<500 && host.paused;i++) await new Promise(resolve=>setTimeout(resolve,2));
-  for (let n=15;n<30;n++) advance(n);
-  await settle(29);
+  api.hold(true);
+  api.step(-5);
+  await settle(4);
+  assert.equal(v.paused,false);
+  assert.equal(v.clock,null);
+  api.hold(false);
+  assert(v.clock);
+  for (let i=0;i<500 && !v.ended;i++) await new Promise(resolve=>setTimeout(resolve,2));
   assert.equal(v.ended,'Replay complete');
+  assert.equal(v.field,30);
   api.step(-5);
   await settle(24);
   assert.equal(v.ended,null);
-  api.seek(29);
+  api.seek(1000);
   await settle(29);
   assert.equal(v.ended,'Replay complete');
   assert.equal(v.check,1);
+  assert.equal(v.death,1);
   assert.equal(opened,1);
   assert.equal(started,1);
   const camera=v.camera, identity=Float32Array.of(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1);
@@ -195,8 +203,58 @@ async function transport() {
   console.log('Replay transport, cached geometry, texture and tile history, camera and end boundaries passed.');
 }
 
+function soundTimeline() {
+  const sources=[];
+  const context={state:'running',currentTime:10,
+    createBuffer(channels,length,rate) {
+      assert.equal(rate,44100);
+      const data=Array.from({length:channels},()=>new Float32Array(length));
+      return {length,getChannelData:i=>data[i]};
+    },
+    createBufferSource() {
+      const src={connect(){},start(t){this.at=t;},stop(){this.stopped=true;},disconnect(){}};
+      sources.push(src);
+      return src;
+    }};
+  const host={renderer:{device:{}},audio:{context,gain:{}},audioPtr:16};
+  const sound=new ScudReplayFrames(host).sound;
+  const heap=new Uint8Array(new SharedArrayBuffer(32+4096*4));
+  const head=new Int32Array(heap.buffer,16,4),pcm=new Int16Array(heap.buffer,32);
+  head[2]=4096;
+  let total=0;
+  for (let n=0;n<128;n++) {
+    const count=n%2?1024:512;
+    for (let i=0;i<count;i++) {
+      const pos=((total+i)&4095)*2;
+      pcm[pos]=(total+i)%1000;
+      pcm[pos+1]=-pcm[pos];
+    }
+    head[0]=total+=count;
+    sound.capture(heap,true);
+    assert.equal(head[1],total);
+  }
+  assert.equal(sound.length,total);
+  context.state='suspended';
+  assert.equal(sound.start(30,1000/60),false);
+  context.state='running';
+  assert(sound.start(30,1000/60));
+  assert.equal(sources.length,3);
+  assert.equal(sources[0].buffer.length,22050);
+  assert.equal(sources[0].buffer.getChannelData(1)[0],-50*2.5/32768);
+  context.currentTime+=.2;
+  sound.elapsed();
+  assert.equal(sources[0].at+.5,sources[1].at);
+  sound.stop();
+  assert(sources.every(s=>s.stopped));
+  const resume=sources.length;
+  assert(sound.start(60,1000/60));
+  assert.equal(sources[resume].buffer.getChannelData(0)[0],100*2.5/32768);
+  sound.stop();
+}
+
 async function run() {
   await transport();
+  soundTimeline();
   await finishAndIsolation();
   await linkedRoundTrip();
   assert.equal(format.ENGINE,require('../game-source.json').ref);

@@ -44,15 +44,10 @@ function patchEngineHost(src) {
     .replace('draw(t) {', 'draw(t) { if (this.reduxWarmup) return;')
     .replace('if (this.unpaced) { this.next = now;', 'if (!this.paused && (this.unpaced || this.reduxWarmup)) { this.next = now;')
     .replace('start(env = {}) {', 'start(env = {}) { if (env.DAYTO_CENTRAL_NODES) window.ScudRedux?.replays?.link(this,env);')
-    // A release queued by vsync may land after the user pressed pause.
-    .replace('release() {', 'release() { if (this.paused && window.ScudRedux?.replays?.watching) { this.waiter=()=>this.release(); this.schedule(); return; }')
-    .replace('if (!paused) this.next = performance.now();', `if (!paused) {
-      this.next = performance.now();
-      if (this.waiter && window.ScudRedux?.replays?.watching) {
-        this.ideal=this.next; this.earliest=this.next;
-        this.schedule();
-      }
-    }`)
+    // The replay indexer is the only consumer of the audio ring. The live
+    // worklet would otherwise play the end of the run over the first frames.
+    .replace('this.audio?.attach?.(this.memory, this.audioPtr);',
+      'if (!window.ScudRedux?.replays?.watching) this.audio?.attach?.(this.memory, this.audioPtr);')
     .replace(INPUT_WRITE, `if (this.input) {
       this.input.write(heap, this.inputPtr);
       window.ScudReduxRace?.filterInput?.(heap, this.inputPtr);

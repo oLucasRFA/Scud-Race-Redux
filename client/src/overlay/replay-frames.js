@@ -75,11 +75,47 @@
     }
     return compress(new Blob([bytes.subarray(0,at+k*4)]));
   }
+  async function deflate(raw) {
+    const stream=raw.stream().pipeThrough(new CompressionStream('deflate'));
+    return new Response(stream).blob();
+  }
+  // Run compression alongside the cabinet. Reuse this script as a dedicated
+  // worker, with a bounded queue and a local fallback on older WebViews.
+  if (typeof WorkerGlobalScope!=='undefined' && root instanceof WorkerGlobalScope) {
+    root.onmessage=async({data:{id,raw}})=>{
+      const blob=await deflate(raw).catch(()=>null);
+      root.postMessage({id,blob});
+    };
+    return;
+  }
+  const script=root.document?.currentScript?.src;
+  const pending=new Map();
+  let worker,sequence=0,draining=false;
+  function finishCompression() {
+    worker?.terminate();
+    worker=null;
+    for (const resolve of pending.values()) resolve(null);
+    pending.clear();
+  }
   function compress(raw) {
-    // Blobs can spill to the browser's temporary storage. Keep no reference
-    // to the engine heap or to uncompressed vertex arrays after compression.
+    // Blobs can spill to the browser's temporary storage.
     if (typeof CompressionStream==='undefined' || typeof DecompressionStream==='undefined') return {raw};
-    const data=new Response(raw.stream().pipeThrough(new CompressionStream('deflate'))).blob();
+    if (worker===undefined && script) {
+      try {
+        worker=new Worker(script);
+        worker.onmessage=({data:{id,blob}})=>{
+          pending.get(id)?.(blob);
+          pending.delete(id);
+          if (draining && !pending.size) finishCompression();
+        };
+        worker.onerror=finishCompression;
+      } catch { finishCompression(); }
+    }
+    const data=worker && pending.size<8?new Promise(resolve=>{
+      const id=++sequence;
+      pending.set(id,resolve);
+      worker.postMessage({id,raw});
+    }):deflate(raw);
     return {data:data.catch(()=>null).then(blob=>blob?{blob}:{raw})};
   }
   async function expand(entry) {
@@ -103,10 +139,96 @@
     return bytes;
   }
 
+  const RATE=44100;
+  // Index interleaved stereo PCM in one-second blocks. The sound board
+  // publishes variable-sized bursts, so a field is not an audio boundary.
+  class ReplaySound {
+    constructor(host) {
+      this.host=host;
+      this.blocks=[];
+      this.length=0;
+      this.sources=new Set();
+    }
+    capture(h,keep) {
+      const p=this.host.audioPtr;
+      if (!p) return;
+      const head=new Int32Array(h.buffer,p,4), end=Atomics.load(head,0), size=head[2];
+      if (!size) return;
+      let count=Math.min(size,(end-Atomics.load(head,1))>>>0);
+      if (keep && count) {
+        const ring=new Int16Array(h.buffer,p+16,size*2);
+        while (count) {
+          const block=Math.floor(this.length/RATE), offset=this.length%RATE;
+          const samples=this.blocks[block]??=new Int16Array(RATE*2);
+          const first=(end-count)&(size-1);
+          const amount=Math.min(count,size-first,RATE-offset);
+          samples.set(ring.subarray(first*2,(first+amount)*2),offset*2);
+          count-=amount;
+          this.length+=amount;
+        }
+      }
+      Atomics.store(head,1,end);
+    }
+    stop() {
+      for (const src of this.sources) {
+        src.stop();
+        src.disconnect();
+      }
+      this.sources.clear();
+    }
+    get available() {
+      const {context,gain}=this.host.audio||{};
+      return !!(this.length && gain && context?.state==='running');
+    }
+    start(frame,ms) {
+      if (!this.available) return false;
+      const {context}=this.host.audio;
+      this.sample=Math.round(frame*ms*RATE/1000);
+      this.origin=context.currentTime+.01;
+      this.next=this.sample;
+      this.schedule();
+      return true;
+    }
+    schedule() {
+      const {context,gain}=this.host.audio;
+      const now=context.currentTime;
+      // Keep three seconds queued even on slow software renderers.
+      // Schedule against the original sample position, never relative to
+      // the arrival of a decoded picture. Skip expired sound after a stall.
+      this.next=Math.max(this.next,this.sample+Math.floor((now-this.origin)*RATE));
+      while (this.next<this.length && this.origin+(this.next-this.sample)/RATE<now+3) {
+        const block=Math.floor(this.next/RATE), offset=this.next%RATE;
+        const count=Math.min(RATE-offset,this.length-this.next);
+        const pcm=this.blocks[block], buffer=context.createBuffer(2,count,RATE);
+        for (let c=0;c<2;c++) {
+          const out=buffer.getChannelData(c);
+          for (let i=0;i<count;i++) {
+            const x=pcm[(offset+i)*2+c]*(2.5/32768);
+            // Same gain and soft knee as the cabinet's audio worklet.
+            out[i]=Math.abs(x)<=.8?x:Math.sign(x)*(.8+.2*Math.tanh((Math.abs(x)-.8)/.2));
+          }
+        }
+        const src=context.createBufferSource();
+        src.buffer=buffer;
+        src.connect(gain);
+        this.sources.add(src);
+        src.onended=()=>this.sources.delete(src);
+        src.start(this.origin+(this.next-this.sample)/RATE);
+        this.next+=count;
+      }
+    }
+    elapsed() {
+      this.schedule();
+      return (this.host.audio.context.currentTime-this.origin)*1000;
+    }
+  }
+
   class ReplayFrames {
     constructor(host) {
       this.host=host;
       this.frames=[];
+      this.sound=new ReplaySound(host);
+      this.decoded=new Map();
       this.generations=new Map();
       const r=host.renderer, q=r.device.queue;
       this.texture=new Surface(2048,(y,bytes)=>q.writeTexture({texture:r.textureRam,origin:[0,y]},bytes,
@@ -118,6 +240,7 @@
     }
     capture(n,h,packet,phase,car,start) {
       const u=new Uint32Array(h.buffer,packet,WORDS), r=this.host.renderer;
+      this.sound.capture(h,n>=start);
       if (n<start) {
         // A repeated first picture can refer to geometry from the previous field.
         if (u[24] && n>=start-4) this.geometry=scene(h,u);
@@ -140,50 +263,38 @@
       }
       const vp=new Float32Array(h.buffer,u[4],u[3]*56).slice();
       const f=new Float32Array(h.buffer,packet,28);
-      this.frames[n]={geometry:this.geometry,layers:this.layers,phase,car,audio:this.sound(h),
+      this.frames[n]={geometry:this.geometry,layers:this.layers,phase,car,
         state:{viewports:vp,scrollFog:Array.from(f.subarray(15,19)),scrollVp:Array.from(f.subarray(19,23)),
           flags:{clipHud:u[11],menuFill:u[12],pictureFill:u[13],backExtended:u[14],scrollFull:u[23]}}};
       this.at=n;
+    }
+    finish() {
+      // The last few packets may still be compressing. Let them settle
+      // before releasing the worker, without delaying the first picture.
+      draining=true;
+      if (!pending.size) finishCompression();
     }
     rememberModels() {
       const {generation,statics,uploaded}=this.host.renderer.pull;
       if (statics) this.generations.set(generation,{generation,statics,uploaded});
     }
-    // Snapshot only the newly produced stereo samples. Never move the live
-    // audio worklet's read pointer or feed old sound back into the cabinet.
-    sound(h) {
-      const {audioPtr:p,audio}=this.host;
-      if (!p || !audio?.context) return;
-      const head=new Int32Array(h.buffer,p,4), end=Atomics.load(head,0), size=head[2];
-      const count=Math.min(size,(end-(this.write??end))>>>0);
-      this.write=end;
-      if (!count) return;
-      const ring=new Int16Array(h.buffer,p+16,size*2), samples=new Int16Array(count*2);
-      const start=(end-count)&(size-1), split=Math.min(count,size-start);
-      samples.set(ring.subarray(start*2,(start+split)*2));
-      samples.set(ring.subarray(0,(count-split)*2),split*2);
-      return samples;
-    }
-    playSound(n) {
-      const samples=this.frames[n].audio, {context,gain}=this.host.audio||{};
-      if (!samples || !gain || context.state!=='running') return;
-      const buffer=context.createBuffer(2,samples.length/2,44100);
-      for (let c=0;c<2;c++) {
-        const out=buffer.getChannelData(c);
-        for (let i=0;i<out.length;i++) out[i]=samples[i*2+c]*(2.5/32768);
+    // Keep a small window of decoded packets. Dropping entries also cancels
+    // their use after a jump without mutating any GPU resources.
+    decode(n) {
+      const entry=this.frames[n]?.geometry;
+      if (!entry) return;
+      if (!this.decoded.has(entry)) {
+        const pending=unpack(entry);
+        pending.catch(()=>this.decoded.delete(entry));
+        this.decoded.set(entry,pending);
+        if (this.decoded.size>6) this.decoded.delete(this.decoded.keys().next().value);
       }
-      const src=context.createBufferSource();
-      src.buffer=buffer;
-      src.connect(gain);
-      const now=context.currentTime;
-      this.when=Math.max(now,Math.min(now+.06,this.when||0));
-      src.start(this.when);
-      this.when+=buffer.duration;
+      return this.decoded.get(entry);
     }
     async prepare(n) {
       const frame=this.frames[n], r=this.host.renderer;
       const [bytes,texture,tiles,layers]=await Promise.all([
-        frame.geometry && frame.geometry!==this.frames[this.at].geometry && unpack(frame.geometry),
+        frame.geometry && frame.geometry!==this.presented && this.decode(n),
         this.texture.diff(this.at,n),this.tiles.diff(this.at,n),
         frame.layers && frame.layers!==this.frames[this.at].layers && Promise.all(frame.layers.map(expand))
       ]);
@@ -206,6 +317,8 @@
           layers[i],{bytesPerRow:w*4},[w,384]));
         Object.assign(r,frame.state,{interpOK:false});
         this.at=n;
+        this.presented=frame.geometry;
+        for (let i=1;i<=3;i++) this.decode(n+i);
       };
     }
   }

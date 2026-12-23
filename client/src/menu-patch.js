@@ -58,7 +58,6 @@ function patch(file, source) {
       start: async () => { controls.enabled = false; await startSingle(); },
       playReplay: ref => restartRedux({view:'redux-replay',mode:'local',ref}),
       exitReplay: () => restartWith({view:'redux-return',mode:'local'}),
-      skipReplay: () => { host.reduxWarmup=true; audio.setVolume(0); },
       startReplay: async record => {
         sessionKind='single';
         host.backupSaved=()=>{};
@@ -245,8 +244,15 @@ async function launchRedux(options) {
     replace("module: r3d, entryPoint: 'fs'", "module: r3d, entryPoint: colorWrite ? 'fs' : 'fs_depth'");
     replace('uniform.set(vps.subarray(o + 24, o + 28), 16);', `if (v.full) this.replayCamera?.project(uniform,v.framedSky);
       uniform.set(vps.subarray(o + 24, o + 28), 16);`);
-    replace('if (u32[24] && u32[29]) {', `if (this.replayCamera) this.replayCamera.sample(heap,u32,window.ScudRedux.replays.viewer.record.car);
-    if (u32[24] && u32[29]) {`);
+    // During indexing keep texture updates and static model acknowledgements,
+    // but skip per-frame vertex writes. The first seek always uploads its scene.
+    replace('if (u32[24] && u32[29]) {', `if (this.replayCamera && heap.replay) this.replayCamera.sample(heap,u32,heap.replay.car);
+    if (this.replayCamera && !heap.replay && u32[29] && this.pull.generation === u32[38] && this.pull.uploaded === u32[36]) {
+      this.interpOK = false;
+    } else if (u32[24] && u32[29]) {`);
+    // quality.y is reserved in this revision. Only the replay world can
+    // opt out of clipping planes and back-face tests from the recorded eye.
+    replace('uniform[29] = 1;', 'uniform[29] = v.full && this.replayCamera?.free ? -1 : 1;');
     // Both observers share the existing optional frame sample. Never wait on the GPU.
     replace('if (this.performanceProbe) {', 'if (this.performanceProbe || window.ScudAP?.raceProbe) {');
     replace('this.performanceProbe({ now: rt3', 'const sample = { now: rt3');

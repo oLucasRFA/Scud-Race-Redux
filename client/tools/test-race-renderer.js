@@ -22,6 +22,8 @@ assert.equal(patchRaceShader(lf.replace(/\n/g, '\r\n')), shader, 'Windows checko
 assert.throws(() => patchRaceShader(lf.replace('fn fetch(', 'fn changed(')), /Unsupported Real3D/);
 assert.throws(() => patchRaceShader(shader), /Unsupported Real3D/);
 assert.match(shader, /packed_paint/);
+assert.match(shader, /back && vp.quality.y >= 0.0/);
+assert.equal(shader.split('vp.quality.y >= 0.0 && vp.fog_color.w').length,3);
 assert.match(shader, /let m = c & \(period - 1\)/);
 const depth = shader.slice(shader.indexOf('@fragment fn fs_depth'));
 assert.match(depth, /TEX_ALPHA \| ALPHA_TEST \| LUMINOUS/);
@@ -43,6 +45,7 @@ for (let size = 1; size <= 4096; size *= 2) {
 const desktop = patch('webgpu-renderer.js', read('webgpu-renderer.js'));
 assert.match(desktop, /colorWrite \? 'fs' : 'fs_depth'/);
 assert.doesNotMatch(desktop, /racePerformance|raceDensity/);
+assert.match(desktop, /uniform\[29\] = v.full && this.replayCamera\?\.free/);
 const mobile = patchAndroidRenderer(desktop);
 let now = 500;
 const ram = 4096;

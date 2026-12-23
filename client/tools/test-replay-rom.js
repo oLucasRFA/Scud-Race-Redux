@@ -37,8 +37,15 @@ async function run() {
         if (!window.__scud?.renderer) return;
         clearInterval(timer);
         const r=__scud.renderer, render=r.render;
+        window.replayPicture=async()=>{
+          await r.device.queue.onSubmittedWorkDone();
+          render.call(r,1);
+          return r.canvas.toDataURL();
+        };
         r.render=function(...args) {
-          if (phaseId()!==21 || window.drewRace) return;
+          const v=window.ScudRedux?.replays?.viewer;
+          const phase=v?v.cache?.frames[v.field-1]?.phase:phaseId();
+          if (phase!==21 || window.drewRace) return;
           window.drewRace=true;
           return render.apply(r,args);
         };
@@ -69,7 +76,7 @@ async function run() {
     }
     const shots=process.env.SCUDAP_SCREENSHOTS;
     const shot=async name=>{if (shots) await page.screenshot({path:shots+'/'+name+'.png'});};
-    await page.goto(origin+'/?vsync=0&noaudio=1');
+    await page.goto(origin+'/?vsync=0');
     await page.setInputFiles('#romInput',path.resolve(file));
     await phase('attract');
     await tap('#start');
@@ -150,8 +157,10 @@ async function run() {
     await upload(Buffer.from(data));
     await page.locator('#libraryMessage').filter({hasText:/already/i}).waitFor();
     const stats=await page.evaluate(()=>JSON.stringify(ScudReduxProfiles.stats()));
+    const loading=Date.now();
     await tap('#watch');
     await phase('watch');
+    const loadMs=Date.now()-loading;
     await tap('#toggle');
     await wait(350);
     const count=await fields();
@@ -160,6 +169,27 @@ async function run() {
     const position=()=>page.evaluate(()=>ScudRedux.replays.viewer.field);
     const at=n=>until(n=>ScudRedux.replays.viewer.field===n && ScudRedux.replays.viewer.goal===null,n);
     const originField=await position();
+    const index=await page.evaluate(()=>{
+      const v=ScudRedux.replays.viewer;
+      return {head:v.head,fields:v.record.fields,samples:v.cache.sound.length,
+        dropped:__scud.host.ctl && new Int32Array(__scud.host.memory.buffer,__scud.host.audioPtr,4)[3],
+        seconds:(v.record.fields-v.record.start)*__scud.host.fieldMs/1000};
+    });
+    console.log('Index ms',loadMs,index);
+    assert.equal(index.head,index.fields-1);
+    assert.equal(index.dropped,0);
+    assert(Math.abs(index.samples/44100-index.seconds)<.25,'audio duration matches the recorded fields');
+    const jump=await page.evaluate(async()=>{
+      const api=ScudRedux.replays,v=api.viewer;
+      const start=performance.now();
+      api.seek(v.head-10);
+      while (v.goal!==null) await new Promise(requestAnimationFrame);
+      return {field:v.field,ms:performance.now()-start};
+    });
+    assert.equal(jump.field,index.fields-10);
+    console.log('First jump',jump);
+    await page.evaluate(n=>ScudRedux.replays.seek(n-1),originField);
+    await at(originField);
     await page.evaluate(()=>window.originalReplayHost=__scud.host);
     await tap('#nextFive'); await at(originField+5);
     await tap('#backOne'); await at(originField+4);
@@ -172,6 +202,27 @@ async function run() {
     assert.equal(await page.locator('#camera span').textContent(),'Close');
     await tap('#freecam');
     assert.equal(await page.locator('#freecam').getAttribute('aria-pressed'),'true');
+    if (shots && originField+1100<index.fields) {
+      const mid=originField+950;
+      await page.evaluate(n=>{
+        const api=ScudRedux.replays,c=api.viewer.camera;
+        c.x=-3.7; c.z=-9; c.yaw=Math.PI*.75;
+        api.seek(n-1);
+      },mid);
+      await at(mid);
+      const picture=await page.evaluate(()=>window.replayPicture());
+      assert(picture.length>10000,'expected a rendered race');
+      require('node:fs').writeFileSync(path.join(shots,'freecam.png'),Buffer.from(picture.split(',')[1],'base64'));
+      await page.evaluate(n=>ScudRedux.replays.seek(n+99),mid);
+      await at(mid+100);
+      for (let i=1;i<=20;i++) {
+        await page.evaluate(()=>ScudRedux.replays.step(-5));
+        await at(mid+100-5*i);
+      }
+      assert(picture===await page.evaluate(()=>window.replayPicture()),'reversing 100 fields must restore the same picture');
+      await page.evaluate(n=>ScudRedux.replays.seek(n-1),originField+575);
+      await at(originField+575);
+    }
     await tap('#hideUI');
     assert(await page.locator('#transport').isHidden());
     await page.touchscreen.tap(300,100);
@@ -181,7 +232,23 @@ async function run() {
     assert(await page.evaluate(()=>__scud.host===window.originalReplayHost && __scud.host.paused));
     await shot('replay');
     await page.keyboard.press('Space');
-    await page.evaluate(()=>__scud.host.unpaced=true);
+    await until(()=>ScudRedux.replays.viewer.field>ScudRedux.replays.viewer.record.start+630);
+    const timing=await page.evaluate(()=>{
+      const v=ScudRedux.replays.viewer, sound=v.cache.sound;
+      const audioMs=sound.sample*1000/44100+sound.elapsed();
+      return {queued:sound.sources.size,skew:(v.field-1-v.record.start)*__scud.host.fieldMs-audioMs};
+    });
+    console.log('Audio',timing);
+    assert(timing.queued>0 && Math.abs(timing.skew)<150);
+    await page.keyboard.down('BracketLeft');
+    const held=await position();
+    await wait(700);
+    assert((await position())<held);
+    assert.equal(await page.evaluate(()=>ScudRedux.replays.viewer.paused),false);
+    await page.keyboard.up('BracketLeft');
+    const released=await position();
+    await until(n=>ScudRedux.replays.viewer.field>n+5,released);
+    await page.evaluate(()=>ScudRedux.replays.seek(ScudRedux.replays.viewer.head-30));
     await until(()=>ScudRedux.replays.viewer.ended);
     const result=await page.evaluate(()=>{
       const {ended,check,record,field}=ScudRedux.replays.viewer;
