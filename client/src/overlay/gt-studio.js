@@ -453,8 +453,8 @@
   const loader=$('#loading');
   function report(value) {
     loader.disabled=value>=0;
-    loader.firstElementChild.textContent=value<0?'Preview unavailable · Retry':'Loading Real3D  /  '+value+'%';
-    loader.style.setProperty('--loaded',Math.max(0,value)+'%');
+    loader.firstElementChild.textContent=value<0?'Preview unavailable · Retry':'';
+    loader.setAttribute('aria-label',value<0?'Retry preview':'Preparing car');
     dirty=true;
   }
   function prepare() {

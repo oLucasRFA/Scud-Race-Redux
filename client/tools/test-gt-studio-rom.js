@@ -134,8 +134,20 @@ async function run() {
     await press(B);
     await until(()=>ScudRedux.phase==='menu');
     assert(await page.evaluate(()=>cabinet===ScudAP.engine.memory && started===ScudAP.engine.startedAt));
+    await page.evaluate(()=>{
+      ScudStudioRenderer.clearCache();
+      const Worker = window.Worker;
+      window.Worker = class extends Worker {
+        constructor(url,opts) {
+          if (opts?.name==='scud-studio') throw Error('Rebuilt cached models');
+          super(url,opts);
+        }
+      };
+    });
+    const before=Date.now();
     await press(A);
     await ready();
+    console.log('Restored cached preview in',Date.now()-before,'ms including gamepad input');
     assert.equal(await code(),'SRP1-1-101010-00AABB-G-WFFEEDD-N42');
     await press(B);
     await until(()=>ScudRedux.phase==='menu');

@@ -50,6 +50,7 @@
   }
   function select(n) {
     index = (n + modes.length) % modes.length;
+    window.ScudStudioRenderer?.focus(modes[index][0] === 'GT Studio');
     buttons.forEach((b, j) => {
       b.setAttribute('aria-current', index === j);
       b.tabIndex = index === j ? 0 : -1;

@@ -74,7 +74,7 @@
         vertex[k]=Math.min(1,Math.max(0,uv>16 ? uv-32 : uv));
       }
     }
-    model.poses[index] = {angle, opaque, refs:refs.subarray(0,n), cpu:mesh,
+    model.poses[index] = {angle, opaque, refs:refs.slice(0,n), cpu:mesh,
       instances:inst.slice(b,b+160), colours:new Uint32Array(buffer,u[35],u[34]).slice()};
     model.count++;
     if (model.count === STEPS) {
@@ -341,29 +341,105 @@
     return {draw,destroy};
   }
 
-  // Re-entering the editor from the main menu can reuse a completed sweep.
-  // Keep only CPU copies for a short return visit, never an engine or GPU
-  // resources. Drop them immediately when starting or resuming the game.
-  let pending, expiry;
-  function clearCache() { clearTimeout(expiry); pending = null; }
-  window.ScudStudioRenderer = (canvas, report) => {
-    const shell = window.ScudRedux, rom = shell.studioROM;
-    const saved = pending?.rom === rom ? pending?.models : null;
-    clearCache();
-    const models = saved || garage.cars.map(()=>({poses:[],count:0}));
-    const view = createView(canvas,shell.arcade.studioRenderer());
-    const cancel = saved ? null : loadModels(rom,models,report);
+  // Cache only complete, detached geometry. The ZIP directory contains the
+  // individual ROM checksums. A changed directory or renderer schema starts
+  // a fresh set. This cache is local, disposable and never part of a save.
+  async function cache(rom) {
+    const tail = await rom.slice(-65536).arrayBuffer();
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',tail));
+    const key = 'poses-v1:'+rom.size+':'+digest.join('.');
+    const db = await new Promise((resolve,reject)=>{
+      const request = indexedDB.open('redux-showroom',1);
+      request.onupgradeneeded = () => request.result.createObjectStore('cars');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = request.onblocked = () => reject(Error('Cache unavailable'));
+    });
     return {
-      ready: id => models[id].count === STEPS,
-      draw: (id,...args) => view.draw(models[id],id,...args),
-      destroy(keep=false) {
-        cancel?.(); view.destroy();
-        if (keep && models.every(m=>m.count===STEPS) && (navigator.deviceMemory||8)>=6) {
-          pending = {rom,models};
-          expiry = setTimeout(clearCache,45000);
-        }
+      close: () => db.close(),
+      read(id) {
+        return new Promise(resolve=>{
+          const req=db.transaction('cars').objectStore('cars').get(id);
+          req.onsuccess=()=>resolve(req.result?.key===key ? req.result.model : null);
+          req.onerror=()=>resolve(null);
+        });
+      },
+      write(id,model) {
+        try { db.transaction('cars','readwrite').objectStore('cars').put({key,model},id); }
+        catch { /* Storage is optional. Keep the in-memory car. */ }
       }
     };
+  }
+
+  let pending, expiry, warm;
+  function clearCache() {
+    clearTimeout(warm); clearTimeout(expiry);
+    pending?.stop?.(); pending?.db?.close();
+    pending=null;
+  }
+  async function prepare(job) {
+    const {rom,models}=job;
+    const stored=new Set();
+    try {
+      const db=await cache(rom);
+      if (job!==pending) return db.close();
+      job.db=db;
+      // Restore the selected car first, independently of the other three.
+      const first=garage.current;
+      for (let i=0; i<models.length; i++) {
+        const id=(first+i)%models.length;
+        const model=await db.read(id);
+        if (job!==pending) return;
+        if (model?.count===STEPS && model.poses?.length===STEPS && model.texture?.length===2048*2048) {
+          models[id]=model; stored.add(id); job.report?.(1);
+        }
+      }
+    } catch { /* No IndexedDB or storage quota. Capture from the verified ZIP. */ }
+    if (pending!==job) return;
+    if (stored.size===models.length) { job.db.close(); return; }
+    job.stop=loadModels(rom,models,value=>{
+      job.failed=value<0;
+      job.report?.(value);
+      models.forEach((model,id)=>{
+        if (model.count!==STEPS || stored.has(id)) return;
+        stored.add(id);
+        job.db?.write(id,model);
+      });
+      if (value===100 || value<0) job.db?.close();
+    });
+  }
+  function acquire(rom) {
+    if (!pending || pending.rom!==rom || pending.failed) {
+      clearCache();
+      pending={rom,models:garage.cars.map(()=>({poses:[],count:0}))};
+      void prepare(pending);
+    }
+    return pending;
+  }
+  window.ScudStudioRenderer = (canvas, report) => {
+    const shell=window.ScudRedux;
+    clearTimeout(warm); clearTimeout(expiry);
+    const view=createView(canvas,shell.arcade.studioRenderer());
+    const job=acquire(shell.studioROM);
+    job.report=report;
+    return {
+      ready: id => job.models[id].count === STEPS,
+      draw: (id,...args) => view.draw(job.models[id],id,...args),
+      destroy(keep=false) {
+        view.destroy(); job.report=null;
+        if (!keep) clearCache();
+        else expiry=setTimeout(clearCache,45000);
+      }
+    };
+  };
+  window.ScudStudioRenderer.focus = selected => {
+    clearTimeout(warm);
+    if (!selected || pending) return;
+    warm=setTimeout(()=>{
+      const shell=window.ScudRedux;
+      if (shell.phase!=='menu' || !shell.studioROM || document.hidden) return;
+      acquire(shell.studioROM);
+      expiry=setTimeout(clearCache,45000);
+    },300);
   };
   window.ScudStudioRenderer.clearCache = clearCache;
 })();
