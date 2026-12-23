@@ -157,7 +157,9 @@
     hide();
     if (label === 'Options') return shell.panels.options(source);
     shell.phase = 'setup';
-    if (label === 'Multi Player') $('multiplayerPlayer').click();
+    if (label === 'Multi Player') {
+      void window.ScudReplayStorage.choose().then(()=>$('multiplayerPlayer').click());
+    }
   }
   const change = root.getElementById('change');
   change.onclick = () => {

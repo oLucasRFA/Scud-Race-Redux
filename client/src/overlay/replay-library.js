@@ -38,15 +38,15 @@
   const title=(items,id)=>items.find(x=>x[0]===id)?.[1]||'';
   const course=r=>title(ScudReduxRace.COURSES,r.course);
   const car=r=>title(ScudReduxRace.CARS,r.car);
-  const mode=r=>r.mode==='ap'?'Archipelago':['Standard','Endurance','Time Lap'][r.rules.raceMode];
+  const mode=r=>r.mode==='link'?'Multi Player':r.mode==='ap'?'Archipelago':['Standard','Endurance','Time Lap'][r.rules.raceMode];
   const date=r=>new Date(r.date).toLocaleString(undefined,{dateStyle:'short',timeStyle:'short'});
   const status=r=>r.result==='finish'?r.place?'Finished P'+r.place:'Finished':r.result==='timeout'?'Time up':'Retired';
   const duration=fields=>{
     const t=Math.floor(Math.max(0,fields)*.017385);
     return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
   };
-  const filters=['All races','Finished','Time Lap','Archipelago','Incomplete'];
-  const matches=r=>[true,r.result==='finish',mode(r)==='Time Lap',r.mode==='ap',r.result!=='finish'][filter];
+  const filters=['All races','Finished','Time Lap','Archipelago','Multi Player','Incomplete'];
+  const matches=r=>[true,r.result==='finish',mode(r)==='Time Lap',r.mode==='ap',r.mode==='link',r.result!=='finish'][filter];
   let items=[],shown=[],index=0,filter=0,busy=false,frame,previous,hideTimer;
   const selected=()=>shown[index];
   const message=text=>{ $('libraryMessage').textContent=text; };
@@ -163,7 +163,7 @@
     const file=$('srrFile').files[0];
     $('srrFile').value='';
     if (!file) return;
-    if (!/\.srr$/i.test(file.name)||file.size>ScudReplayFormat.MAX_BYTES) throw Error('Choose an .srr file up to 3 MiB.');
+    if (!/\.srr$/i.test(file.name)||file.size>ScudReplayFormat.MAX_BYTES) throw Error('Choose an .srr file up to 8 MiB.');
     const text=await file.text();
     await ScudReplayFormat.unpack(text);
     const hash=text.slice(5,69);

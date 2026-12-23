@@ -5,7 +5,81 @@ const format=require('../src/overlay/replay-format');
 const race=require('../src/overlay/redux-race');
 const store=require('../src/replay-store');
 
+async function finishAndIsolation() {
+  const vm=require('node:vm'), saved=[];
+  const shell={phase:'attract',mode:'local'};
+  const globals={ScudRedux:shell,ScudReplayFormat:format,ScudReplayStorage:{store:s=>saved.push(s)},
+    ScudReduxProfiles:{current:()=>({name:'Driver'})},
+    ScudAP:{engine:{ram:32,env:{}},timing:require('../src/overlay/timing')}};
+  const source=await fs.readFile(path.join(__dirname,'../src/overlay/redux-replays.js'),'utf8');
+  vm.runInNewContext(source,{window:globals,console,sessionStorage:{setItem(){}},Uint8Array,DataView});
+  const h=new Uint8Array(0x200020), b=32;
+  function field(phase) {
+    h[b+0x104004]=phase;
+    shell.replays.field({},h,0);
+  }
+  shell.replays.begin(race.defaults);
+  for (const phase of [5,6,7,15,17,19,21,22,26]) field(phase);
+  assert.equal(saved.length,0);
+  shell.phase='play';
+  field(17); field(19);
+  h[b+0x104f47]=4;
+  field(21);
+  // Values sampled at a four-lap Beginner (Day) finish.
+  const splits=[5267,6171,6342,5934], view=new DataView(h.buffer,b);
+  h[b+0x181298]=4;
+  h[b+0x10525c]=36;
+  view.setUint32(0x10400c,23714);
+  splits.forEach((t,i)=>view.setUint32(0x105284+4*i,t));
+  field(22);
+  for(let j=0;j<104;j++) field(23);
+  field(17); field(19); field(21);
+  await shell.replays.flush();
+  assert.equal(saved.length,2);
+  const {record}=await format.unpack(saved[0]);
+  assert.equal(record.result,'finish');
+  assert.equal(record.ticks,23714);
+  assert.equal(record.place,37);
+  assert.deepEqual(record.splits,splits);
+  assert.equal((await format.unpack(saved[1])).record.result,'retired');
+}
+
+async function linkedRoundTrip() {
+  const {attachReplayLink}=require('../src/replay-link');
+  const shared=new SharedArrayBuffer(16384), block=new Uint8Array(1024);
+  const stub=()=>({open:()=>true,joined:()=>1,linked:()=>true,published:()=>811,wait:()=>0,
+    transitFields:()=>4.2,fetch:(_,seq)=>seq===0?null:block});
+  const live=stub();
+  attachReplayLink(live,shared,false);
+  function check(link) {
+    assert.equal(link.open(2,0),true);
+    assert.equal(link.joined(1),1);
+    assert.equal(link.linked(),true);
+    assert.equal(link.published(1),811);
+    assert.equal(link.wait(1,10),0);
+    assert.equal(link.transitFields(1),4.2);
+    assert.equal(link.fetch(1,0),null);
+    block.fill(0);
+    for (let seq=1;seq<=6;seq++) {
+      block[0]=seq;
+      block[1023]=255-seq;
+      assert.deepEqual(link.fetch(1,seq),block);
+      assert.deepEqual(link.fetch(1,seq),block);
+    }
+  }
+  check(live);
+  const size=new Int32Array(shared,0,1)[0];
+  const blocks=await format.compressLink(shared,size);
+  await assert.rejects(format.expandLink({blocks,size:size-1}));
+  const replay=stub();
+  attachReplayLink(replay,await format.expandLink({blocks,size}),true);
+  check(replay);
+  assert.throws(()=>replay.open(2,0));
+}
+
 async function run() {
+  await finishAndIsolation();
+  await linkedRoundTrip();
   assert.equal(format.ENGINE,require('../game-source.json').ref);
   const tape=new format.Tape();
   const input=Uint8Array.of(16,0,16,0,128,255,0);

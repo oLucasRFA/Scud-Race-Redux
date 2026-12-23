@@ -24,7 +24,7 @@ import java.util.concurrent.Executors;
 /** A single, user-granted SAF directory. No storage permission or raw paths. */
 final class ReplayStore {
     private static final int CHOOSE = 7403, EXPORT = 7404;
-    private static final int LIMIT = 3 * 1024 * 1024;
+    private static final int LIMIT = 8 * 1024 * 1024;
     private static final int GRANTS = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
     private static final String MIME = "application/octet-stream";
     private final Activity activity;

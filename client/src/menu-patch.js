@@ -62,11 +62,20 @@ function patch(file, source) {
       startReplay: async record => {
         sessionKind='single';
         host.backupSaved=()=>{};
+        host.onError=()=>window.ScudRedux.replays.failed();
         controls.enabled=false;
         const race=window.ScudReduxRace.normalize(record.rules);
         window.ScudReduxRace.activate(race);
         window.ScudAP.garage?.previewReplay(record.paint);
-        await startEngine({backup:makeBackup(null,window.ScudReduxRace.cabinetOptions(race)),env:raceEnv(race)});
+        const cfg=record.network;
+        const options=cfg?{link:cfg.node===0?1:2,car:race.playerNumber}:window.ScudReduxRace.cabinetOptions(race);
+        const env=raceEnv(race);
+        if (cfg) Object.assign(env,{
+          DAYTO_CENTRAL_FIELD_US:'17385',DAYTO_CENTRAL_NAME:'web',DAYTO_CENTRAL_TIMEOUT_MS:'8000',
+          DAYTO_CENTRAL_NODES:String(cfg.nodes),DAYTO_CENTRAL_NODE:String(cfg.node),DAYTO_CENTRAL_DELAY:String(cfg.delay),
+          DAYTO_CENTRAL_ASYNC:String(cfg.async),DAYTO_CENTRAL_PREDICT:String(cfg.predict),DAYTO_CENTRAL_SMOOTH:String(cfg.smooth)
+        });
+        await startEngine({backup:makeBackup(null,options),env});
       },
       pause: openMenu,
       raceRules: storedRace,
@@ -126,6 +135,15 @@ function restartWith(intent) {`);
     replace("JSON.stringify(intent)", "JSON.stringify({ mode: window.ScudRedux?.mode || 'local', ...intent })", true);
     replace("nvramName = 'cabinet';\n  await startEngine({ backup: makeBackup(await loadStored('cabinet')", `nvramName = window.ScudReduxProfiles?.cabinetName('cabinet', window.ScudRedux?.mode) || 'cabinet';
   await startEngine({ backup: makeBackup(await loadStored(nvramName)`);
+    replace('async function startLinked({ nodes, node, car, race }) {', `async function startLinked({ nodes, node, car, race }) {
+  window.ScudRedux?.replays?.begin(window.ScudReduxRace.normalize({...race,playerNumber:car||node+1,raceMode:0}));`);
+    replace("function restartWith(intent) { window.ScudRedux.loading", `function restartWith(intent) {
+  if (sessionKind==='link' && !pageRestarting && window.ScudRedux?.replays?.linked) {
+    pageRestarting=true;
+    window.ScudRedux.replays.flush().finally(()=>restartWith(intent));
+    return;
+  }
+  window.ScudRedux.loading`);
     replace("nvramName = 'cabinet-link';\n  const previous = await loadStored('cabinet-link') || await loadStored('cabinet');", `nvramName = window.ScudReduxProfiles?.cabinetName('cabinet-link') || 'cabinet-link';
   const previous = await loadStored(nvramName) || await loadStored(window.ScudReduxProfiles?.cabinetName('cabinet') || 'cabinet');`);
     replace("await startEngine({ backup: makeBackup(await loadStored(nvramName), { link: 0 }), env: raceEnv(race) });", `await startEngine({ backup: makeBackup(await loadStored(nvramName), { link: 0 }), env: raceEnv(race) });
@@ -150,7 +168,7 @@ async function launchRedux(options) {
   const shell = window.ScudRedux;
   shell.autoLaunch = localRules();
   const same = appliedRace && Object.keys(race).every(key => race[key] === appliedRace[key]);
-  if (started && !same) {
+  if (started && (!same || host.fields>7200)) {
     return restartRedux({view:'single-start',mode:shell.mode,autoLaunch:shell.autoLaunch});
   }
   if (!started) return startSingle();

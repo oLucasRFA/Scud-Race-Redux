@@ -86,7 +86,7 @@
       try {
         const text=await read(ref);
         const {record}=await codec.unpack(text);
-        const {inputs,checks,deaths,...info}=record;
+        const {inputs,checks,deaths,network,...info}=record;
         items.push({...info,ref,hash:text.slice(5,69)});
       } catch { skipped++; }
     }

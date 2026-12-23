@@ -10,6 +10,7 @@
  */
 'use strict';
 
+const { attachReplayLink } = require('./replay-link');
 const NEEDLE = 'present(packet, field) {';
 
 const RAM_PROBE = `
@@ -30,7 +31,9 @@ function patchEngineWorker(src) {
     console.warn('[ScudAP] engine-worker.js: present() not found; RAM pointer fix not applied');
     return src;
   }
-  return RAM_PROBE + src.replace(needle, needle + ' __scudRamProbe();');
+  return RAM_PROBE + attachReplayLink.toString() + '\n' +
+    src.replace(needle, needle + ' __scudRamProbe();').replace("} else if (d.t === 'start') {",
+      "} else if (d.t === 'replayLink') { attachReplayLink(link,d.buffer,d.playback); } else if (d.t === 'start') {");
 }
 
 const INPUT_WRITE = 'if (this.input) this.input.write(heap, this.inputPtr);';
@@ -40,6 +43,7 @@ function patchEngineHost(src) {
     // normal upload path so the very first visible frame has all texture RAM.
     .replace('draw(t) {', 'draw(t) { if (this.reduxWarmup) return;')
     .replace('if (this.unpaced) { this.next = now;', 'if (!this.paused && (this.unpaced || this.reduxWarmup)) { this.next = now;')
+    .replace('start(env = {}) {', 'start(env = {}) { if (env.DAYTO_CENTRAL_NODES) window.ScudRedux?.replays?.link(this,env);')
     .replace(INPUT_WRITE, `if (this.input) {
       this.input.write(heap, this.inputPtr);
       window.ScudReduxRace?.filterInput?.(heap, this.inputPtr);

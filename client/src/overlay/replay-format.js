@@ -2,7 +2,7 @@
 // SRR1. Record only the seven input bytes consumed by the cabinet, counted
 // in simulation fields. No executable state, RAM dump, ROM or AP messages.
 (function(root) {
-  const MAX_FIELDS = 216000, MAX_BYTES = 3*1024*1024;
+  const MAX_FIELDS = 216000, MAX_BYTES = 8*1024*1024;
   const ENGINE = '8c0e87b9e846fc14cb1e6c2f6568bdc50120c925';
   const node = typeof module !== 'undefined' && module.exports;
   const paint = () => node ? require('./paint-utils') : root.ScudAPPaint;
@@ -66,7 +66,14 @@
     if (r.version!==1 || r.engine!==ENGINE) throw Error('Incompatible replay version or engine.');
     verify(integer(r.fields,1,MAX_FIELDS) && integer(r.start,0,r.fields-1));
     verify(integer(r.date,0,8640000000000000) && typeof r.driver==='string' && r.driver.length<=64);
-    verify(['local','ap'].includes(r.mode) && ['finish','timeout','retired'].includes(r.result));
+    if (r.mode==='link') {
+      const c=r.network;
+      verify(c && integer(c.nodes,2,8) && integer(c.node,0,c.nodes-1) && integer(c.delay,0,255));
+      verify([c.async,c.predict,c.smooth].every(v=>integer(v,0,1)));
+      verify(typeof c.blocks==='string' && c.blocks.length>0 && c.blocks.length%4===0);
+      verify(integer(c.size,1,32*1024*1024));
+    } else verify(r.network===undefined);
+    verify(['local','ap','link'].includes(r.mode) && ['finish','timeout','retired'].includes(r.result));
     verify(integer(r.course,0,4) && integer(r.car,0,7) && integer(r.gear,0,1));
     verify(integer(r.place,0,40) && integer(r.laps,0,100));
     verify(r.rules && Object.entries(rules().normalize(r.rules)).every(([k,v])=>r.rules[k]===v));
@@ -100,7 +107,34 @@
     const next=validate(record);
     return {record,next};
   }
-  const api={Tape,pack,unpack,MAX_BYTES,MAX_FIELDS,ENGINE};
+  const LINK_LIMIT=32*1024*1024;
+  async function compressLink(buffer,size) {
+    verify(integer(size,1,LINK_LIMIT));
+    const data=new Uint8Array(buffer,4,size).slice();
+    const stream=new Blob([data]).stream().pipeThrough(new CompressionStream('gzip'));
+    return encode(new Uint8Array(await new Response(stream).arrayBuffer()));
+  }
+  async function expandLink(network) {
+    verify(integer(network.size,1,LINK_LIMIT));
+    const raw=atob(network.blocks);
+    const data=new Uint8Array(raw.length);
+    for (let i=0;i<raw.length;i++) data[i]=raw.charCodeAt(i);
+    const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+    const buffer=new SharedArrayBuffer(4+network.size), bytes=new Uint8Array(buffer,4);
+    let at=0;
+    try {
+      for (;;) {
+        const {value,done}=await stream.read();
+        if (done) break;
+        verify(at+value.length<=bytes.length);
+        bytes.set(value,at); at+=value.length;
+      }
+      verify(at===bytes.length);
+      Atomics.store(new Int32Array(buffer,0,1),0,at);
+      return buffer;
+    } finally { await stream.cancel().catch(()=>{}); }
+  }
+  const api={Tape,pack,unpack,MAX_BYTES,MAX_FIELDS,ENGINE,LINK_LIMIT,compressLink,expandLink};
   if (node) module.exports=api;
   else root.ScudReplayFormat=api;
 })(globalThis);

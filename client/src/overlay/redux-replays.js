@@ -1,10 +1,9 @@
 'use strict';
 (() => {
   const shell=window.ScudRedux, format=window.ScudReplayFormat, storage=window.ScudReplayStorage;
-  const race=window.ScudReduxRace;
   const tape=new format.Tape(), deaths=[];
   let session, armed=false, rolling, active, last, stopped=false, write=Promise.resolve();
-  let viewer=null;
+  let viewer=null,network,linkBuffer;
   // Sample while the worker is waiting. Do not base anything on RAF, wall
   // time, frame skips, the UI poll rate or how long the pause menu is open.
   const phaseOf=(h,b)=>h[b+0x104004];
@@ -19,11 +18,14 @@
   function save(result) {
     if (!active) return;
     const record=active;
+    delete record.finishAt;
     active=null;
     armed=false;
-    if (record.checks.at(-1)?.[0]!==last[0]) record.checks.push(last);
+    if (record.checks.at(-1)?.[0]!==last[0]) record.checks.push(last.slice());
     Object.assign(record,tape.snapshot(),{result,deaths:deaths.slice()});
+    const size=linkBuffer && Atomics.load(new Int32Array(linkBuffer,0,1),0);
     write=write.then(async()=>{
+      if (network) record.network={...network,size,blocks:await format.compressLink(linkBuffer,size)};
       const saved=await storage.store(await format.pack(record));
       if (!saved) sessionStorage.setItem('srr-warning','Replay saved locally. Choose a writable folder in Replays.');
     }).catch(error=>{
@@ -33,10 +35,15 @@
   }
   function record(h,p,b) {
     const n=tape.fields;
-    if (!tape.push(h,p)) { save('retired'); stopped=true; return; }
+    if (!tape.push(h,p)) {
+      save('retired');
+      stopped=true;
+      sessionStorage.setItem('srr-warning','Recording limit reached. Start a new cabinet to record again.');
+      return;
+    }
     if (!b) return;
     const phase=phaseOf(h,b);
-    if (!active && phase===17 && shell.phase==='play') { armed=true; rolling=null; }
+    if (!active && phase===17 && (network || shell.phase==='play')) { armed=true; rolling=null; }
     if (!armed) return;
     if (!active && phase===19 && rolling===null) rolling=n;
     if (!active && phase===21) {
@@ -46,12 +53,14 @@
       const rules={...session,reverse:Number(env.DAYTO_REVERSE==='1'),secretCars:Number(env.DAYTO_SECRET_CARS==='1')};
       const paint=car>=4 && rules.customPaint && ap.garage ?
         window.ScudAPPaint.paintCode(car-4,ap.garage.design(car-4)):null;
-      active={date:Date.now(),driver:window.ScudReduxProfiles.current().name,mode:shell.mode,
+      active={date:Date.now(),driver:window.ScudReduxProfiles.current().name,mode:network?'link':shell.mode,
         rules,start:rolling??n,course,car,gear,paint,place:0,laps:0,splits:[],ticks:0,checks:[]};
     }
     if (!active) return;
-    last=[n,signature(h,b)];
-    if (!active.checks.length || n%57===0) active.checks.push(last);
+    if (!last) last=[0,0];
+    last[0]=n;
+    last[1]=signature(h,b);
+    if (!active.checks.length || n%57===0) active.checks.push(last.slice());
     if (phase>=21 && phase<=23) {
       const lap=h[b+0x181298];
       if (lap<=100) active.laps=Math.max(active.laps,lap);
@@ -66,10 +75,12 @@
       if (n-active.finishAt>=90) save('finish');
     } else if (active.finishAt!=null) save('finish');
     else if (phase===26 || phase===27) save('timeout');
-    else if (phase!==21) save('retired');
+    // Linked cabinets synchronize their results in 30/31 before Time Up.
+    else if (phase!==21 && !(network && (phase===30 || phase===31))) save('retired');
   }
   function pause(value=true) {
     if (!viewer || viewer.ended || !viewer.host) return;
+    if (shell.phase==='replay-load' && value) return;
     viewer.host.setPaused(value);
     viewer.paused=value;
     api.ui?.update(viewer);
@@ -115,6 +126,7 @@
     shell.loading('Opening replay…');
     try {
       const {record,next}=await format.unpack(await storage.read(ref));
+      if (record.network) linkBuffer=await format.expandLink(record.network);
       viewer={record,next,ref,field:0,check:0,death:0,paused:false,
         target:Math.max(record.start,Math.min(Number(target)||0,record.fields-1))};
       api.ui?.watch(viewer);
@@ -130,7 +142,11 @@
     if (!viewer) return;
     const v=viewer;
     target=Math.round(Math.max(v.record.start,Math.min(v.record.fields-1,target)));
-    if (target<v.field || v.ended) return shell.arcade.playReplay(v.ref,target);
+    if (target<v.field || v.ended) {
+      shell.phase='launcher';
+      v.host.setPaused(true);
+      return shell.arcade.playReplay(v.ref,target);
+    }
     v.target=target;
     shell.phase='replay-load';
     shell.loading('Seeking…');
@@ -139,9 +155,25 @@
   }
   const api=shell.replays={
     begin(rules) { session=rules; },
+    get linked() { return !!network; },
+    link(host,env) {
+      if (!viewer) {
+        if (!session || host.studio) return;
+        const opt=k=>Number(env['DAYTO_CENTRAL_'+k]);
+        network={nodes:opt('NODES'),node:opt('NODE'),delay:opt('DELAY'),async:opt('ASYNC'),predict:opt('PREDICT'),smooth:opt('SMOOTH')};
+        try { linkBuffer=new SharedArrayBuffer(format.LINK_LIMIT+4); }
+        catch {
+          stopped=true;
+          sessionStorage.setItem('srr-warning','Insufficient memory for linked recording.');
+          return;
+        }
+      }
+      host.worker.postMessage({t:'replayLink',buffer:linkBuffer,playback:!!viewer});
+    },
     get watching() { return !!viewer; },
     get viewer() { return viewer; },
     pause,seek,watch,
+    failed() { if (viewer) end('Replay interrupted'); },
     death() { if (active && deaths.length<256) deaths.push(tape.fields); },
     flush() {
       stopped=true;
