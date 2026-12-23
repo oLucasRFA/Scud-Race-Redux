@@ -1,0 +1,142 @@
+'use strict';
+// Optional integration test using a local, unmodified ZIP. Serve the Android
+// assets on loopback with COOP and COEP and install Playwright separately.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+async function run() {
+  const file = process.argv[2];
+  if (!file) throw Error('Pass the path to the local ROM ZIP');
+  const origin = 'http://127.0.0.1:' + Number(process.env.SCUDAP_PORT || 47811);
+  const browser = await chromium.launch({
+    executablePath:process.env.CHROMIUM_PATH,
+    args:['--enable-unsafe-webgpu','--ignore-gpu-blocklist','--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader','--enable-features=Vulkan','--use-vulkan=swiftshader','--disable-vulkan-surface']
+  });
+  try {
+    const landscape = {width:820,height:390};
+    const page = await browser.newPage({viewport:landscape,hasTouch:true,isMobile:true,
+      userAgent:'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/143.0 Mobile Safari/537.36'});
+    const errors = [];
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('console',m=>{ if (/GPUValidationError|Uncaptured.*error/i.test(m.text())) errors.push(m.text()); });
+    await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+    const wait=ms=>page.waitForTimeout(ms);
+    const until=(fn,arg)=>page.waitForFunction(fn,arg,{timeout:120000});
+    const phase=name=>until(s=>window.ScudRedux?.phase===s,name);
+    const tap=q=>page.locator(q).tap();
+    const item=name=>'[data-control="'+name+'"]';
+    const fields=()=>page.evaluate(()=>__scud.host.fields);
+    const frozen=async()=>{
+      await phase('pause');
+      await wait(300); // allow a pending field to complete
+      assert(await page.evaluate(()=>__scud.host.paused));
+      const count=await fields();
+      await wait(400);
+      assert.equal(await fields(),count);
+      return count;
+    };
+    await page.addInitScript(()=>{
+      window.arcadeState=()=>__scud.host.heap()[ScudAP.engine.ram+0x104004];
+      const pad=window.testPad={connected:true,mapping:'standard',index:0,id:'Gamepad',
+        axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0,pressed:false}))};
+      Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]});
+    });
+    await page.goto(origin+'/?noaudio=1&vsync=0');
+    await page.locator('#choose').waitFor({state:'visible'});
+    assert(!await page.locator('#overlay').isVisible());
+    await page.setInputFiles('#romInput',path.resolve(file));
+    await phase('attract');
+    const demo=await page.evaluate(()=>arcadeState());
+    assert(demo>=5 && demo<16);
+    await tap('#start');
+    await phase('menu');
+    await tap('#menu .row:first-child');
+    await phase('race');
+    assert.deepEqual(await page.locator('#pitRows button').evaluateAll(btns=>btns.map(b=>b.dataset.control)),
+      ['raceMode','secretCars','reverse','playerNumber','customPaint','startRace']);
+    await tap(item('startRace'));
+    await phase('play');
+    assert.equal(await page.evaluate(()=>arcadeState()),17);
+    await page.keyboard.press('F9');
+    assert(!await page.locator('#scudap-host .panel').isVisible());
+    assert.equal(await page.locator('#scudap-touch-toggle').count(),0);
+    await tap('[data-menu]');
+    const selector=await frozen();
+    await tap(item('options'));
+    await tap('[data-category=sound]');
+    await tap(item('volumeIntensity')+' [data-step="-1"]');
+    assert.equal(await page.locator('#volumeIntensity').inputValue(),'95');
+    await tap('[data-category=pad]');
+    await tap(item('input'));
+    await page.getByText('Edit on game screen',{exact:true}).tap();
+    await page.locator('.touch-layout-bar').waitFor({state:'visible'});
+    await page.evaluate(()=>ScudRedux.back());
+    await tap('#settingsBack');
+    await phase('options');
+    await tap('#pitBack');
+    assert.equal(await frozen(),selector);
+    console.log('Local selection and Options frozen at field',selector);
+    if (process.env.SCUDAP_SKIP_TRANSITION_DRAWS) {
+      // For slow software GPUs, skip drawing only the selector transitions
+      // and rolling start. Do not change the ROM, timing, RAM or controls.
+      await page.evaluate(()=>{
+        const r=__scud.renderer, render=r.render;
+        r.render=function(...args) {
+          if (arcadeState()!==21) return;
+          r.render=render;
+          return render.apply(r,args);
+        };
+      });
+    }
+    await tap(item('continue'));
+    await phase('play');
+    await until(n=>__scud.host.fields>n,selector);
+    const cdp=await page.context().newCDPSession(page);
+    // Hold and release the actual on-screen accelerator for the selectors.
+    for (let i=0;i<24;i++) {
+      await wait(500);
+      if (await page.evaluate(()=>arcadeState())!==17) break;
+      const {x,y,width,height}=await page.locator('[data-action=gas]').boundingBox();
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x+width/2,y:y+height/2}]});
+      await wait(300);
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    }
+    await until(()=>arcadeState()===21);
+    await tap('[data-menu]');
+    const race=await frozen();
+    console.log('Race frozen at field',race);
+    await page.evaluate(()=>ScudRedux.back());
+    await until(n=>ScudRedux.phase==='play' && __scud.host.fields>n,race);
+    await page.evaluate(()=>Object.assign(testPad.buttons[9],{pressed:true,value:1}));
+    await phase('pause');
+    await page.evaluate(()=>Object.assign(testPad.buttons[9],{pressed:false,value:0}));
+    await page.keyboard.press('Escape');
+    await phase('play');
+    await page.evaluate(()=>ScudRedux.suspend());
+    await phase('pause');
+    await tap(item('continue'));
+    await page.setViewportSize({width:390,height:820});
+    await phase('pause');
+    assert(await page.locator('#rotateDevice').isVisible());
+    await page.setViewportSize(landscape);
+    await page.locator('#rotateDevice').waitFor({state:'hidden'});
+    await tap(item('quit'));
+    await phase('menu');
+    assert.equal(await page.locator('#volumeIntensity').inputValue(),'95');
+    const ap='#menu .row:has-text("Archipelago")';
+    await tap(ap);
+    await tap(ap);
+    await phase('race');
+    const panel=page.locator('#scudap-host .panel.open');
+    await panel.waitFor({state:'visible'});
+    await page.keyboard.press('F9');
+    await panel.waitFor({state:'hidden'});
+    await page.keyboard.press('F9');
+    await panel.waitFor({state:'visible'});
+    assert.deepEqual(errors,[]);
+    console.log('ROM restore, attract, native selection, touch pause, resume, gamepad, orientation guard and AP isolation passed.');
+  } finally { await browser.close(); }
+}
+run().catch(e=>{console.error(e);process.exitCode=1;});

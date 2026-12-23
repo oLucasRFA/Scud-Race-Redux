@@ -203,6 +203,12 @@ jobs:
           path: client/android/dist/*.apk
           if-no-files-found: error
 
+      - name: Check cold launch and resume on a portrait Android emulator
+        if: github.ref == 'refs/heads/scud-race-redux' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[android-smoke]'))
+        working-directory: client
+        timeout-minutes: 12
+        run: bash tools/test-android-launch.sh
+
   release:
     name: Publish the release
     if: startsWith(github.ref, 'refs/tags/v')
