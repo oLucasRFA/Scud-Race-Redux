@@ -149,12 +149,9 @@
       return;
     }
     hide();
+    if (label === 'Options') return shell.panels.options(source);
     shell.phase = 'setup';
     if (label === 'Multi Player') $('multiplayerPlayer').click();
-    else {
-      $('settingsBtn').click();
-      if (label === 'Options') $('graphicsTab').click();
-    }
   }
   const change = root.getElementById('change');
   change.onclick = () => {
@@ -229,7 +226,7 @@
   }
   profileButton.onclick = openProfiles;
   pid('profileList').onchange = showProfileData;
-  profileDialog.onclose = () => { pending = null; resetIdle(); profileButton.focus(); };
+  profileDialog.onclose = () => { pending = null; if (visible()) { resetIdle(); profileButton.focus(); } };
   pid('profileBack').onclick = () => profileDialog.close();
   function perform(fn) {
     try { fn(); } catch (error) { profileMsg(error.message); }
@@ -289,27 +286,6 @@
     const i = nodes.indexOf(focus);
     nodes[(i + key + nodes.length) % nodes.length]?.focus();
   }
-  addEventListener('DOMContentLoaded', () => {
-    const header = document.querySelector('#settingsModal .settings-header');
-    if (!header || !profiles) return;
-    const shortcut = document.createElement('button');
-    shortcut.className = 'ui-button ui-secondary';
-    shortcut.textContent = 'Profiles';
-    const updateShortcut = () => {
-      shortcut.disabled = !shell.arcade;
-      shortcut.title = shell.arcade ? 'Manage local profiles' : 'Load the ROM to manage profiles';
-    };
-    shell.profileShortcut = updateShortcut;
-    updateShortcut();
-    shortcut.onclick = () => {
-      if (!shell.arcade) return;
-      $('settingsBack').click();
-      shell.openMenu();
-      openProfiles();
-    };
-    header.append(shortcut);
-  });
-
   function action(key) {
     if (profileDialog.open) return profileAction(key);
     if (dialog.open) {

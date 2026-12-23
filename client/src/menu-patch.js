@@ -149,11 +149,19 @@ async function launchRedux(options) {
     replace("function view(name) {", `function view(name) {
   if (name === 'modes') window.ScudRedux?.onModes?.();`);
     replace("if (focus) $('settingsBtn').focus();", `if (focus) {
+    if (window.ScudRedux?.returnBindings) {
+      const back = window.ScudRedux.returnBindings;
+      window.ScudRedux.returnBindings = null;
+      back();
+      return;
+    }
     $('settingsBtn').focus();
     if (!$('playerModes').hidden) window.ScudRedux?.onModes?.();
   }`);
     replace("if (started) { e.preventDefault(); $('overlay').hidden", `if (window.ScudRedux?.backFromSetup?.()) { e.preventDefault(); return; }
     if (started) { e.preventDefault(); $('overlay').hidden`);
+    // Device layout editing may expose the frozen canvas, never resume the cabinet.
+    replace("html.classList.remove('launcher-open');\n    host.setPaused(false);", "html.classList.remove('launcher-open');");
     replace("function openMenu() {", `function openMenu() {
   if (sessionKind === 'single') window.ScudRedux?.onPause?.();`);
     replace("async function resumeGame() {", `async function resumeGame() {

@@ -14,6 +14,11 @@
   const $ = selector => panel.querySelector(selector);
   const list = $('#pitRows');
   const icons = {
+    screen:'M3 4h18v13H3zM12 17v3m-5 0h10',
+    scale:'M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6M9 9h6v6H9z',
+    tune:'M3 6h5m4 0h9M3 12h10m4 0h4M3 18h3m4 0h11M8 4h4v4H8zM13 10h4v4h-4zM6 16h4v4H6z',
+    sound:'M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q6 7 0 14',
+    pad:'M8 6h8q4 0 5 6l1 6q-1 4-7-3H9q-6 7-7 3l1-6q1-6 5-6zM6 11h4M8 9v4m7-2h.1m2.8-2h.1',
     mode:'M5 21V3m0 1 7-1 7 2v10l-7-2-7 1M12 3v10m-7-4 7-1 7 2',
     car:'M3 17v-5l3-6h12l3 6v5H3Zm0-5h18M6 15h2m8 0h2M5 17v2m14-2v2',
     direction:'M3 7h17l-4-4m4 4-4 4M21 17H4l4 4m-4-4 4-4',
@@ -52,7 +57,9 @@
     const item=rows[index];
     if (!item) return;
     $('#pitTip').textContent=typeof item.tip==='function' ? item.tip() : item.tip || '';
-    item.node.scrollIntoView({block:'nearest'});
+    const top=item.node.offsetTop-list.offsetTop;
+    if (top<list.scrollTop) list.scrollTop=top;
+    else if (top+item.node.offsetHeight>list.scrollTop+list.clientHeight) list.scrollTop=top+item.node.offsetHeight-list.clientHeight;
   }
   function update() {
     for (const row of rows) {
@@ -162,6 +169,112 @@
     if (error) $('#pitTip').textContent=error;
     hints(device);
   }
+  // The port remains the single source of truth for preferences, bindings
+  // and renderer updates. Route each adjustment through its normal events.
+  function options(device,fromPause=false,tab=0,selected=0) {
+    const element=id=>document.getElementById(id);
+    const by=selector=>document.querySelector(selector);
+    const classic=()=>element('displayClassic').checked;
+    const done=()=>{ leave(); if (fromPause) pause(source,1); else shell.openMenu(); };
+    device=open('options','Options',device,done);
+    const settings=(id,label,tip,ctrl,read,step,disabled)=>({
+      id,label,tip,icon:'tune',value:read,adjust:step,disabled:()=>ctrl.disabled || disabled?.()
+    });
+    function toggle(id,label,tip,ctrl=element(id),disabled) {
+      return settings(id,label,tip,ctrl,()=>ctrl.checked?'On':'Off',()=>ctrl.click(),disabled);
+    }
+    function radio(id,label,names,tip,disabled) {
+      const inputs=Array.from(document.getElementsByName(id));
+      const index=()=>inputs.findIndex(i=>i.checked);
+      return settings(id,label,tip,inputs[0],()=>names[index()],d=>inputs[cycle(index(),d,inputs.length)].click(),disabled);
+    }
+    function choice(id,label,tip,ctrl,disabled) {
+      return settings(id,label,tip,ctrl,()=>ctrl.selectedOptions[0].text.split(' (')[0],d=>{
+        ctrl.selectedIndex=cycle(ctrl.selectedIndex,d,ctrl.options.length);
+        ctrl.dispatchEvent(new Event('change',{bubbles:true}));
+      },disabled);
+    }
+    function slider(id,label,tip,ctrl=element(id),disabled) {
+      const row=settings(id,label,tip,ctrl,()=>ctrl.value+'%',d=>{
+        ctrl.stepUp(d);
+        ctrl.dispatchEvent(new Event('input',{bubbles:true}));
+        ctrl.dispatchEvent(new Event('change',{bubbles:true}));
+      },disabled);
+      row.meter=()=>100*(Number(ctrl.value)-Number(ctrl.min))/(Number(ctrl.max)-Number(ctrl.min));
+      return row;
+    }
+    function detail(id,label,tip,icon='pad') {
+      return {id,icon,label,tip,run:()=>{
+        leave();
+        shell.phase='bindings';
+        shell.returnBindings=()=>options(source,fromPause,tab,cursor);
+        element('settingsTitle').textContent=label;
+        element('settingsBtn').click();
+        element(id+'Tab').click();
+        element('settingsBack').focus({preventScroll:true});
+      }};
+    }
+    const performance=element('racePerformance');
+    const graphics=[
+      radio('displayMode','Display',['Classic','Enhanced'],'Classic uses the original 4:3 frame. Enhanced fills the widescreen display.'),
+      radio('renderScale','Render scale',['50%','75%','100%'],'Lower the 3D resolution to reduce GPU load in Enhanced mode.',classic),
+      radio('displayMotion','Motion',['Original','Smooth'],'Smooth adds intermediate frames at the display refresh rate.'),
+    ];
+    if (performance) graphics.push(
+      toggle('racePerformance','Adaptive racing','Adjust 3D detail during races while keeping the HUD sharp. Dynamic resolution takes priority.'),
+      choice('raceProfile','Race profile',()=>element('raceThermal').textContent || 'Automatic adjusts the pixel budget to the heat reported by Android.',
+        element('raceProfile'),()=>classic() || !performance.checked));
+    const sound=element('soundBtn');
+    const pages=[
+      ['Graphics','screen',graphics],
+      ['Resolution','scale',[
+        toggle('dynamic','Dynamic resolution','Vary internal resolution with frame rate in Enhanced mode.',by('[data-drs]'),classic),
+        slider('floor','Minimum scale','Also sets the fixed scale when Manual override is on.',by('[data-floor]'),classic),
+        toggle('fixed','Manual override','Lock internal resolution to your minimum scale.',by('[data-drs-test]'),classic),
+        choice('energy','Energy saving','Balanced limits resolution to 75%. Cool limits it to 60%.',by('[data-energy]'),classic),
+        detail('experimental','Advanced settings','Diagnostics and experimental controls.','tune')
+      ]],
+      ['Sound','sound',[
+        settings('mute','Mute sound','Silence all audio without changing your mix.',sound,
+          ()=>sound.getAttribute('aria-pressed')==='true'?'On':'Off',()=>sound.click()),
+        slider('volumeIntensity','Game volume','Arcade music, engines and effects.'),
+        slider('uiVolumeIntensity','Interface volume','Lobby chat, join requests and ready signals.'),
+        {id:'preview',label:'Test sound',icon:'play',tip:'Play a sample at the current interface volume.',run:()=>element('previewUISound').click()}
+      ]],
+      ['Controls','pad',[
+        toggle('settingsVibrationEnabled','Vibration','Enable controller feedback.'),
+        slider('rumbleIntensity','Intensity','Set the strength of impacts and road feedback.'),
+        slider('joystickDeadzone','Stick dead zone','Ignore small movements near the center.'),
+        slider('joystickSensitivity','Sensitivity','Set steering response for the analog stick.'),
+        detail('controller','Controller setup','Configure bindings, axes, steering and motion controls.'),
+        detail('input',performance?'Touch & keyboard':'Keyboard setup','Edit the layout and assign driving controls.','tune')
+      ]]
+    ];
+    if (shell.mode==='ap' && element('raceHaptics')) pages[3][2].splice(2,0,
+      toggle('raceHaptics','Race haptics','Vibrate the device on Archipelago race events.'));
+    if (!fromPause) pages.push(['Driver','driver',[
+      {id:'profiles',label:'Local profiles',icon:'driver',tip:'Switch drivers, rename a profile or review your records.',run:shell.openProfiles}
+    ]]);
+    function show(n,index=0) {
+      tab=n;
+      const [title,,items]=pages[n];
+      for (const [i,b] of Array.from($('#pitTabs').children).entries()) b.setAttribute('aria-pressed',i===n);
+      draw(items,title,index);
+      rows[index].node.focus({preventScroll:true});
+      const last=source;
+      source=null;
+      hints(last||device);
+    }
+    for (const [i,[title,name]] of pages.entries()) {
+      const b=document.createElement('button');
+      b.innerHTML=icon(name)+title;
+      b.dataset.category=name;
+      b.onclick=e=>{hints(e.pointerType==='touch'?'touch':'keyboard');show(i);};
+      $('#pitTabs').append(b);
+    }
+    tabStep=d=>show(cycle(tab,d,pages.length));
+    show(tab,selected);
+  }
   function action(key) {
     if (key==='back') return back();
     if (key==='start' && start) return start();
@@ -201,5 +314,8 @@
     }
     held=key;
   }
-  shell.panels={race};
+  root.getElementById('profiles').addEventListener('close',()=>{
+    if (shell.phase==='options') $('header span').textContent=window.ScudReduxProfiles.current().name;
+  });
+  shell.panels={race,options};
 })();

@@ -67,7 +67,6 @@
     },
     ready(arcade, resuming) {
       this.arcade = arcade;
-      this.profileShortcut?.();
       if (resuming === 'redux-single' || resuming === 'redux-archipelago') {
         load.hidden = true;
         this.openRaceSetup?.(this.mode);

@@ -1,19 +1,42 @@
-/* Keep the launcher's blue controls and warm neutral panels consistent. */
-#menuDialog #settingsModal { --accent:#225dcc; --line:#c8cbd1; color:#202734; font:13px/1.45 Arial,sans-serif; }
-#settingsModal .settings-tabs [role=tab], #settingsModal .controller-edit-tabs button {
-  min-height:36px; border-radius:6px; font-size:12px; font-weight:700; }
-#settingsModal [role=tab][aria-selected=true] { color:white; background:#205dcc; border-color:#1749a4; }
-#settingsModal .settings-panel h2 { font-size:17px; line-height:1.3; letter-spacing:-.3px; margin:12px 0; }
-#settingsModal .settings-panel h3 { font-size:14px; color:#202734; }
-#settingsModal .settings-panel :is(fieldset,.input-preview-card,.controller-binding-panel,.wheel-input-section,.setting-toggle),
-#menuDialog #singlePlayerPanel .single-race-option,.scud-card {
-  border:1px solid #c8cbd1; border-radius:8px; background:#fff; box-shadow:0 2px 3px #16233909; }
-#settingsModal .settings-panel :is(select,button:not(.ui-button),input[type=number]),.scud-card :is(select,input:not([type=checkbox]),button) {
-  font:600 12px/1.3 Arial,sans-serif; border:1px solid #b7c0cf; border-radius:5px; min-height:32px; }
-#settingsModal :is(input[type=checkbox],input[type=range]) { accent-color:#205dcc; }
-#settingsModal :focus-visible,.scud-card :focus-visible { outline:2px solid #205dcc; outline-offset:2px; }
-#settingsModal .input-preview-card,.scud-card { padding:12px; grid-column:1/-1; margin:8px 0; order:4; }
-#settingsModal .input-preview-card summary,.scud-card summary { font:700 14px/1.5 Arial,sans-serif; color:#204989; cursor:pointer; }
+/* Redux device setup. Keep the native binding capture and live axis meters. */
+#overlay:has(#settingsModal:not([hidden])) {
+  display:block; background:linear-gradient(110deg,#020c28d9,#081c41f5 56%,#081632f8),url('/ap/redux.webp') center/cover;
+  color:#fff; padding:0; overflow-y:auto;
+}
+#overlay:has(#settingsModal:not([hidden])) #menuDialog {
+  display:block; width:min(1100px,100%); max-width:100%; margin:auto; padding:0; background:none; border:0; box-shadow:none;
+}
+#menuDialog #settingsModal:not([hidden]) {
+  --accent:#ffb451; --line:#4475b4; --ink:#e7f5ff; --muted:#c7dcfa; color:#fff;
+  font:14px/1.45 Arial,sans-serif; color-scheme:dark; width:100%; max-width:none; margin:0 auto;
+  padding:0 3vw 4vh; background:none; box-shadow:none; border:0; overflow:visible;
+}
+#settingsModal .settings-header{
+  position:sticky;top:0;z-index:12;margin:0 -3vw 2vh;padding:.6em 3vw;display:flex;align-items:center;gap:1.2em;
+  background:linear-gradient(100deg,#071836,#1048a1 40%,#0a2e70 64%,#fd7923);border-bottom:3px solid #ffae47;
+}
+#settingsModal #settingsTitle{color:white;text-align:left;font:italic 900 clamp(15px,3.4vh,26px)/1.2 Arial;text-transform:uppercase;margin:0}
+#settingsModal #settingsBack{min-height:36px;color:#091735;background:linear-gradient(175deg,#fff3aa,#ff9019);border:0;border-radius:0;transform:skew(-8deg);font-weight:900;text-transform:uppercase}
+#settingsModal > .settings-tabs{display:none!important}
+#menuDialog #settingsModal .settings-panel{color:#deedff;text-align:left;padding-bottom:2vh}
+#menuDialog #settingsModal .settings-panel :is(h2,h3,h4,legend,strong,label,summary){color:white}
+#menuDialog #settingsModal .settings-panel :is(p,small,.device-status){color:#bfd7f2}
+#menuDialog #settingsModal .settings-panel :is(fieldset,details,.input-preview-card,.controller-binding-panel,.controller-preview,.wheel-input-section,.setting-toggle,.setting-slider,.controller-edit-tabs){
+  background:#0f2c5d; border:1px solid #3d659e; border-left:3px solid #479cf1; border-radius:2px; box-shadow:none; color:#fff; padding:12px;
+}
+#menuDialog #settingsModal .settings-panel :is(button,select,input[type=number],input[type=text]){
+  color:#fff; background:#144383; font:700 13px/1.25 Arial; border:1px solid #5896de; border-radius:2px; min-height:36px;
+}
+#menuDialog #settingsModal .settings-panel :is([aria-selected=true],button[aria-pressed=true],button:hover) {
+  color:#08173c; background:linear-gradient(165deg,#fff1ae,#ff9223); border-color:#fff1ab;
+}
+#settingsModal :is(input[type=checkbox],input[type=range]){accent-color:#ffac32}
+#settingsModal :focus-visible{outline:2px solid #ffcb6a;outline-offset:2px}
+#settingsModal .input-preview-card{padding:12px;grid-column:1/-1;margin:8px 0;order:4}
+#settingsModal .input-preview-card summary{font:700 14px/1.5 Arial,sans-serif;cursor:pointer}
+.scud-card {border:1px solid #c8cbd1; border-radius:8px; background:#fff; padding:12px; grid-column:1/-1; margin:8px 0; order:4;}
+.scud-card :is(select,input:not([type=checkbox]),button){font:600 12px/1.3 Arial,sans-serif; border:1px solid #b7c0cf; border-radius:5px; min-height:32px}
+.scud-card summary{font:700 14px/1.5 Arial,sans-serif; color:#204989; cursor:pointer;}
 .scud-card { color:#202734; text-align:left; font:13px/1.45 Arial,sans-serif; }
 .scud-card p { color:#536077; font:12px/1.5 Arial,sans-serif; margin:8px 0; }
 .scud-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:12px; }
@@ -46,3 +69,6 @@
   background:linear-gradient(145deg,#3478e5,#1d4fa9);
   box-shadow:0 0 0 1px #4a8cff55,0 0 12px #3478e588;
 }
+#menuDialog #settingsModal .settings-footer{display:none}
+#menuDialog #settingsModal :is(.controller-preview-note,.device-status,.controller-device-status){color:#cde6ff}
+#menuDialog #settingsModal:not([hidden]){height:100dvh;max-height:none}
