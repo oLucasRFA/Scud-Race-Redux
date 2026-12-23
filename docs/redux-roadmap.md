@@ -4,6 +4,12 @@ Direção aprovada para planejamento • Branch `scud-race-redux` • Base inici
 
 O objetivo é abrir o jogo como um título de corrida de console, com o arcade rodando por trás e o Archipelago como uma das formas de jogar. A primeira entrega deve permitir sair da abertura, iniciar uma corrida e voltar ao menu usando apenas o controle. O nome será **Scud Race Redux**. O catálogo deve permitir novos carros e pistas sem invalidar campeonatos salvos, pinturas ou replays antigos. Usar identificadores estáveis para veículos e pistas.
 
+## Primeira etapa implementada
+
+A abertura pode ser pulada. Importe a ROM na primeira execução. No Android, confirme o uso da ROM salva. Durante a demonstração, use Enter, Espaço, Start do controle ou toque em **Press Start** para abrir o menu sem gastar créditos. Esc ou Voltar retorna à demonstração. Após 60 segundos de inatividade no menu inicial sem conexão, a demonstração volta automaticamente.
+
+Single Player abre a configuração do arcade. Com os atalhos padrão, use 5 para inserir crédito e Enter para iniciar depois de entrar no arcade. Esc durante o jogo abre o menu de pausa. Multi Player abre o lobby online existente. Archipelago, GT Studio e Options dão acesso à conexão, à garagem e às configurações atuais. Grand Prix, Replays e Ghost Battle são prévias. As demais funções descritas abaixo continuam no planejamento.
+
 ## Abertura e navegação
 
 1. Sobre preto, mostrar em sequência os créditos do jogo original e da SEGA, do port e do Redux. Usar transições curtas, permitir pular e identificar o Redux como projeto de fãs. Conferir nomes e atribuições no [NOTICE do port](https://github.com/oLucasRFA/scudrace-plus-web/blob/8c0e87b9e846fc14cb1e6c2f6568bdc50120c925/NOTICE) antes da arte final.

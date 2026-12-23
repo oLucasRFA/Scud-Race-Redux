@@ -143,6 +143,10 @@ public final class MainActivity extends Activity {
         cookies.setAcceptThirdPartyCookies(webView, true);
 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(webView, "ScudReduxExit",
+                Collections.singleton("https://" + ASSET_HOST), (view, message, origin, mainFrame, reply) -> {
+                    if (mainFrame && view == webView && "exit".equals(message.getData())) finish();
+                });
             WebViewCompat.addWebMessageListener(webView, "ScudDiagnostics",
                 Collections.singleton("https://" + ASSET_HOST), (view, message, origin, mainFrame, reply) -> {
                     if (mainFrame && view == webView) diagnostics(message.getData(), reply);

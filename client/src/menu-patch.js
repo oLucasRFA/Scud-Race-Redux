@@ -14,16 +14,37 @@ function patch(file, source) {
   if (file === 'main.js') {
     // Boot an uncredited single cabinet only after a normal ROM import.
     // Leave planned settings restarts and linked room recovery to the port.
-    replace('if (!intent) return;', `if (!intent) {
+    replace('if (!intent) return;', `if (!intent || ['single-start', 'entry'].includes(intent.view)) {
     window.ScudRedux?.ready({
       start: async () => { controls.enabled = false; await startSingle(); },
       pause: openMenu,
+      resume: resumeGame,
+      canResume: () => started && !outOfRace && sessionKind === 'single',
+      save: requestSave,
       resumeDemo: () => { void resumeGame(); controls.enabled = false; },
-    });
-    return;
+    }, intent?.view);
+    if (!intent) return;
   }`);
+    replace("updateSingleHint(); }", `updateSingleHint();
+  if (window.ScudRedux?.fromDemo && started && sameRace(formRace(), appliedRace)) {
+    $('singleStartLabel').textContent = 'ENTER ARCADE';
+    $('singleSessionHint').textContent = 'Use Coin, then Start in the arcade.';
+  }
+}`);
     replace('canOpen: () => started &&', 'canOpen: () => !window.ScudRedux?.blocking && started &&');
     replace("isOpen: () => !$('overlay').hidden,", "isOpen: () => !window.ScudRedux?.blocking && !$('overlay').hidden,");
+    replace("function view(name) {", `function view(name) {
+  if (name === 'modes') window.ScudRedux?.onModes?.();`);
+    replace("if (focus) $('settingsBtn').focus();", `if (focus) {
+    $('settingsBtn').focus();
+    if (!$('playerModes').hidden) window.ScudRedux?.onModes?.();
+  }`);
+    replace("if (started) { e.preventDefault(); $('overlay').hidden", `if (window.ScudRedux?.backFromSetup?.()) { e.preventDefault(); return; }
+    if (started) { e.preventDefault(); $('overlay').hidden`);
+    replace("function openMenu() {", `function openMenu() {
+  if (sessionKind === 'single') window.ScudRedux?.onPause?.();`);
+    replace("async function resumeGame() {", `async function resumeGame() {
+  window.ScudRedux?.onResume?.();`);
     const navigationHook = /getPad:\s*navigationGamepad\s*,\s*isOpen:/;
     if (navigationHook.test(source)) {
       source = source.replace(navigationHook, `getPad: () => {

@@ -33,8 +33,9 @@
     phase: 'intro',
     get demo() { return this.phase === 'attract' || this.phase === 'boot'; },
     get blocking() { return this.demo || this.phase === 'intro' || this.phase === 'menu'; },
-    ready(arcade) {
+    ready(arcade, resuming) {
       this.arcade = arcade;
+      if (resuming) { this.phase = resuming === 'entry' ? 'setup' : 'play'; return; }
       if (this.phase === 'intro') this.onReady = boot;
       else if (this.phase === 'rom') boot();
     }
@@ -92,6 +93,11 @@
     leaveDemo();
     shell.openMenu?.();
   }
+  shell.replayDemo = () => {
+    if (!shell.arcade.canResume()) return boot();
+    shell.arcade.resumeDemo();
+    showDemo();
+  };
   async function boot() {
     shell.phase = 'boot';
     try {

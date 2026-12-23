@@ -44,6 +44,9 @@ if (fs.existsSync(game)) {
   const menuSource = fs.readFileSync(path.join(game, 'main.js'), 'utf8');
   const patchedMenu = patch('main.js', menuSource);
   const menuWithChangedSpacing = menuSource.replace('getPad: navigationGamepad, isOpen:', 'getPad:   navigationGamepad,   isOpen:');
+  assert(patchedMenu.includes('window.ScudRedux?.ready('));
+  assert(patchedMenu.includes('controls.enabled = false; await startSingle();'));
+  assert(patchedMenu.includes('window.ScudRedux?.onModes?.()'));
   const patchedMenuWithChangedSpacing = patch('main.js', menuWithChangedSpacing);
   assert(patchedMenuWithChangedSpacing.includes('Let the bindings, axis meters and deadzone tests own every button.'));
   const menuWithoutOptionalHook = menuSource.replace('getPad: navigationGamepad, isOpen:', 'getPad: customNavigationGamepad, isOpen:');
