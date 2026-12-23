@@ -267,3 +267,32 @@ const boards = clock.standings([
 ]);
 assert.equal(boards.size, 2);
 assert.deepEqual(boards.get(clock.key(time)).map(row=>row.name), ['B','A']);
+
+// Redux's local race may run while a server is connected. It must never
+// consume a power, enforce an AP lock, or send a check.
+resetRaceState();
+client.checked.clear();
+client.missing = new Set(ids.values());
+let localResults = [];
+env.g.crypto = { randomUUID: () => 'local-race-1' };
+env.g.ScudRedux = { mode: 'local', phase: 'play' };
+env.g.ScudReduxProfiles = { id: 'driver1', record: (id, value) => localResults.push({id,value}) };
+game.held.clear();
+set({[OFF.course]:2,[OFF.car]:1,[OFF.trans]:1});poll();
+assert.equal(guards.length,0);
+set({[OFF.inRace]:1});poll();
+assert.equal(game.race.valid,true);
+assert.equal(game.race.localProfile,'driver1');
+set({[OFF.currentLap]:1,[OFF.overtakeCounter]:1});poll(3);
+set({[OFF.finished]:1,[OFF.position]:1});poll(3);poll(5);
+assert.equal(localResults.length,1);
+assert.equal(localResults[0].value.position,2);
+assert.equal(sentIds.length,0);
+assert.equal(charges,1);
+assert.match(game.reportRace({variant:'Medium',car:D.GT_CARS[0],position:1,source:'manual'}).error,/Archipelago mode/);
+resetRaceState();
+env.g.ScudRedux.demo = true;
+set({[OFF.inRace]:1});poll();
+assert.equal(game.race,null);
+assert.equal(localResults.length,1);
+console.log('ok: local race results and demonstration are independent from Archipelago');

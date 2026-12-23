@@ -27,14 +27,23 @@
     ['WEB PORT', 'Johann Ruiz', 'Daytona USA 2 Power Edition Recomp by Johann Ruiz'],
     ['SCUD RACE REDUX', 'LucasRFA & DesertCoach', 'Unofficial fan project · Not affiliated with SEGA']
   ];
-  let restart = false;
-  try { restart = !!sessionStorage.getItem('scud-intent'); } catch {}
+  let intent = null;
+  try { intent = JSON.parse(sessionStorage.getItem('scud-intent') || 'null'); } catch {}
+  const restart = !!intent;
   const shell = window.ScudRedux = {
     phase: 'intro',
+    mode: intent?.mode === 'ap' ? 'ap' : 'local',
     get demo() { return this.phase === 'attract' || this.phase === 'boot'; },
     get blocking() { return this.demo || this.phase === 'intro' || this.phase === 'menu'; },
     ready(arcade, resuming) {
       this.arcade = arcade;
+      this.profileShortcut?.();
+      if (resuming === 'redux-profile') { void boot(true); return; }
+      if (resuming === 'redux-single' || resuming === 'redux-archipelago') {
+        this.phase = 'setup';
+        this.openRaceSetup?.(resuming === 'redux-archipelago' ? 'ap' : 'local');
+        return;
+      }
       if (resuming) { this.phase = resuming === 'entry' ? 'setup' : 'play'; return; }
       if (this.phase === 'intro') this.onReady = boot;
       else if (this.phase === 'rom') boot();
@@ -98,11 +107,12 @@
     shell.arcade.resumeDemo();
     showDemo();
   };
-  async function boot() {
+  async function boot(openMenu = false) {
     shell.phase = 'boot';
     try {
       await shell.arcade.start();
       showDemo();
+      if (openMenu) enterMenu();
     } catch (error) {
       leaveDemo();
       console.error('[Redux] Arcade startup failed', error);

@@ -2,6 +2,7 @@
 // Meshes stay in this process. Identify body sections by vertex count and a
 // fingerprint of model-space positions in the pinned Model 3 renderer.
 (() => {
+  const profileStorage = window.ScudReduxProfiles?.storage || window.localStorage;
   const ScudAP = window.ScudAP || {};
   // Factory colors are approximations from Scud Race Plus gameplay captures.
   // Tuple: [name, primary HEX, front axle, rear axle, model fingerprints, secondary HEX].
@@ -25,22 +26,22 @@
   const legacyKey = id => 'scudap.paint.' + id;
   const valid = Paint.validHex;
   function storedPaint(id, channel) {
-    const current = localStorage.getItem(key(id, channel));
+    const current = profileStorage.getItem(key(id, channel));
     if (valid(current)) return current;
     // Migrate the former single-color key without losing existing preferences.
     if (channel === 'primary') {
-      const legacy = localStorage.getItem(legacyKey(id));
+      const legacy = profileStorage.getItem(legacyKey(id));
       if (valid(legacy)) {
-        localStorage.setItem(key(id, channel), legacy);
-        localStorage.removeItem(legacyKey(id));
+        profileStorage.setItem(key(id, channel), legacy);
+        profileStorage.removeItem(legacyKey(id));
         return legacy;
       }
     }
     return null;
   }
   function storedDesign(id) {
-    const finish = localStorage.getItem(key(id, 'finish'));
-    const number = localStorage.getItem(key(id, 'number'));
+    const finish = profileStorage.getItem(key(id, 'finish'));
+    const number = profileStorage.getItem(key(id, 'number'));
     return {
       finish: ['matte', 'metallic'].includes(finish) ? finish : 'standard',
       number: /^\d{2}$/.test(number) ? number : '',
@@ -308,11 +309,11 @@
     const current = slot.value || '1';
     slot.replaceChildren();
     for (let i = 1; i <= 5; i++) {
-      const code = localStorage.getItem(presetKey(i));
+      const code = profileStorage.getItem(presetKey(i));
       slot.add(new Option(i + ' · ' + (code ? code.slice(7) : 'Empty'), String(i)));
     }
     slot.value = current;
-    el('Load').disabled = el('Delete').disabled = !localStorage.getItem(presetKey(current));
+    el('Load').disabled = el('Delete').disabled = !profileStorage.getItem(presetKey(current));
   }
   function applyCode(text) {
     const paint = Paint.parsePaintCode(text);
@@ -329,16 +330,16 @@
   const currentCode = () => Paint.paintCode(selected(), paintColors[selected()]);
   el('Slot').onchange = refreshPresets;
   el('Save').onclick = () => {
-    localStorage.setItem(presetKey(el('Slot').value), currentCode());
+    profileStorage.setItem(presetKey(el('Slot').value), currentCode());
     refreshPresets();
     el('Feedback').textContent = 'Preset saved.';
   };
   el('Delete').onclick = () => {
-    localStorage.removeItem(presetKey(el('Slot').value));
+    profileStorage.removeItem(presetKey(el('Slot').value));
     refreshPresets();
     el('Feedback').textContent = 'Preset removed.';
   };
-  el('Load').onclick = () => applyCode(localStorage.getItem(presetKey(el('Slot').value)));
+  el('Load').onclick = () => applyCode(profileStorage.getItem(presetKey(el('Slot').value)));
   el('Apply').onclick = () => applyCode(el('Code').value);
   el('Copy').onclick = async () => {
     el('Code').value = currentCode();
@@ -373,8 +374,8 @@
     const id = selected();
     paintColors[id][channel] = hex;
     updatePaint();
-    if (hex) localStorage.setItem(key(id, channel), hex);
-    else localStorage.removeItem(key(id, channel));
+    if (hex) profileStorage.setItem(key(id, channel), hex);
+    else profileStorage.removeItem(key(id, channel));
     const display = hex || cars[id][channel === 'primary' ? 1 : 5];
     el('Hex').setCustomValidity('');
     el('Hex').value = display.toUpperCase();
@@ -386,8 +387,8 @@
     const id = selected();
     const number = /^\d{1,2}$/.test(value) ? value.padStart(2, '0') : '';
     paintColors[id].number = number;
-    if (number) localStorage.setItem(key(id, 'number'), number);
-    else localStorage.removeItem(key(id, 'number'));
+    if (number) profileStorage.setItem(key(id, 'number'), number);
+    else profileStorage.removeItem(key(id, 'number'));
     requestDraw();
   }
   el('Number').oninput = e => {
@@ -399,8 +400,8 @@
   function setRims(hex) {
     const id = selected();
     paintColors[id].rims = hex;
-    if (hex) localStorage.setItem(key(id,'rims'),hex);
-    else localStorage.removeItem(key(id,'rims'));
+    if (hex) profileStorage.setItem(key(id,'rims'),hex);
+    else profileStorage.removeItem(key(id,'rims'));
     el('Rims').value = hex || '#bcbcbc';
     el('RimReset').disabled = !hex;
     requestDraw();
@@ -409,8 +410,8 @@
   el('RimReset').onclick = () => setRims(null);
   function setFinish(finish) {
     paintColors[selected()].finish = finish;
-    if (finish === 'standard') localStorage.removeItem(key(selected(), 'finish'));
-    else localStorage.setItem(key(selected(), 'finish'), finish);
+    if (finish === 'standard') profileStorage.removeItem(key(selected(), 'finish'));
+    else profileStorage.setItem(key(selected(), 'finish'), finish);
     requestDraw();
   }
   el('Finish').onchange = () => setFinish(el('Finish').value);
@@ -421,9 +422,9 @@
     const id = selected();
     for (const channel of channels) {
       paintColors[id][channel] = null;
-      localStorage.removeItem(key(id, channel));
+      profileStorage.removeItem(key(id, channel));
     }
-    localStorage.removeItem(legacyKey(id));
+    profileStorage.removeItem(legacyKey(id));
     updatePaint();
     refresh();
   }

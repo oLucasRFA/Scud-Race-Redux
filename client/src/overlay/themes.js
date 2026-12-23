@@ -1,5 +1,6 @@
 'use strict';
 (() => {
+  const profileStorage = window.ScudReduxProfiles?.storage || window.localStorage;
   const AP = window.ScudAP;
   const host = document.getElementById('scudap-host');
   const root = host && host.shadowRoot;
@@ -50,7 +51,7 @@
 
   function readCustomPalette() {
     try {
-      return Theme.normalizePalette(JSON.parse(localStorage.getItem(customKey) || 'null'));
+      return Theme.normalizePalette(JSON.parse(profileStorage.getItem(customKey) || 'null'));
     } catch (_) {
       return Theme.normalizePalette(null);
     }
@@ -71,10 +72,10 @@
     style.textContent = baseStyles + '\n' + Theme.buildThemeCss(theme.id, customPalette);
     select.value = theme.id;
     customBox.hidden = theme.id !== 'custom';
-    if (persist) localStorage.setItem(key, theme.id);
+    if (persist) profileStorage.setItem(key, theme.id);
   }
 
-  select.value = Theme.normalizeThemeId(localStorage.getItem(key) || 'scud');
+  select.value = Theme.normalizeThemeId(profileStorage.getItem(key) || 'scud');
   syncCustomInputs();
   apply(select.value);
 
@@ -86,7 +87,7 @@
         ...customPalette,
         [field]: customInputs[field].value,
       });
-      localStorage.setItem(customKey, JSON.stringify(customPalette));
+      profileStorage.setItem(customKey, JSON.stringify(customPalette));
       if (select.value !== 'custom') {
         select.value = 'custom';
       }
@@ -97,13 +98,13 @@
   section.querySelector('#uiThemeReset').addEventListener('click', () => {
     customPalette = Theme.normalizePalette(null);
     syncCustomInputs();
-    localStorage.setItem(customKey, JSON.stringify(customPalette));
+    profileStorage.setItem(customKey, JSON.stringify(customPalette));
     apply('custom');
   });
 
   AP.refreshTheme = () => {
     customPalette = readCustomPalette();
     syncCustomInputs();
-    apply(localStorage.getItem(key) || 'scud');
+    apply(profileStorage.getItem(key) || 'scud');
   };
 })();

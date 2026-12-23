@@ -16,7 +16,7 @@
   const ScudAP = window.ScudAP;
   const client = ScudAP.client;
   const game = ScudAP.game;
-  const LS = window.localStorage;
+  const LS = (window.ScudReduxProfiles?.storage || window.localStorage);
 
   const host = document.createElement('div');
   host.id = 'scudap-host';

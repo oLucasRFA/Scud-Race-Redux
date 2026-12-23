@@ -83,6 +83,9 @@ function main() {
   for (const name of ['main.js', 'input.js', 'webgpu-renderer.js']) {
     writePatched(name, source => patch(name, source), 'desktop integration patch', name !== 'main.js');
   }
+  for (const name of ['d1/controller-tilt.js', 'd1/touch-tilt.js', 'room-ui.js', 'ffb-helper.js']) {
+    writePatched(name, source => patch(path.basename(name), source), 'profile preferences');
+  }
   writePatched('main.js', patchAndroidMain, 'deferred Android startup');
   writePatched('webgpu-renderer.js', patchAndroidRenderer, 'Android WebGPU compatibility');
   writePatched('version.js', source => patchVersion(source, VERSION), 'client version alignment');
@@ -92,7 +95,7 @@ function main() {
   const { file: htmlFile, source: originalHtml } = read('index.html');
   let html = patchAndroidHtml(patchBuildVersionHtml(originalHtml, VERSION));
   const injected = [
-    `<script src="/ap/redux.js"></script><script src="/ap/redux-menu.js"></script><script src="/ap/ap-inject.js" data-client-version="${VERSION}"></script><script defer src="/ap/race-profiles.js"></script>`,
+    `<script src="/ap/redux-profiles.js"></script><script src="/ap/redux.js"></script><script src="/ap/redux-menu.js"></script><script src="/ap/ap-inject.js" data-client-version="${VERSION}"></script><script defer src="/ap/race-profiles.js"></script>`,
     '<link rel="stylesheet" href="/ap/menu.css">',
     '<style id="scudap-build-version-style">#buildVersion time{display:none!important}</style>',
   ].join('\n');

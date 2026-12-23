@@ -1,5 +1,6 @@
 'use strict';
 (() => {
+  const profileStorage = window.ScudReduxProfiles?.storage || window.localStorage;
   const AP=window.ScudAP;
   const host=document.getElementById('scudap-host');
   const root=host&&host.shadowRoot;
@@ -34,7 +35,7 @@
   function capture() {
     const preferences={};
     for(const key of allowedKeys){
-      const value=localStorage.getItem(key);
+      const value=profileStorage.getItem(key);
       if(value!==null)preferences[key]=value;
     }
     return {
@@ -154,7 +155,7 @@
     AP.refreshTheme?.();
     for(const name of ['Races','Items','Goals']){
       const input=root.querySelector('#notify'+name);
-      if(input)input.checked=localStorage.getItem('scudap.notify.'+name.toLowerCase())!=='off';
+      if(input)input.checked=profileStorage.getItem('scudap.notify.'+name.toLowerCase())!=='off';
     }
     AP.refreshHudSettings?.();
   }
@@ -175,7 +176,7 @@
         AP.game.addresses=memoryMap;
         await AP.game.saveAddresses();
       }
-      for(const [key,value] of Object.entries(preferences))localStorage.setItem(key,value);
+      for(const [key,value] of Object.entries(preferences))profileStorage.setItem(key,value);
       refreshVisibleControls();
       status('Settings restored. Restart the client to apply any saved controller configuration.');
     }catch(error){status('Import failed: '+error.message,true);}

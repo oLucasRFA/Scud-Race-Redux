@@ -67,7 +67,7 @@
     result = value;
     render();
     clearTimeout(timer);
-    popup.hidden = localStorage.getItem('scudap.notify.races') === 'off';
+    popup.hidden = (window.ScudReduxProfiles?.storage || window.localStorage).getItem('scudap.notify.races') === 'off';
     timer = setTimeout(() => { popup.hidden = true; }, 8500);
   });
   client.on('raceStarted', () => { popup.hidden = true; });

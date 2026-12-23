@@ -79,3 +79,17 @@ dialog button+button{margin-left:1em;background:#d6e7ff}
 @media(max-height:460px){#menu header,#menu footer{font-size:10px}
 }
 #change{font:inherit;background:none;margin-right:2em;text-decoration:underline;text-underline-offset:3px}
+
+#profileButton{font:inherit;background:none;text-decoration:underline;text-underline-offset:3px;max-width:25vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+#profiles{width:min(620px,92vw);max-height:87dvh;max-width:none;overflow:auto;color:white}
+#profiles h2{margin:.3em 0 .8em}
+#profiles label{display:block;margin:.8em 0 .3em;font-size:.83em;color:#c3dbff}
+#profiles select,#profiles input{width:100%;background:#0a1b3b;color:white;border:1px solid #719ad6;padding:.55em;font:inherit}
+#profileStats,#profileBests{margin:.9em 0;color:#e2eaff;font-size:.88em;line-height:1.5}
+#profileBests{max-height:22dvh;overflow:auto}
+#profileBests ul{padding-left:1.3em}
+#profileStatus{min-height:2.5em;color:#ffc36b;font-size:.85em}
+#profiles .profile-actions{display:flex;gap:.55em;flex-wrap:wrap}
+#profiles button{padding:.6em .9em;margin:0;font-size:.8em;flex:1 1 auto}
+#profiles button:disabled{opacity:.45;cursor:not-allowed}
+#profiles :focus-visible{outline:2px solid #ffb540;outline-offset:3px}

@@ -10,6 +10,16 @@ A abertura pode ser pulada. Importe a ROM na primeira execução. No Android, co
 
 Single Player abre a configuração do arcade. Com os atalhos padrão, use 5 para inserir crédito e Enter para iniciar depois de entrar no arcade. Esc durante o jogo abre o menu de pausa. Multi Player abre o lobby online existente. Archipelago, GT Studio e Options dão acesso à conexão, à garagem e às configurações atuais. Grand Prix, Replays e Ghost Battle são prévias. As demais funções descritas abaixo continuam no planejamento.
 
+## Perfis locais implementados
+
+Acesse o nome do piloto no canto superior direito do menu principal, pressione P no teclado ou Y no controle, ou use Profiles em Options. O primeiro perfil, Player 1, conserva as configurações e a garagem da instalação anterior. Crie outros perfis com um nome único e alterne usando Switch (com confirmação). A troca reinicia o gabinete, restaura a ROM salva e carrega as preferências do piloto antes de disponibilizar o menu.
+
+Cada perfil tem pintura ativa e cinco presets por GT, opções de vídeo, áudio, controles, giroscópio, HUD, configurações de corrida, NVRAM própria, contadores de corridas e recordes pessoais. A tela de perfis mostra tentativas, chegadas, vitórias, pódios, voltas, ultrapassagens e tempos oficiais disponíveis. Resultados recentes ficam limitados aos últimos 100 sem apagar recordes pessoais. A demonstração e o multiplayer online não somam aos resultados locais. Resultados incompletos por tempo esgotado contam como tentativa, sem tempo de recorde. Outros modos ainda serão implementados; a API de progresso local permite salvar seu estado por perfil e modo.
+
+Passe por Archipelago no menu para abrir um gabinete separado e conectar ao servidor. Single Player inicia um gabinete local, livre dos bloqueios e checks do Archipelago. Trocar o modo ou perfil encerra uma eventual conexão e exige reconectar manualmente quando necessário. O progresso de Archipelago existente continua separado no sistema de seed/slot do cliente. O arquivo da ROM e o mapa técnico da memória são compartilhados pela instalação. Perfis novos começam vazios; o primeiro preserva a instalação anterior. É possível renomear um perfil e excluir um perfil novo inativo com confirmação. A exclusão do perfil inicial está desabilitada para preservar os dados legados.
+
+O layout de abertura, demonstração e menu é provisório e poderá mudar com as próximas etapas do Redux.
+
 ## Abertura e navegação
 
 1. Sobre preto, mostrar em sequência os créditos do jogo original e da SEGA, do port e do Redux. Usar transições curtas, permitir pular e identificar o Redux como projeto de fãs. Conferir nomes e atribuições no [NOTICE do port](https://github.com/oLucasRFA/scudrace-plus-web/blob/8c0e87b9e846fc14cb1e6c2f6568bdc50120c925/NOTICE) antes da arte final.

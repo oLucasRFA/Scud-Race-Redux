@@ -12,20 +12,71 @@ function patch(file, source) {
     source = source.replace(needle, () => replacement);
     return true;
   }
+  if (['main.js', 'controller-tilt.js', 'touch-tilt.js', 'room-ui.js', 'ffb-helper.js'].includes(file)) {
+    source = source.replace(/\b(?:window\.)?localStorage\b/g, '(window.ScudReduxProfiles?.storage || window.localStorage)');
+  }
   if (file === 'main.js') {
+    source = source.replace(/\r\n?/g, '\n'); // Windows checkouts also use the pinned hooks.
     // Boot an uncredited single cabinet only after a normal ROM import.
     // Leave planned settings restarts and linked room recovery to the port.
-    replace('if (!intent) return;', `if (!intent || ['single-start', 'entry'].includes(intent.view)) {
+    replace('if (!intent) return;', `if (!intent || ['single-start', 'entry', 'redux-profile', 'redux-single', 'redux-archipelago'].includes(intent.view)) {
     window.ScudRedux?.ready({
       start: async () => { controls.enabled = false; await startSingle(); },
       pause: openMenu,
       resume: resumeGame,
       canResume: () => started && !outOfRace && sessionKind === 'single',
       save: requestSave,
+      restartProfile: () => restartRedux({ view: 'redux-profile', mode: 'local' }),
+      restartMode: mode => restartRedux({ view: mode === 'ap' ? 'redux-archipelago' : 'redux-single', mode }),
+      deleteCabinets: async profile => {
+        const db = await new Promise((resolve, reject) => {
+          const req = indexedDB.open('scudplus-nvram-v1', 1);
+          req.onupgradeneeded = () => req.result.createObjectStore('files');
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        try {
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction('files', 'readwrite');
+            for (const name of ['cabinet', 'cabinet-ap', 'cabinet-link']) {
+              tx.objectStore('files').delete(window.ScudReduxProfiles.cabinetName(name, 'local', profile));
+            }
+            tx.oncomplete = resolve;
+            tx.onabort = tx.onerror = () => reject(tx.error);
+          });
+        } finally { db.close(); }
+      },
       resumeDemo: () => { void resumeGame(); controls.enabled = false; },
     }, intent?.view);
-    if (!intent) return;
+    if (!intent || ['redux-profile', 'redux-single', 'redux-archipelago'].includes(intent.view)) return;
   }`);
+    replace("function restartWith(intent) {", `async function restartRedux(intent) {
+  if (started && host?.module?.daytonaHost) {
+    const original = host.backupSaved;
+    await new Promise(resolve => {
+      const timer = setTimeout(resolve, 1800);
+      host.backupSaved = async bytes => {
+        try { await original?.(bytes); }
+        finally { clearTimeout(timer); resolve(); }
+      };
+      controls.enabled = false;
+      requestSave();
+      host.setPaused(false);
+    });
+    host.backupSaved = original;
+  }
+  restartWith(intent);
+}
+function restartWith(intent) {`);
+    replace("JSON.stringify(intent)", "JSON.stringify({ mode: window.ScudRedux?.mode || 'local', ...intent })", true);
+    replace("nvramName = 'cabinet';\n  await startEngine({ backup: makeBackup(await loadStored('cabinet')", `nvramName = window.ScudReduxProfiles?.cabinetName('cabinet', window.ScudRedux?.mode) || 'cabinet';
+  await startEngine({ backup: makeBackup(await loadStored(nvramName)`);
+    replace("nvramName = 'cabinet-link';\n  const previous = await loadStored('cabinet-link') || await loadStored('cabinet');", `nvramName = window.ScudReduxProfiles?.cabinetName('cabinet-link') || 'cabinet-link';
+  const previous = await loadStored(nvramName) || await loadStored(window.ScudReduxProfiles?.cabinetName('cabinet') || 'cabinet');`);
+    replace("await startEngine({ backup: makeBackup(await loadStored(nvramName), { link: 0 }), env: raceEnv(race) });", `await startEngine({ backup: makeBackup(await loadStored(nvramName), { link: 0 }), env: raceEnv(race) });
+  if (started && !window.ScudRedux?.demo) window.ScudRedux?.onResume?.();`);
+    replace("storage.getItem(RACE_ID)", "storage.getItem(window.ScudRedux?.mode === 'ap' ? RACE_ID + '-ap' : RACE_ID)");
+    replace("storage.setItem(RACE_ID,", "storage.setItem(window.ScudRedux?.mode === 'ap' ? RACE_ID + '-ap' : RACE_ID,");
     replace("updateSingleHint(); }", `updateSingleHint();
   if (window.ScudRedux?.fromDemo && started && sameRace(formRace(), appliedRace)) {
     $('singleStartLabel').textContent = 'ENTER ARCADE';

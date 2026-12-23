@@ -24,6 +24,11 @@
   const client = ScudAP.client;
   const mem = ScudAP.mem;
   const LS = window.localStorage;
+  // Redux has an explicit mode. Connecting to a server from a local race
+  // must not turn that race into an Archipelago race.
+  const localMode = () => window.ScudRedux?.mode === 'local' && !!window.ScudReduxProfiles;
+  const apMode = () => !localMode();
+  const apActive = () => apMode() && client.isConnected;
 
   const FIELD_NAMES = ['courseCursor', 'carCursor', 'carVariant', 'transmissionCursor', 'selecting', 'inRace', 'finishedFlag', 'finishPosition', 'currentPosition', 'overtakeCounter', 'currentLap'];
   const POLL_MS = 100;
@@ -242,7 +247,7 @@
 
   /** May the session run in Reverse at all? (any course may then be raced reversed) */
   game.reverseAllowed = function () {
-    if (!client.isConnected || !client.slotData) return true; // not playing AP: do not interfere
+    if (!apActive() || !client.slotData) return true; // not playing AP: do not interfere
     switch (sd().reverse_mode) {
       case 'single_item':
       case 'per_course': return D.REVERSIBLE_COURSES.some((c) => game.courseUnlocked(c, true));
@@ -312,7 +317,7 @@
    * @returns {{sent: number, names: string[], error?: string}}
    */
   game.reportRace = function ({ variant, car, transmission, position, source }) {
-    if (!client.isConnected) return fail('Connect to Archipelago before reporting races.');
+    if (!apActive()) return fail('Enter Archipelago mode and connect before reporting races.');
     const { course, reverse } = D.parseVariant(variant);
     // The session's direction is known once the engine started: the variant must match it.
     const engineRev = game.engineReverse();
@@ -621,14 +626,14 @@
   let permissions = null;
   game.filterInput = function (heap, ptr) {
     const { ram, env } = ScudAP.engine;
-    if (permissions && ram && !env?.DAYTO_CENTRAL_NODES && client.isConnected) {
+    if (permissions && ram && !env?.DAYTO_CENTRAL_NODES && apActive()) {
       filterSelection(heap, ptr, ram, permissions);
     }
   };
 
   function syncSelectionLocks(v) {
     const a = game.addresses;
-    const active = client.isConnected && a?.version === 3 && !ScudAP.engine.env?.DAYTO_CENTRAL_NODES;
+    const active = apActive() && a?.version === 3 && !ScudAP.engine.env?.DAYTO_CENTRAL_NODES;
     if (!active) {
       permissions = null;
       ScudAP.ui?.showSelection?.(null);
@@ -679,7 +684,7 @@
     const a = game.addresses;
     const caps = game.capabilities();
     const guards = [];
-    if (!client.isConnected || client.inventoryReady === false || (field('selecting') && !v.selecting)) return guards;
+    if (!apActive() || client.inventoryReady === false || (field('selecting') && !v.selecting)) return guards;
     const rev = game.engineReverse() === true;
 
     if (caps.lockCourses) {
@@ -728,6 +733,7 @@
   }
 
   client.on('death', ({ source, cause }) => {
+    if (!apMode() || window.ScudRedux?.demo) return;
     const name = source.slice(0, 64);
     let expired = false;
     if (!ScudAP.engine.env?.DAYTO_CENTRAL_NODES && mem.ready() && game.addresses?.version === 3
@@ -754,6 +760,7 @@
   function onRaceTick(v) {
     const inRace = !!v.inRace;
     const finished = !!v.finishedFlag;
+    const local = localMode();
 
     // In the menus keep what the cursors say: that is the selection about to race. It is
     // read from the last menu poll because the menu variables may be reset as the race loads.
@@ -764,29 +771,31 @@
     if (inRace && !game.race && !finished) {
       // Race start: remember what was selected and whether it is allowed.
       // In the pinned game the confirmed choices survive the rolling start.
-      const sel = permissions && field('selecting') ? {} : game.lastSelection || {};
+      const sel = (permissions || local && game.addresses.version === 3) && field('selecting') ? {} : game.lastSelection || {};
       const course = sel.course || resolveCourse(v);
       const car = sel.car || resolveCar(v);
       const transmission = sel.transmission || resolveTransmission(v);
       const variant = course ? D.variantName(course.course, course.reverse) : null;
       const reasons = [];
       if (!variant) reasons.push(`unknown course (${v.courseCursor})`);
-      else if (!game.courseUnlocked(course.course, course.reverse)) reasons.push(`locked course: ${variant}`);
+      else if (!local && !game.courseUnlocked(course.course, course.reverse)) reasons.push(`locked course: ${variant}`);
       if (!car) reasons.push(`unknown car (${v.carCursor})`);
-      else if (course && !game.carUnlocked(car, course.course)) reasons.push(`car unavailable: ${car}`);
-      if (!transmission && transmissionNeeded()) reasons.push(`unknown transmission (${v.transmissionCursor})`);
-      else if (!game.transmissionUnlocked(transmission)) reasons.push(`locked transmission: ${transmission}`);
+      else if (!local && course && !game.carUnlocked(car, course.course)) reasons.push(`car unavailable: ${car}`);
+      if (!local && !transmission && transmissionNeeded()) reasons.push(`unknown transmission (${v.transmissionCursor})`);
+      else if (!local && !game.transmissionUnlocked(transmission)) reasons.push(`locked transmission: ${transmission}`);
       // Wait for the first inventory instead of rejecting an already-unlocked selection forever.
-      if (reasons.length && client.inventoryReady === false) return;
+      if (!local && reasons.length && client.inventoryReady === false) return;
       const valid = reasons.length === 0;
       const blocked = reasons.join(', ');
       game.race = { variant, car, transmission, valid, blocked, finishedSeen: finished, pending: null,
+        local, localProfile: local ? window.ScudReduxProfiles.id : null,
+        localId: local ? crypto.randomUUID() : null,
         startedAt: Date.now(), lastPosition: null, lastOvertakeCounter: null, overtakes: 0,
         lastLap: null, completedLaps: 0,
       };
-      client.emit?.('raceStarted', game.race);
+      if (!local) client.emit?.('raceStarted', game.race);
       log(`Race start: ${variant || '?'} · ${car || '?'} · ${transmission || '?'} ${valid ? '' : '(does NOT count)'}`);
-      if (!valid && client.isConnected) {
+      if (!valid && apActive()) {
         log(`Checks blocked: ${blocked}`);
         notify(`Checks blocked: ${blocked}`, 'warn');
       }
@@ -795,6 +804,9 @@
     // The last lap increments in the finish phase. Ignore values reset on time up.
     if (game.race && game.race.valid && !game.race.finishedSeen && (inRace || finished)) updateRaceProgress(v);
 
+    if (game.race?.local && finished && !game.race.localClock && game.addresses?.version === 3 && ScudAP.timing) {
+      game.race.localClock = ScudAP.timing.readClock((off, type) => mem.read('ram', off, type));
+    }
     if (game.race && finished && !game.race.finishedSeen) {
       game.race.finishedSeen = true;
       game.race.pending = { reads: [], polls: 0 };
@@ -804,7 +816,11 @@
     if (!inRace && game.race) {
       // Only a real Time Up transition counts. Leaving the race, finishing
       // or receiving a DeathLink must never send a second death.
-      if (client.deathLink && !game.race.finishedSeen && !game.race.linkedDeath
+      if (game.race.local && game.race.valid && !game.race.finishedSeen &&
+          game.addresses.version === 3 && [26, 27].includes(mem.read('ram', PHASE, 'u8'))) {
+        recordLocalRace(game.race, null);
+      }
+      if (apActive() && client.deathLink && !game.race.finishedSeen && !game.race.linkedDeath
           && game.addresses.version === 3 && [26, 27].includes(mem.read('ram', PHASE, 'u8'))) {
         client.sendDeath();
         deathNotice('Time up! Sent to linked players.');
@@ -849,6 +865,7 @@
   }
 
   function sendRaceMilestone(kind, count, delta) {
+    if (game.race?.local || !apMode()) return;
     if (delta > 0 && game.race?.valid) client.emit?.('drive', kind, delta);
     const passing = kind === 'overtakes';
     if (kind === 'races' && !milestones(kind).length) return;
@@ -938,11 +955,28 @@
     race.pending = null;
     if (!race.valid) return;
     const pos = last - Number(game.addresses.positionBase) + 1;
-    game.reportRace({ variant: race.variant, car: race.car, transmission: race.transmission, position: pos, source: 'auto' });
+    if (race.local) recordLocalRace(race, pos);
+    else game.reportRace({ variant: race.variant, car: race.car, transmission: race.transmission, position: pos, source: 'auto' });
+  }
+
+  function recordLocalRace(race, position) {
+    if (race.localRecorded) return;
+    const record = { id: race.localId, variant: race.variant, car: race.car, transmission: race.transmission,
+      mode: 'single', position, laps: race.completedLaps, overtakes: race.overtakes, date: Date.now() };
+    if (position != null && game.addresses?.version === 3 && ScudAP.timing) {
+      const clock = race.localClock || ScudAP.timing.readClock((off, type) => mem.read('ram', off, type));
+      if (clock) Object.assign(record, clock);
+    }
+    try {
+      window.ScudReduxProfiles.record(race.localProfile, record);
+      race.localRecorded = true;
+    } catch (error) {
+      notify('Could not save local race: ' + error.message, 'warn');
+    }
   }
 
   function syncSharedMilestones(meta = {}) {
-    if (!client.isConnected || !cumulative() || !client.getSharedProgress) return;
+    if (!apActive() || !cumulative() || !client.getSharedProgress) return;
     const shared = client.getSharedProgress().totals || {};
     for (const kind of Object.keys(series)) {
       totals[kind] = Math.max(totals[kind], Number(shared[kind]) || 0);
@@ -980,7 +1014,8 @@
         const v = readFields();
         game.live = v;
         game.memoryError = null;
-        if (caps.autoRace && client.isConnected) onRaceTick(v);
+        if (caps.autoRace && (apActive() || localMode()) &&
+            (!window.ScudRedux || window.ScudRedux.phase === 'play')) onRaceTick(v);
         pushGuards(syncSelectionLocks(v) ? [] : buildGuards(v), false);
       }
     } catch (e) {
@@ -1028,7 +1063,8 @@
     }
   });
   client.on('connected', ({ slotData }) => {
-    game.race = game.lastSelection = null;
+    if (!localMode()) game.race = game.lastSelection = null;
+    else notify('Choose Archipelago from the Redux menu to enable checks. Single Player stays independent.', 'info');
     refreshHeld();
     syncSelectionLocks(game.live);
     restoreTotals();
@@ -1040,7 +1076,7 @@
     game.lastGuardsJson = '';
   });
   client.on('disconnected', () => {
-    game.race = game.lastSelection = null;
+    if (!localMode()) game.race = game.lastSelection = null;
     syncSelectionLocks(null);
     pushGuards([], true);
   });

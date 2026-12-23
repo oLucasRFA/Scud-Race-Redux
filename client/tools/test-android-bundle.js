@@ -25,10 +25,10 @@ assert.match(html, /\/ap\/menu\.css/);
 assert.doesNotMatch(html, /\/ap\/garage\.js/, 'the injector owns garage startup on Android too');
 assert.match(read('ap/ap-inject.js'), /'paint-utils\.js'.*'ap-game\.js'.*'garage\.js'/);
 assert.ok(fs.existsSync(path.join(www, 'ap', 'garage.js')));
-for (const asset of ['redux.js', 'redux-menu.js', 'redux-menu.css', 'redux.webp']) {
+for (const asset of ['redux-profiles.js', 'redux.js', 'redux-menu.js', 'redux-menu.css', 'redux.webp']) {
   assert.ok(fs.existsSync(path.join(www, 'ap', asset)), 'Missing Redux asset ' + asset);
 }
-assert.match(html, /redux\.js[\s\S]*redux-menu\.js[\s\S]*ap-inject\.js/);
+assert.match(html, /redux-profiles\.js[\s\S]*redux\.js[\s\S]*redux-menu\.js[\s\S]*ap-inject\.js/);
 assert.match(read('ap/ap-inject.js'), /'benchmark\.js'/);
 assert.match(read('ap/benchmark.js'), /benchStart/);
 assert.match(read('webgpu-renderer.js'), /raceProbe/);

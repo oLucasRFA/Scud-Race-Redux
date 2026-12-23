@@ -4,7 +4,7 @@
   const host = document.getElementById('scudap-host');
   const root = host && host.shadowRoot;
   if (!AP || !root || !AP.client || !AP.game) return;
-  const LS = localStorage;
+  const LS = (window.ScudReduxProfiles?.storage || window.localStorage);
   const layout = AP.hudLayout;
   const client = AP.client;
   const statsTab = root.querySelector('.tab[data-tab="stats"]');

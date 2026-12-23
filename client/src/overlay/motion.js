@@ -32,11 +32,11 @@
     reset();
     const settings = {};
     for (const id of fields) settings[id] = id === 'Invert' ? el(id).checked : el(id).value;
-    localStorage.setItem(key, JSON.stringify(settings));
+    (window.ScudReduxProfiles?.storage || window.localStorage).setItem(key, JSON.stringify(settings));
     bridge.select(Number(settings.Slot));
   }
   let saved = {};
-  try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch {}
+  try { saved = JSON.parse((window.ScudReduxProfiles?.storage || window.localStorage).getItem(key)) || {}; } catch {}
   for (const id of fields) {
     if (id in saved) el(id)[id === 'Invert' ? 'checked' : 'value'] = saved[id];
     el(id).onchange = apply;

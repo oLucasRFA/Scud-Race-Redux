@@ -17,7 +17,7 @@
     const enabled = document.getElementById('racePerformance');
     const key = 'scudap.android.raceProfile';
     const names = ['normal','light','moderate','severe','critical','emergency','shutdown'];
-    choice.value = localStorage.getItem(key) || 'auto';
+    choice.value = (window.ScudReduxProfiles?.storage || window.localStorage).getItem(key) || 'auto';
     if (!choice.value) choice.value = 'auto';
     function update() {
       const thermal = ap.diagnostics?.system?.thermal;
@@ -28,7 +28,7 @@
     const sample = () => {
       if (!document.hidden && enabled.checked && !enabled.disabled) ap.diagnostics?.refresh();
     };
-    choice.onchange = () => { localStorage.setItem(key, choice.value); update(); sample(); };
+    choice.onchange = () => { (window.ScudReduxProfiles?.storage || window.localStorage).setItem(key, choice.value); update(); sample(); };
     enabled.addEventListener('change', sample);
     document.addEventListener('visibilitychange', sample);
     document.addEventListener('scudsystem', update);
@@ -37,13 +37,13 @@
     feedback.innerHTML = '<input type="checkbox" id="raceHaptics"><span>Archipelago race vibration</span>';
     label.after(feedback);
     const haptics = feedback.querySelector('input');
-    haptics.checked = localStorage.getItem('scudap.android.haptics') === 'on';
+    haptics.checked = (window.ScudReduxProfiles?.storage || window.localStorage).getItem('scudap.android.haptics') === 'on';
     haptics.disabled = !root.ScudDiagnostics;
     const pulse = kind => {
       if (haptics.checked && !document.hidden) root.ScudDiagnostics?.postMessage('haptic:' + kind);
     };
     haptics.onchange = () => {
-      localStorage.setItem('scudap.android.haptics', haptics.checked ? 'on' : 'off');
+      (window.ScudReduxProfiles?.storage || window.localStorage).setItem('scudap.android.haptics', haptics.checked ? 'on' : 'off');
       pulse('laps');
     };
     if (ap.client) ap.client.on('drive', kind => pulse(kind));

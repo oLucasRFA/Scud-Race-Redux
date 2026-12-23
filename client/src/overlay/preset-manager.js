@@ -5,7 +5,7 @@
   const form=root&&root.querySelector('#yamlForm');
   if(!form||form.dataset.customPresets==='1')return;
   form.dataset.customPresets='1';
-  const LS=localStorage,KEY='scudap.customPresets.v1';
+  const LS=(window.ScudReduxProfiles?.storage || window.localStorage),KEY='scudap.customPresets.v1';
 
   const panel=document.createElement('section');
   panel.className='info-card';

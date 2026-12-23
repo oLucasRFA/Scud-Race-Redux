@@ -1,0 +1,125 @@
+// Local driver profiles. Profile selection is pinned for the lifetime of a
+// page so a delayed arcade save cannot be written to a newly selected driver.
+'use strict';
+(function (root) {
+  const REGISTRY = 'scudredux.profiles.v1';
+  const DEFAULT = 'default';
+  const PREFIX = 'scudredux.profile.';
+  const defaultRegistry = () => ({ version: 1, active: DEFAULT, profiles: [{ id: DEFAULT, name: 'Player 1' }] });
+  const validId = id => id === DEFAULT || /^[a-f0-9-]{36}$/.test(id);
+  function nameOf(value) {
+    const name = String(value || '').trim();
+    if (!name || name.length > 24 || /[\x00-\x1f\x7f]/.test(name)) throw Error('Enter a profile name (1–24 characters).');
+    return name;
+  }
+  function createProfiles(raw, uuid = () => root.crypto.randomUUID()) {
+    let registry = defaultRegistry(), registryError = null;
+    try {
+      const saved = raw.getItem(REGISTRY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.version !== 1 || !Array.isArray(parsed.profiles) || !parsed.profiles.length ||
+          !parsed.profiles.every(p => validId(p.id) && nameOf(p.name) === p.name) ||
+          new Set(parsed.profiles.map(p => p.id)).size !== parsed.profiles.length ||
+          !parsed.profiles.some(p => p.id === parsed.active)) throw Error('Invalid profile registry.');
+        registry = parsed;
+      }
+    } catch (error) { registryError = error; }
+    const id = registry.active;
+    const keyFor = (profile, key) => profile === DEFAULT ? key : PREFIX + profile + '.' + key;
+    const shared = key => key === 'scudap.lastConnection' || key === 'scudap.user.addresses.v1';
+    const storage = Object.freeze({
+      getItem: key => raw.getItem(shared(key) ? key : keyFor(id, key)),
+      setItem: (key, value) => raw.setItem(shared(key) ? key : keyFor(id, key), value),
+      removeItem: key => raw.removeItem(shared(key) ? key : keyFor(id, key)),
+    });
+    const current = () => ({ ...registry.profiles.find(p => p.id === id) });
+    const list = () => registry.profiles.map(p => ({ ...p }));
+    function commit(next) {
+      if (registryError) throw Error('Profile registry is unavailable; existing data was left unchanged.');
+      raw.setItem(REGISTRY, JSON.stringify(next));
+      registry = next;
+    }
+    function uniqueName(value, except) {
+      const name = nameOf(value);
+      if (registry.profiles.some(p => p.id !== except && p.name.toLowerCase() === name.toLowerCase())) throw Error('A profile already has that name.');
+      return name;
+    }
+    function create(name) {
+      const p = { id: uuid(), name: uniqueName(name) };
+      if (!validId(p.id) || p.id === DEFAULT || registry.profiles.some(existing => existing.id === p.id)) throw Error('Could not allocate a profile ID.');
+      commit({ ...registry, profiles: [...registry.profiles, p] });
+      return { ...p };
+    }
+    function rename(target, name) {
+      if (!registry.profiles.some(p => p.id === target)) throw Error('Profile not found.');
+      const next = uniqueName(name, target);
+      commit({ ...registry, profiles: registry.profiles.map(p => p.id === target ? { ...p, name: next } : p) });
+    }
+    function select(target) {
+      if (!registry.profiles.some(p => p.id === target)) throw Error('Profile not found.');
+      commit({ ...registry, active: target });
+    }
+    function cabinetName(name, mode = 'local', profile = id) {
+      const cabinet = mode === 'ap' && name === 'cabinet' ? 'cabinet-ap' : name;
+      return profile === DEFAULT ? cabinet : 'redux-' + profile + '-' + cabinet;
+    }
+    function remove(target) {
+      if (target === DEFAULT || target === id || target === registry.active) throw Error('Switch to another profile before removing it. The original profile is protected.');
+      if (!registry.profiles.some(p => p.id === target)) throw Error('Profile not found.');
+      // Remove the registry entry first. IDs are never reused.
+      commit({ ...registry, profiles: registry.profiles.filter(p => p.id !== target) });
+      const prefix = PREFIX + target + '.';
+      for (let i = raw.length - 1; i >= 0; i--) {
+        const key = raw.key(i);
+        if (key?.startsWith(prefix)) raw.removeItem(key);
+      }
+    }
+    const emptyStats = () => ({ attempts: 0, finishes: 0, wins: 0, podiums: 0, laps: 0, overtakes: 0, history: [], best: {} });
+    const statsKey = 'scudredux.local-races.v1';
+    function stats(profile = id) {
+      try {
+        const value = JSON.parse(raw.getItem(keyFor(profile, statsKey)) || 'null');
+        return value && Array.isArray(value.history) && value.best ? { ...emptyStats(), ...value } : emptyStats();
+      } catch { return emptyStats(); }
+    }
+    function record(profile, race) {
+      if (!registry.profiles.some(p => p.id === profile)) return false;
+      const data = stats(profile);
+      if (!race.id || data.history.some(r => r.id === race.id)) return false;
+      const pos = Number(race.position);
+      const finished = Number.isInteger(pos) && pos >= 1 && pos <= 40;
+      const result = { ...race, position: finished ? pos : null };
+      data.attempts++;
+      data.finishes += Number(finished);
+      data.wins += Number(finished && pos === 1);
+      data.podiums += Number(finished && pos <= 3);
+      data.laps += Math.max(0, Number(race.laps) || 0);
+      data.overtakes += Math.max(0, Number(race.overtakes) || 0);
+      data.history = [result, ...data.history].slice(0, 100);
+      // Retain all personal bests independently of the bounded recent history.
+      if (finished && Number.isInteger(race.raceTicks) && race.raceTicks > 0 &&
+          Array.isArray(race.lapTicks) && race.lapTicks.length > 0 && race.lapTicks.length <= 6 &&
+          race.lapTicks.every(t => Number.isInteger(t) && t > 0) &&
+          race.lapTicks.reduce((a,b) => a+b, 0) === race.raceTicks) {
+        const key = JSON.stringify([race.variant, race.car, race.transmission, race.lapTicks.length]);
+        const previous = data.best[key], lap = Math.min(...race.lapTicks);
+        data.best[key] = { race: !previous || previous.race.raceTicks > race.raceTicks ? result : previous.race,
+          lap: Math.min(previous?.lap ?? Infinity, lap) };
+      }
+      raw.setItem(keyFor(profile, statsKey), JSON.stringify(data));
+      return true;
+    }
+    function progress(mode, profile = id) {
+      if (!/^[a-z0-9-]{1,40}$/.test(mode)) throw Error('Invalid local mode.');
+      return JSON.parse(raw.getItem(keyFor(profile, 'scudredux.progress.' + mode)) || 'null');
+    }
+    function saveProgress(mode, value) {
+      if (!/^[a-z0-9-]{1,40}$/.test(mode)) throw Error('Invalid local mode.');
+      storage.setItem('scudredux.progress.' + mode, JSON.stringify(value));
+    }
+    return Object.freeze({ id, storage, current, list, create, rename, select, remove, cabinetName, stats, record, progress, saveProgress });
+  }
+  if (typeof module !== 'undefined' && module.exports) module.exports = { createProfiles };
+  else root.ScudReduxProfiles = createProfiles(root.localStorage);
+})(typeof window === 'undefined' ? globalThis : window);
