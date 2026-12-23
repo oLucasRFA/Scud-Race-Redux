@@ -68,7 +68,7 @@
     ready(arcade, resuming) {
       this.arcade = arcade;
       if (resuming === 'redux-replay') {
-        void this.replays.watch(intent.ref,intent.target);
+        void this.replays.watch(intent.ref);
         return;
       }
       if (resuming === 'redux-return') {
@@ -170,7 +170,7 @@
     #buildVersion, #projectSupport, #menuDialog .controls-guide, #playerModes, #restartNotice,
     #overlay:not(:has(#settingsModal:not([hidden]),#singlePlayerPanel:not([hidden]),#multiplayerEntry:not([hidden]),#roomPanel:not([hidden]),#hostConsole:not([hidden]))),
     #mainMenu > .rom-modal > :is(.modal-stripe,.edition,.game-logo,.message,.dropzone,.rom-meta,.launch-options,.first-run),
-    html.redux-demo .arcade-tools { display:none!important }
+    html:is(.redux-demo,.redux-viewer) .arcade-tools { display:none!important }
     #errorNotice:not([hidden]) { z-index:2147483647!important }`;
   document.head.appendChild(demoCSS);
 

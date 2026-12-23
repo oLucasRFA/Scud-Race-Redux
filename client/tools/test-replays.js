@@ -46,9 +46,9 @@ async function finishAndIsolation() {
   // A compatible file must still stop playback if the cabinet drifts.
   const replayShell={phase:'library',loading(){},dismissLoader(){},checkVisibility(){},
     arcade:{startReplay(){},finishWarmup(){}}};
-  const replayContext={...globals,ScudRedux:replayShell,ScudReplayStorage:{read:()=>saved[0]}};
+  const replayContext={...globals,ScudReplayCamera:class {},ScudRedux:replayShell,ScudReplayStorage:{read:()=>saved[0]}};
   const warnings=[];
-  vm.runInNewContext(source,{window:replayContext,DataView,Uint8Array,
+  vm.runInNewContext(source,{window:replayContext,DataView,Uint8Array,clearTimeout,
     console:{warn:(...args)=>warnings.push(args[0])}});
   const replay=replayShell.replays;
   await replay.watch({});
@@ -94,7 +94,109 @@ async function linkedRoundTrip() {
   assert.throws(()=>replay.open(2,0));
 }
 
+async function transport() {
+  const vm=require('node:vm');
+  require('../src/overlay/replay-camera');
+  require('../src/overlay/replay-frames');
+  let opened=0,started=0;
+  const tape=new format.Tape(),h=new Uint8Array(12<<20),b=32;
+  for (let n=0;n<30;n++) tape.push(Uint8Array.of(n,0,0,0,128,0,0),0);
+  const raw=await format.pack({...tape.snapshot(),start:4,rules:race.defaults,car:5,gear:1,course:2,
+    paint:null,driver:'Driver',date:123,mode:'local',laps:0,ticks:0,splits:[],place:0,result:'retired',
+    checks:[[29,0]],deaths:[10]});
+  const shell={phase:'library',loading(){opened++;},dismissLoader(){},checkVisibility(){},
+    arcade:{startReplay(){started++;},finishWarmup(){},skipReplay(){}}};
+  const window={ScudRedux:shell,ScudReplayStorage:{read:()=>raw},ScudReplayFormat:format,
+    ScudReplayFrames,ScudReplayCamera,ScudAP:{engine:{ram:b}}};
+  vm.runInNewContext(await fs.readFile(path.join(__dirname,'../src/overlay/redux-replays.js'),'utf8'),
+    {window,console,clearTimeout,setTimeout,performance,queueMicrotask});
+  const api=shell.replays;
+  await api.watch({});
+  const v=api.viewer;
+  const packet=0x200000, u=new Uint32Array(h.buffer,packet,44);
+  const tex=0x300000,tile=0x210000;
+  u[5]=tex; u[6]=1; u[7]=packet+512;
+  u[24]=u[28]=u[29]=1; u[26]=tile; u[27]=packet+800;
+  u[30]=4; u[31]=packet+1024; u[32]=1; u[33]=packet+1200;
+  const refs=new Uint32Array(h.buffer,u[31],8);
+  refs.set([101,7,102,7,103,7,4,0xffffffff]);
+  h[u[7]]=h[u[27]]=1;
+  let texture,tiles,picture;
+  const renderer={gpuTilegen:true,pull:{generation:0},device:{queue:{
+    writeTexture(_,data){texture=new Uint8Array(data)[0];},
+    writeBuffer(_,offset,data){tiles=new Uint8Array(data)[0];}
+  }},upload(bytes){
+    const header=new Uint32Array(bytes.buffer,0,44);
+    assert.deepEqual(new Uint32Array(bytes.buffer,header[31],8),refs);
+    picture=bytes[header[33]];
+  }};
+  const host={renderer,fieldMs:1,setPaused(value){this.paused=value;},draw(){}};
+  function advance(n) {
+    h[u[33]]=h[tex]=h[tile]=n;
+    api.field(host,h,0,packet);
+    assert.equal(h[0],n,'each SRR input is read once');
+  }
+  const settle=async n=>{
+    for (let i=0;i<500 && v.goal!=null;i++) await new Promise(resolve=>setTimeout(resolve,2));
+    assert.equal(v.goal,null);
+    assert.equal(v.field-1,n);
+    assert.equal(host.paused,true);
+  };
+  for (let n=0;n<=8;n++) advance(n);
+  api.step(5);
+  for (let n=9;n<=13;n++) advance(n);
+  await settle(13);
+  api.step(-1);
+  await settle(12);
+  assert.deepEqual([picture,texture,tiles],[12,12,12]);
+  api.step(-5); api.step(1);
+  await settle(8);
+  assert.deepEqual([picture,texture,tiles],[8,8,8]);
+  assert.equal(v.head,13);
+  api.seek(-10);
+  await settle(4);
+  api.pause(false);
+  for (let i=0;i<500 && host.paused;i++) await new Promise(resolve=>setTimeout(resolve,2));
+  assert.equal(host.paused,false);
+  assert.equal(v.field,14);
+  assert.equal(v.death,1);
+  host.inFlight=true;
+  api.step(-1);
+  advance(14);
+  host.inFlight=false;
+  await settle(12);
+  api.seek(1000);
+  for (let i=0;i<500 && host.paused;i++) await new Promise(resolve=>setTimeout(resolve,2));
+  for (let n=15;n<30;n++) advance(n);
+  await settle(29);
+  assert.equal(v.ended,'Replay complete');
+  api.step(-5);
+  await settle(24);
+  assert.equal(v.ended,null);
+  api.seek(29);
+  await settle(29);
+  assert.equal(v.ended,'Replay complete');
+  assert.equal(v.check,1);
+  assert.equal(opened,1);
+  assert.equal(started,1);
+  const camera=v.camera, identity=Float32Array.of(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1);
+  for (const name of ['Close','Far','Bumper','Cockpit','Recorded']) {
+    camera.cycle();
+    assert.equal(camera.name,name);
+    const p=identity.slice();
+    camera.project(p,false);
+    assert.equal(p.every((x,i)=>x===identity[i]),name==='Recorded');
+  }
+  camera.toggle();
+  camera.move(1,2,3);
+  const p=identity.slice();
+  camera.project(p,false);
+  assert.deepEqual([...p.slice(12)],[-1,-2,3,1]);
+  console.log('Replay transport, cached geometry, texture and tile history, camera and end boundaries passed.');
+}
+
 async function run() {
+  await transport();
   await finishAndIsolation();
   await linkedRoundTrip();
   assert.equal(format.ENGINE,require('../game-source.json').ref);

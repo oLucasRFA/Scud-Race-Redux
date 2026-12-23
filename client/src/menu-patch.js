@@ -56,7 +56,7 @@ function patch(file, source) {
   host.start({ M3_BACKUP:`);
     replace("if (intent?.view === 'room' && intent.closed)", `window.ScudRedux?.ready({
       start: async () => { controls.enabled = false; await startSingle(); },
-      playReplay: (ref,target) => restartRedux({view:'redux-replay',mode:'local',ref,target}),
+      playReplay: ref => restartRedux({view:'redux-replay',mode:'local',ref}),
       exitReplay: () => restartWith({view:'redux-return',mode:'local'}),
       skipReplay: () => { host.reduxWarmup=true; audio.setVolume(0); },
       startReplay: async record => {
@@ -243,6 +243,10 @@ async function launchRedux(options) {
       return r.text();
     })`);
     replace("module: r3d, entryPoint: 'fs'", "module: r3d, entryPoint: colorWrite ? 'fs' : 'fs_depth'");
+    replace('uniform.set(vps.subarray(o + 24, o + 28), 16);', `if (v.full) this.replayCamera?.project(uniform,v.framedSky);
+      uniform.set(vps.subarray(o + 24, o + 28), 16);`);
+    replace('if (u32[24] && u32[29]) {', `if (this.replayCamera) this.replayCamera.sample(heap,u32,window.ScudRedux.replays.viewer.record.car);
+    if (u32[24] && u32[29]) {`);
     // Both observers share the existing optional frame sample. Never wait on the GPU.
     replace('if (this.performanceProbe) {', 'if (this.performanceProbe || window.ScudAP?.raceProbe) {');
     replace('this.performanceProbe({ now: rt3', 'const sample = { now: rt3');

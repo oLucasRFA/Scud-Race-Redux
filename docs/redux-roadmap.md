@@ -120,6 +120,7 @@ A [biblioteca de replays](replays.md) usa arquivos `.srr`. A gravação acompanh
 
 - O Windows portátil salva em **Scud Race Replays** ao lado do executável. No Android o jogador escolhe a pasta pelo seletor do sistema.
 - A biblioteca permite filtrar, assistir, pausar, avançar, voltar, reiniciar, importar, exportar e excluir com confirmação. Demonstrações e reproduções não geram arquivos.
+- O visor mantém o gabinete ativo durante a navegação. Permite passos de 1 ou 5 quadros nos dois sentidos, repetição ao segurar, troca de câmera, câmera livre e ocultação dos controles.
 - A indicação de chegada, tempo esgotado ou abandono separa as provas incompletas. A versão do formato, a revisão do motor e os dados da corrida são verificados antes da reprodução.
 - **Ghost Battle** continua em outra etapa. Apenas Time Lap completo e compatível será elegível. Comparar pista, sentido, regras e voltas. Decidir se carro e câmbio precisam coincidir. O fantasma não deve interferir na física nem gerar recompensas.
 

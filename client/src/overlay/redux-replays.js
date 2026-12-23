@@ -78,26 +78,97 @@
     // Linked cabinets synchronize their results in 30/31 before Time Up.
     else if (phase!==21 && !(network && (phase===30 || phase===31))) save('retired');
   }
-  function pause(value=true) {
-    if (!viewer || viewer.ended || !viewer.host) return;
-    if (shell.phase==='replay-load' && value) return;
-    viewer.host.setPaused(value);
-    viewer.paused=value;
-    api.ui?.update(viewer);
-  }
+  // head is the last simulated field. field-1 is the picture on screen.
+  // Only play() advances the SRR reader, link, death events and signatures.
+  const COMPLETE='Replay complete';
   function end(reason) {
-    viewer.host?.setPaused(true);
-    shell.phase='watch';
-    viewer.ended=reason;
-    viewer.paused=true;
+    const v=viewer;
+    ++v.request;
+    clearTimeout(v.timer);
+    v.host?.setPaused(true);
+    v.ended=reason;
+    v.paused=true;
+    v.goal=null;
     shell.arcade.finishWarmup();
-    shell.dismissLoader();
-    api.ui?.update(viewer);
+    if (shell.phase!=='watch') {
+      shell.dismissLoader();
+      shell.phase='watch';
+    }
+    api.ui?.update(v);
   }
-  function play(host,h,p,b) {
-    const v=viewer, r=v.record, n=v.field++;
+  function live(v) {
+    v.goal=null;
+    shell.arcade.finishWarmup();
+    if (v.field===v.record.fields) return end(COMPLETE);
+    v.host.setPaused(v.paused);
+    api.ui?.update(v);
+  }
+  function cachedTick(v) {
+    if (v.paused || v.ended) return;
+    if (v.field>v.head) return live(v);
+    const now=performance.now();
+    v.due=Math.max(now-50,(v.due??now)+(v.host.fieldMs||17.385));
+    v.timer=setTimeout(()=>restore(v,v.field,v.request,true),Math.max(0,v.due-now));
+  }
+  async function restore(v,target,request,ticking=false) {
+    try {
+      const n=Math.min(target,v.head);
+      const cache=v.cache;
+      const commit=cache && cache.at!==n ? await cache.prepare(n) : null;
+      if (request!==v.request || v!==viewer) return;
+      commit?.();
+      if (target>v.head) {
+        // Only run fields we haven't seen yet. Keep the old picture visible.
+        shell.arcade.skipReplay();
+        v.host.setPaused(false);
+        return;
+      }
+      v.field=n+1;
+      v.goal=null;
+      if (v.host.reduxWarmup) shell.arcade.finishWarmup();
+      v.host.pendingDraw=false;
+      v.host.draw?.(1);
+      if (ticking) cache?.playSound(n);
+      if (n===v.head) return live(v);
+      if (!ticking || n%6===0) api.ui?.update(v);
+      cachedTick(v);
+    } catch (error) {
+      if (request!==v.request) return;
+      console.warn('[Replays]',error);
+      end('Replay interrupted');
+    }
+  }
+  function seek(target,paused=viewer?.paused) {
+    const v=viewer;
+    if (!v?.host || shell.phase!=='watch' || (v.ended && v.ended!==COMPLETE) || !Number.isFinite(target)) return;
+    target=Math.round(Math.max(v.record.start,Math.min(v.record.fields-1,target)));
+    ++v.request;
+    clearTimeout(v.timer);
+    v.due=null;
+    v.ended=null;
+    v.goal=target;
+    v.paused=paused;
+    v.host.setPaused(true);
+    api.ui?.update(v);
+    // A field already released to the worker must finish its upload first.
+    if (!v.host.inFlight) void restore(v,target,v.request);
+  }
+  function step(delta) {
+    if (viewer) seek((viewer.goal??(viewer.field-1))+delta,true);
+  }
+  function pause(value=true) {
+    const v=viewer;
+    if (!v?.host || shell.phase!=='watch' || v.ended || v.paused===value) return;
+    if (v.goal!=null || v.field<=v.head || v.host.inFlight) return seek(v.field-1,value);
+    v.paused=value;
+    v.host.setPaused(value);
+    api.ui?.update(v);
+  }
+  function play(host,h,p,b,packet) {
+    const v=viewer, r=v.record;
     v.host=host;
     if (v.ended) return;
+    const n=++v.head;
     v.next(h,p);
     if (r.deaths[v.death]===n) {
       v.death++;
@@ -111,24 +182,47 @@
       }
       v.check++;
     }
-    if (n===v.target) {
-      shell.arcade.finishWarmup();
+    if (host.renderer && packet!=null) {
+      host.renderer.replayCamera=v.camera;
+      v.cache??=new window.ScudReplayFrames(host);
+      v.cache.capture(n,h,packet,phaseOf(h,b),r.car,r.start);
+    }
+    if (shell.phase==='replay-load') {
+      v.field=n+1;
+      if (n<v.target) {
+        if (n%12===0) api.ui?.update(v);
+        return;
+      }
       shell.dismissLoader();
       shell.phase='watch';
+      live(v);
       shell.checkVisibility();
-      api.ui?.update(v);
+      return;
     }
-    if (n===r.fields-1) return end('Replay complete');
-    if (n%12===0) api.ui?.update(v);
+    if (v.goal!=null && n>v.goal) {
+      host.setPaused(true);
+      shell.arcade.skipReplay();
+      const request=v.request;
+      queueMicrotask(()=>{ if (request===v.request) void restore(v,v.goal,request); });
+      return;
+    }
+    if (v.goal!=null && n<v.goal) {
+      if (host.paused) { shell.arcade.skipReplay(); host.setPaused(false); }
+      if (n%12===0) api.ui?.update(v);
+      return;
+    }
+    v.field=n+1;
+    if (v.goal!==null || n===r.fields-1) return live(v);
+    if (n%6===0) api.ui?.update(v);
   }
-  async function watch(ref,target) {
+  async function watch(ref) {
     shell.phase='replay-load';
     shell.loading('Opening replay…');
     try {
       const {record,next}=await format.unpack(await storage.read(ref));
       if (record.network) linkBuffer=await format.expandLink(record.network);
-      viewer={record,next,ref,field:0,check:0,death:0,paused:false,
-        target:Math.max(record.start,Math.min(Number(target)||0,record.fields-1))};
+      viewer={record,next,ref,field:0,head:-1,check:0,death:0,paused:false,
+        goal:null,request:0,target:record.start,camera:new window.ScudReplayCamera()};
       api.ui?.watch(viewer);
       await shell.arcade.startReplay(record);
     } catch (error) {
@@ -137,21 +231,6 @@
       shell.dismissLoader();
       api.ui?.open('keyboard','Could not play this replay.');
     }
-  }
-  function seek(target) {
-    if (!viewer) return;
-    const v=viewer;
-    target=Math.round(Math.max(v.record.start,Math.min(v.record.fields-1,target)));
-    if (target<v.field || v.ended) {
-      shell.phase='launcher';
-      v.host.setPaused(true);
-      return shell.arcade.playReplay(v.ref,target);
-    }
-    v.target=target;
-    shell.phase='replay-load';
-    shell.loading('Seeking…');
-    shell.arcade.skipReplay();
-    pause(false);
   }
   const api=shell.replays={
     begin(rules) { session=rules; },
@@ -172,7 +251,7 @@
     },
     get watching() { return !!viewer; },
     get viewer() { return viewer; },
-    pause,seek,watch,
+    pause,seek,step,watch,
     failed() { if (viewer) end('Replay interrupted'); },
     death() { if (active && deaths.length<256) deaths.push(tape.fields); },
     flush() {
@@ -180,11 +259,11 @@
       save(active?.finishAt!=null?'finish':'retired');
       return write;
     },
-    field(host,h,p) {
+    field(host,h,p,packet) {
       if (stopped || (!session && !viewer)) return;
       const ram=window.ScudAP.engine.ram;
       try {
-        if (viewer) play(host,h,p,ram);
+        if (viewer) play(host,h,p,ram,packet);
         else record(h,p,ram);
       } catch (error) {
         console.warn('[Replays]',error);

@@ -75,8 +75,8 @@
     if (!showroom) {
       const ram = ScudAP.engine?.ram;
       if (!ram || u[32] < 20) return;
-      const stage = heap[ram + 0x104004];
-      model = heap[ram + 0x104f47] - 4;
+      const stage = heap.replay?.phase ?? heap[ram + 0x104004];
+      model = (heap.replay?.car ?? heap[ram + 0x104f47]) - 4;
       if (stage < 19 || stage > 23 || !paintColors[model]) return;
     }
     const scene = new Uint32Array(heap.buffer, u[2], u[1] * 20);

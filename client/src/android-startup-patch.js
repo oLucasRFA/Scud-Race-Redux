@@ -82,7 +82,7 @@ function patchAndroidRenderer(source) {
   replace('const u32 = new Uint32Array(heap.buffer, packet, PACKET_WORDS);',
     `const u32 = new Uint32Array(heap.buffer, packet, PACKET_WORDS);
     const ram = window.ScudAP?.engine?.ram;
-    const phase = ram && heap[ram + 0x104004];
+    const phase = heap.replay?.phase ?? (ram && heap[ram + 0x104004]);
     this.racing = phase >= 19 && phase <= 23;`, 'race phase');
   // Reuse the engine's cadence filter, cooldowns and small resolution steps.
   // Explicit dynamic, manual and energy preferences keep their own controller.

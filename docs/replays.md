@@ -22,12 +22,21 @@ The game saves a race after the finish settles, on Time Up, or when leaving a ru
 | Choose an action | Left / Right | D-pad left / right | Tap the action |
 | Play or confirm | Enter | A / Cross | Play or confirm |
 | Cycle filters | F | Y / Triangle | Filter above the list |
-| Pause or resume | Space / Enter | A / Cross / Start | Pause / Resume |
-| Seek by ten seconds | Left / Right | D-pad left / right | −10s or +10s |
-| Restart | Up | D-pad up | Restart |
-| Return | Esc | B / Circle | Library, Back or Android Back |
+| Play or pause | Space / Enter | A / Cross / Start | Centre button |
+| Step back or forward 1 frame | Comma / Period | LB / RB | ◀ 1 / 1 ▶ |
+| Step back or forward 5 frames | [ / ] | LT / RT | ◀◀ 5 / 5 ▶▶ |
+| Seek by ten seconds | Left / Right | D-pad left / right | Drag the timeline |
+| Go to the start | Up | D-pad up | Drag to the start |
+| Cycle views | C | X / Square | Camera name |
+| Toggle free camera | F | Y / Triangle | Freecam |
+| Hide or show controls | H | Back / Share | Hide UI / tap the picture |
+| Return | Esc | B / Circle | Library or Android Back |
 
-Tap the picture to reveal the controls and drag the timeline for a specific moment. The viewer simulates the original race from the beginning, so rewinding or restarting may take a few seconds. Sound is muted during seeking. Playback uses a disposable cabinet. It leaves the local garage, cabinet scores, race history and Archipelago checks alone.
+A step pauses playback. Hold any step control to repeat it. Each frame on the counter represents one simulation field, including any repeated arcade pictures. The centre button shows two bars during playback and a triangle while paused. At the finish you can step back or press Play to watch again. Hiding the viewer leaves the game's own graphics intact.
+
+**Camera** cycles through Recorded, Close, Far, Bumper and Cockpit. Freecam starts from the selected view. Drag to look, use WASD to move, Q / E for height, the mouse wheel to move forward or back and R to reset. On a gamepad, move with the left stick and look with the right. On touchscreens drag the left half to move and the right half to look. Hold a second finger down and drag the first for height. The camera works while paused. These are alternate viewpoints on the recorded scene. The arcade can omit parts of a car or the surroundings outside its original field of view. Freecam cannot recover missing geometry.
+
+**Seeking** keeps one isolated cabinet running. The viewer caches compressed scene data and changed texture and tile pages for the current session. Rewinding, restarting and resuming use the cached pictures without replaying the inputs. A jump beyond the furthest simulated frame still takes time to process new fields. The controls stay available and a new seek can change the destination. Longer sessions use more temporary browser storage. Closing the viewer releases the cache. It never goes into the .srr file. The viewer leaves the garage, cabinet scores, race history and Archipelago checks alone.
 
 ## Share a race
 

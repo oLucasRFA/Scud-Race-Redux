@@ -23,13 +23,29 @@
       <dialog id="deleteReplay"><small>RACE ARCHIVE</small><h2>Delete replay?</h2><p></p>
         <button id="keep">Cancel</button><button id="erase">Delete</button></dialog>
     </section>
-    <section id="playback" hidden>
-      <button id="replayTag" aria-label="Show replay controls">▶︎ REPLAY</button>
+    <section id="playback" hidden aria-label="Replay viewer">
       <div id="transport">
-        <div><b id="watchState"></b><span id="watchName"></span><time></time></div>
+        <div class="readout"><b id="watchState"></b><span id="watchName"></span>
+          <span id="frameCount"></span><time></time></div>
         <input type="range" id="timeline" aria-label="Replay position" step="1">
-        <div class="tools"><button id="libExit">Library</button><button id="rewind">−10s</button>
-          <button id="toggle">Pause</button><button id="forward">+10s</button><button id="restart">Restart</button></div>
+        <div class="deck">
+          <div>
+            <button id="camera" title="Cycle camera (C)"><svg viewBox="0 0 24 24"><path d="M2 6h13v12H2z M17 10l5-4v12l-5-4z"/></svg><span></span></button>
+            <button id="freecam" title="Free camera (F)" aria-pressed="false">Freecam</button>
+          </div>
+          <div class="steps">
+            <button id="backFive" aria-label="Back 5 frames" data-step="-5"><svg viewBox="0 0 24 24"><path d="M12 5v14L2 12z M22 5v14l-10-7z"/></svg>5</button>
+            <button id="backOne" aria-label="Back 1 frame" data-step="-1"><svg viewBox="0 0 24 24"><path d="M4 5h3v14H4z M20 5v14L8 12z"/></svg>1</button>
+            <button id="toggle" aria-label="Pause"><svg viewBox="0 0 24 24"><path id="pauseIcon" d="M5 3h5v18H5z M14 3h5v18h-5z"/><path id="playIcon" d="M6 2v20l16-10z"/></svg></button>
+            <button id="nextOne" aria-label="Forward 1 frame" data-step="1">1<svg viewBox="0 0 24 24"><path d="M17 5h3v14h-3z M4 5v14l12-7z"/></svg></button>
+            <button id="nextFive" aria-label="Forward 5 frames" data-step="5">5<svg viewBox="0 0 24 24"><path d="M2 5v14l10-7z M12 5v14l10-7z"/></svg></button>
+          </div>
+          <div>
+            <button id="hideUI" title="Hide controls (H)"><svg viewBox="0 0 24 24"><path d="M2 12Q12-2 22 12Q12 26 2 12ZM4 3l16 18" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>Hide UI</button>
+            <button id="libExit" title="Return to library (Esc)">Library</button>
+          </div>
+        </div>
+        <div id="camTips" hidden>Drag to look · WASD to move · Q / E for height · R to reset</div>
       </div>
     </section>`;
   root.append(template.content);
@@ -198,19 +214,28 @@
     await refresh('Replay deleted.');
   });
 
-  function reveal() {
+  const deck=$('transport'), timeline=$('timeline');
+  let manualHide=false,held,repeatTimer,drag,scrubbing=false,wasPaused;
+  const keys=new Set();
+  function reveal(force=false) {
+    if (force) manualHide=false;
+    if (manualHide) return;
     clearTimeout(hideTimer);
-    $('transport').hidden=false;
-    if (!api.viewer?.paused) hideTimer=setTimeout(()=>{ $('transport').hidden=true; },3400);
+    deck.hidden=false;
+    if (!api.viewer?.paused && !held && !scrubbing) hideTimer=setTimeout(()=>{ deck.hidden=true; },4800);
+  }
+  function hide() {
+    clearTimeout(hideTimer);
+    deck.hidden=manualHide=true;
   }
   function watch(v) {
     host.dataset.viewer='';
     document.documentElement.classList.add('redux-viewer');
     $('watchName').textContent=course(v.record)+'  /  '+v.record.driver;
-    $('timeline').min=v.record.start;
-    $('timeline').max=v.record.fields-1;
+    timeline.min=v.record.start;
+    timeline.max=v.record.fields-1;
     startPad();
-    reveal();
+    reveal(true);
   }
   function update(v) {
     const r=v.record;
@@ -218,39 +243,142 @@
       root.querySelector('#load p').textContent='Preparing replay  '+Math.floor(v.field*100/(v.target+1))+'%';
       return;
     }
+    const failed=v.ended && v.ended!=='Replay complete';
     if (player.hidden || host.hidden) {
       host.hidden=player.hidden=false;
-      reveal();
+      reveal(true);
     }
-    $('watchState').textContent=v.ended|| (v.paused?'Paused':'Playing');
-    $('toggle').textContent=v.ended?'Replay':v.paused?'Resume':'Pause';
+    if (failed) reveal(true);
+    const n=Math.max(r.start,v.field-1);
+    $('watchState').textContent=v.ended || (v.goal>v.head?'Seeking':v.paused?'Paused':'Playing');
+    $('toggle').dataset.paused=v.paused;
+    const label=v.ended?'Restart':v.paused?'Play':'Pause';
+    $('toggle').setAttribute('aria-label',label);
+    $('toggle').title=label+' (Space)';
     if (v.paused) reveal();
-    if (!$('timeline').matches(':active')) $('timeline').value=v.field-1;
-    player.querySelector('time').textContent=duration(v.field-r.start)+' / '+duration(r.fields-r.start);
+    if (!scrubbing) timeline.value=v.goal??n;
+    timeline.disabled=$('toggle').disabled=!!failed;
+    for (const b of player.querySelectorAll('[data-step]')) b.disabled=!!failed;
+    $('frameCount').textContent='F '+(n-r.start+1)+' / '+(r.fields-r.start);
+    player.querySelector('time').textContent=duration(n-r.start)+' / '+duration(r.fields-1-r.start);
+    $('camera').querySelector('span').textContent=v.camera.free?'Cycle':v.camera.name;
+    $('camera').setAttribute('aria-label','Change camera · '+v.camera.name);
+    $('freecam').setAttribute('aria-pressed',v.camera.free);
+    $('camTips').hidden=!v.camera.free;
+    if (v.camera.free) $('camTips').textContent=matchMedia('(pointer:coarse)').matches?
+      'Drag left half to move · Drag right half to look · Two fingers for height':
+      'Drag to look · WASD to move · Q / E for height · R to reset';
   }
-  function seek(target) {
-    if (!api.viewer?.host) return;
+  function cancelHold() {
+    clearTimeout(repeatTimer);
+    held=null;
+  }
+  function hold(source,delta) {
+    cancelHold();
+    held=source;
+    reveal();
+    api.step(delta);
+    function repeat() {
+      if (held!==source || shell.phase!=='watch') return;
+      const v=api.viewer;
+      // Don't keep adding work while a long seek or decompression is pending.
+      if (v.goal==null) api.step(delta);
+      repeatTimer=setTimeout(repeat,65);
+    }
+    repeatTimer=setTimeout(repeat,310);
+  }
+  for (const b of player.querySelectorAll('[data-step]')) {
+    b.title=b.getAttribute('aria-label')+' · Hold to repeat';
+    b.onpointerdown=e=>{
+      if (!e.isPrimary || e.button!==0) return;
+      e.preventDefault();
+      b.setPointerCapture(e.pointerId);
+      hold(b,+b.dataset.step);
+    };
+    b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>{ if (held===b) cancelHold(); };
+    b.oncontextmenu=e=>e.preventDefault();
+    b.onclick=e=>{ if (!e.detail) api.step(+b.dataset.step); };
+  }
+  $('libExit').onclick=()=>{
+    cancelHold();
     player.hidden=true;
-    api.seek(target);
-  }
-  $('libExit').onclick=()=>{player.hidden=true;shell.phase='launcher';shell.arcade.exitReplay();};
+    shell.phase='launcher';
+    shell.arcade.exitReplay();
+  };
   $('toggle').onclick=()=>{
-    if (api.viewer.ended) return $('restart').click();
-    api.pause(!api.viewer.paused);
+    const v=api.viewer;
+    if (v.ended) api.seek(v.record.start,false);
+    else api.pause(!v.paused);
     reveal();
   };
-  $('timeline').onchange=e=>seek(+e.target.value);
-  $('restart').onclick=()=>seek(api.viewer.record.start);
-  $('forward').onclick=()=>seek(api.viewer.field+575);
-  $('rewind').onclick=()=>seek(api.viewer.field-575);
-  player.onpointermove=player.onclick=reveal;
+  timeline.onpointerdown=()=>{
+    scrubbing=true;
+    wasPaused=api.viewer.paused;
+    api.pause();
+  };
+  timeline.oninput=()=>api.seek(+timeline.value,scrubbing || api.viewer.paused);
+  timeline.onchange=()=>{
+    const v=api.viewer;
+    if (!scrubbing && +timeline.value!==(v.goal??v.field-1)) api.seek(+timeline.value);
+  };
+  function finishScrub() {
+    if (!scrubbing) return;
+    scrubbing=false;
+    api.seek(+timeline.value,wasPaused);
+    reveal();
+  }
+  window.addEventListener('pointerup',finishScrub);
+  window.addEventListener('pointercancel',finishScrub);
+  function camera(action,...args) {
+    const v=api.viewer;
+    if (shell.phase!=='watch') return;
+    v.camera[action](...args);
+    if (v.paused || v.field<=v.head) v.host?.draw?.(1);
+    if (action==='toggle' || action==='cycle') { update(v); reveal(); }
+  }
+  $('camera').onclick=()=>camera('cycle');
+  $('freecam').onclick=()=>camera('toggle');
+  $('hideUI').onclick=hide;
+  player.onpointerdown=e=>{
+    if (e.target!==player) { reveal(); return; }
+    if (!e.isPrimary && drag) { drag.lift=true; return; }
+    player.setPointerCapture(e.pointerId);
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,move:e.pointerType==='touch' && e.clientX<innerWidth/2};
+  };
+  player.onpointermove=e=>{
+    if (!drag) { if (e.pointerType==='mouse') reveal(); return; }
+    if (drag.id!==e.pointerId || !api.viewer.camera.free) return;
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+    if (!drag.moved && Math.hypot(dx,dy)<3) return;
+    Object.assign(drag,{moved:true,x:e.clientX,y:e.clientY});
+    if (drag.lift) camera('move',0,-dy*.025,0);
+    else if (drag.move) camera('move',dx*.025,0,-dy*.025);
+    else camera('look',dx*.005,dy*.005);
+  };
+  player.onpointerup=e=>{
+    if (!drag) return;
+    if (drag.id!==e.pointerId) { drag.lift=false; return; }
+    if (!drag.moved) reveal(true);
+    drag=null;
+  };
+  player.onpointercancel=()=>{drag=null;};
+  player.onwheel=e=>{
+    if (!api.viewer.camera.free || e.target!==player) return;
+    e.preventDefault();
+    camera('move',0,0,-e.deltaY*.008);
+  };
   function key(action) {
     if (api.watching) {
       if (action==='back') return $('libExit').click();
       if (shell.phase!=='watch') return;
+      const v=api.viewer;
+      if (action==='hide') return deck.hidden?reveal(true):hide();
       reveal();
-      const target={select:'toggle',up:'restart',left:'rewind',right:'forward'}[action];
-      if (target) $(target).click();
+      if (action==='select') $('toggle').click();
+      if (action==='up') api.seek(v.record.start);
+      if (action==='left' || action==='right') api.seek((v.goal??v.field-1)+(action==='left'?-575:575));
+      if (action==='filter') $('freecam').click();
+      if (action==='camera') $('camera').click();
       return;
     }
     if (busy) return;
@@ -275,30 +403,64 @@
     focus(actions[i<0?(step>0?0:actions.length-1):(i+step+actions.length)%actions.length]);
   }
   function visible() { return ['library','watch','replay-load'].includes(shell.phase); }
+  const steps={Comma:-1,Period:1,BracketLeft:-5,BracketRight:5};
   addEventListener('keydown',e=>{
     if (!visible()) return;
     e.stopImmediatePropagation();
     if (e.code==='Tab') return;
     e.preventDefault();
+    if (shell.phase==='watch') {
+      if (e.code in steps) {
+        if (!e.repeat) hold(e.code,steps[e.code]);
+        return;
+      }
+      if (api.viewer.camera.free) {
+        keys.add(e.code);
+        if (e.code==='KeyR') camera('reset');
+      }
+    }
     const cmd={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',Enter:'select',
-      NumpadEnter:'select',Space:'select',Escape:'back',KeyF:'filter'}[e.code];
-    if (!cmd || (e.repeat && !['up','down'].includes(cmd))) return;
+      NumpadEnter:'select',Space:'select',Escape:'back',KeyF:'filter',KeyC:'camera',KeyH:'hide'}[e.code];
+    if (!cmd || (!api.watching && ['camera','hide'].includes(cmd)) ||
+      (e.repeat && (api.watching || !['up','down'].includes(cmd)))) return;
     hints('keyboard');
     key(cmd);
   },true);
+  addEventListener('keyup',e=>{
+    keys.delete(e.code);
+    if (held===e.code) cancelHold();
+  },true);
+  function release() { cancelHold(); keys.clear(); drag=null; scrubbing=false; }
+  addEventListener('blur',release);
+  document.addEventListener('visibilitychange',()=>{ if (document.hidden) release(); });
   function startPad() {
     cancelAnimationFrame(frame);
     previous=undefined;
-    function poll() {
+    let last=performance.now();
+    function poll(now) {
       if (!visible()) return;
       const pad=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.connected);
       const hit=i=>pad?.buttons[i]?.pressed;
-      const x=pad?.axes[0]||0,y=pad?.axes[1]||0;
-      const cmd=hit(1)?'back':hit(0)||hit(9)?'select':hit(3)?'filter':hit(12)||y<-.6?'up':
-        hit(13)||y>.6?'down':hit(14)||x<-.6?'left':hit(15)||x>.6?'right':null;
+      const axis=i=>Math.abs(pad?.axes[i]||0)>.16?pad.axes[i]:0;
+      const watch=shell.phase==='watch', free=watch && api.viewer.camera.free;
+      const dt=Math.min((now-last)/1000,.05);
+      last=now;
+      if (free) {
+        const down=code=>Number(keys.has('Key'+code));
+        const dx=axis(0)+down('D')-down('A'),dz=-axis(1)+down('W')-down('S'),dy=down('E')-down('Q');
+        if (dx || dy || dz) camera('move',dx*dt*6,dy*dt*6,dz*dt*6);
+        if (axis(2) || axis(3)) camera('look',axis(2)*dt*2,axis(3)*dt*2);
+      }
+      const x=free?0:axis(0),y=free?0:axis(1);
+      const step=watch && (hit(4)?-1:hit(5)?1:hit(6)?-5:hit(7)?5:0);
+      const cmd=hit(1)?'back':hit(0)||hit(9)?'select':hit(3)?'filter':watch && hit(2)?'camera':
+        watch && hit(8)?'hide':step|| (hit(12)||y<-.6?'up':hit(13)||y>.6?'down':
+        hit(14)||x<-.6?'left':hit(15)||x>.6?'right':null);
+      if (held==='pad' && previous!==cmd) cancelHold();
       if (cmd && previous===null) {
         hints(/sony|dualshock|dualsense|054c/i.test(pad.id)?'sony':'pad');
-        key(cmd);
+        if (typeof cmd==='number') hold('pad',cmd);
+        else key(cmd);
       }
       previous=cmd;
       frame=requestAnimationFrame(poll);

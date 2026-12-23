@@ -19,14 +19,14 @@
 #library .collection,#raceCard{position:absolute;top:calc(var(--bar) + 3.8vh);bottom:calc(var(--bar) + 7.2vh);
   display:flex;flex-direction:column;gap:1.55vh}
 #library .collection{left:5%;width:43%}
-#library .shelf,#library .tools,#playback .tools,#transport>div{display:flex;align-items:center;justify-content:space-between;gap:.6em}
+#library .shelf,#library .tools,#transport>div{display:flex;align-items:center;justify-content:space-between;gap:.6em}
 #library h2{margin:0;font-size:1.45em;letter-spacing:-.045em}
 #library .shelf h2:before{content:'';display:inline-block;height:.8em;width:.19em;margin-right:.4em;
   border-inline:.17em solid #ff9917;transform:skew(-13deg)}
 #library .tools button,#library #filter,#playback button{background:var(--blue);padding:.52em .85em;min-height:2.35em;
   transform:skew(-8deg);border:var(--line);font-size:.9em;box-shadow:0 .13em .35em #02081766}
 #library #filter{font-size:.79em;min-width:9em}
-#library .tools button,#playback .tools button{flex:1}
+#library .tools button{flex:1}
 #filmList {flex:1;overflow:auto;padding:.25em .55em;scrollbar-color:#529adf #091834;scrollbar-width:thin}
 #library .film {position:relative;display:flex;align-items:center;gap:1em;padding:.72em .9em;margin-bottom:.55em;
   min-height:9.6vh;width:100%;text-align:left;background:none;isolation:isolate}
@@ -56,7 +56,7 @@
 #raceData dt,#raceData dd{margin:0;padding:.4em 0;border-bottom:1px solid #92c5ff25}
 #raceData dt{color:#9cc9ff}
 #raceData dd{text-align:right}
-#library #watch,#playback #toggle{background:var(--gold);color:#091a3a;border-color:#fff4c5}
+#library #watch{background:var(--gold);color:#091a3a;border-color:#fff4c5}
 #library button:focus-visible,#library button:hover,#playback button:hover{outline:2px solid white;outline-offset:1px}
 #library #remove{color:#ffbf9c}
 #libraryMessage{position:absolute;left:5%;right:5%;bottom:calc(var(--bar) + 2vh);color:#ffbe62;font-size:.86em}
@@ -65,23 +65,60 @@
 #deleteReplay button{margin:.6em .4em 0 0;padding:.7em 1.2em;background:#164783}
 #deleteReplay #erase{background:#9e381d}
 :host([data-viewer]){background:transparent}
-#playback #replayTag{position:absolute;right:3vw;top:4vh;letter-spacing:.08em;font-size:.78em;border-left:.3em solid #ff8b16}
-#transport{position:absolute;bottom:4%;width:min(72%,52em);left:50%;transform:translateX(-50%);
-  background:linear-gradient(105deg,#091930f2,#0c3163ee);border:var(--line);border-top:3px solid #ff9b19;
-  padding:.8em 1.3em;box-shadow:0 1em 2.5em #02081877}
-#transport>div:first-child{font-size:.9em}
-#watchState{color:#ffb344;text-transform:uppercase}
-#watchName{flex:1;text-align:center}
-#timeline{display:block;width:100%;height:2em;accent-color:#ff990e;margin:.25em 0;cursor:pointer;touch-action:none}
-#playback .tools button{padding:.44em .4em}
+#playback{touch-action:none;--orange:#ffaf38;font:700 clamp(12px,1.25vw,23px)/1.2 Arial,sans-serif}
+#transport{position:absolute;bottom:max(3.5%,env(safe-area-inset-bottom));width:min(94%,69em);left:50%;transform:translateX(-50%);
+  box-sizing:border-box;padding:.85em 1.15em 1em;color:#eaf5ff;border:1px solid #90bbde66;border-radius:1.2em;
+  background:linear-gradient(150deg,#132c4afa,#071328f7 53%,#0d2039fa);box-shadow:0 .5em 1.8em #01071880,inset 0 1px #ffffff23}
+#transport .readout{gap:1.15em;padding-inline:.2em;font-variant-numeric:tabular-nums;white-space:nowrap}
+#watchState{color:var(--orange);text-transform:uppercase;font-size:.85em;letter-spacing:.08em}
+#watchName{flex:1;text-align:left;color:#e4edf6}
+#frameCount{font:600 .92em monospace;color:#98cff4}
+#timeline{display:block;width:100%;height:1.8em;accent-color:#ffac30;margin:.25em 0 .45em;cursor:pointer;touch-action:none}
+#transport .deck{display:grid;grid-template-columns:1fr auto 1fr;gap:.7em}
+.deck>div{display:flex;gap:.4em;align-items:center}
+.deck>div:last-child{justify-content:flex-end}
+#transport button{display:flex;align-items:center;justify-content:center;gap:.38em;transform:none;
+  font:700 .87em Arial,sans-serif;letter-spacing:.015em;color:#e6f3ff;height:3.45em;white-space:nowrap;
+  padding:0 .85em;border-radius:.7em;border:1px solid #7cadd64d;background:linear-gradient(#264261,#152f4c);
+  box-shadow:inset 0 1px #ffffff18,0 2px 4px #0003}
+#transport svg{width:1.45em;height:1.45em;fill:currentColor;pointer-events:none}
+#transport [data-step]{touch-action:none;min-width:3.9em;height:3em;padding:0 .55em;font-size:1em;gap:.18em}
+#transport [data-step] svg{width:1.65em;height:1.65em}
+#playback #toggle{font-size:1em;width:3.85em;height:3.85em;border-radius:50%;padding:0;margin:0 .25em;
+  border-color:#ffe7a3;background:var(--gold);color:#091a3a;box-shadow:0 .18em .8em #ff9e2233}
+#toggle svg{width:1.9em;height:1.9em}
+#toggle[data-paused=true] #pauseIcon,#toggle[data-paused=false] #playIcon{display:none}
+#transport button[aria-pressed=true]{color:#071a38;background:#8ddcff;border-color:#ddfbff}
+#transport button:focus-visible{outline:2px solid #ffeeb6;outline-offset:2px}
+#transport button:active{filter:brightness(1.32);translate:0 1px}
+#transport button:disabled{opacity:.55}
+#transport #camTips{display:block;color:#aad5f4;text-align:center;font-size:.9em;margin-top:.7em}
+@media(max-width:950px){
+  #transport{width:96%;padding:.7em .8em}
+  #transport button{padding:0 .55em}
+  #transport .deck{gap:.35em}
+  #transport [data-step]{min-width:3.4em}
+}
+@media(max-width:720px){
+  #transport .deck{grid-template-columns:1fr 1fr}
+  #transport .steps{grid-column:1/-1;grid-row:1;justify-content:center}
+  #transport .steps button[data-step]{width:17%;max-width:5em}
+  #transport .readout{gap:.6em}
+  #transport button{height:3.2em}
+}
+@media(max-width:460px){
+  #watchName{display:none}
+  #transport .deck{grid-template-columns:auto auto}
+  #transport button{font-size:.8em;padding:0 .45em}
+  #transport #hideUI svg,#transport #camera svg{display:none}
+}
 @media(max-height:495px){
   #library .collection,#raceCard{top:calc(var(--bar) + 2vh);bottom:calc(var(--bar) + 6vh);gap:1.15vh}
   #raceData dt,#raceData dd{padding:.22em 0}
   #raceCard .poster{padding:.75em 1.3em}
   #raceCard strong{font-size:1.72em}
-  #transport{width:84%}
   #libraryMessage{bottom:calc(var(--bar) + 1.3vh)}
-  #library .tools button,#playback .tools button{min-height:2.6em}
+  #library .tools button{min-height:2.6em}
 }
 @media(max-width:700px){
   #library .collection{left:3%;width:45%}
