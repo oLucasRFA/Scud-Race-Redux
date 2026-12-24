@@ -181,9 +181,8 @@
   const guards = new Map(), guardLast = new Map();
   let guardTimer = null, guardHits = 0;
 
-  function pickAllowed(cur, last, allowed) {
-    if (!allowed.length) return null;
-    const sorted = allowed.slice().sort((a, b) => a - b);
+  function pickAllowed(cur, last, sorted) {
+    if (!sorted.length) return null;
     if (last === undefined || cur >= last) {
       for (const v of sorted) if (v > cur) return v;
       return sorted[0]; // wrap around
@@ -199,7 +198,7 @@
         if (g.off + TYPE_SIZE[g.type] > r.size) continue;
         const cur = readTyped(r.dv, r.start + g.off, g.type);
         if (g.allowed.includes(cur)) { guardLast.set(g.key, cur); continue; }
-        const next = pickAllowed(cur, guardLast.get(g.key), g.allowed);
+        const next = pickAllowed(cur, guardLast.get(g.key), g.sortedAllowed);
         if (next !== null) { writeTyped(r.dv, r.start + g.off, g.type, next); guardLast.set(g.key, next); guardHits++; }
       } catch (_) { /* memory not available yet */ }
     }
@@ -208,7 +207,10 @@
   /** Replaces the whole guard set; starts/stops the 8 ms timer as needed. */
   function setGuards(list) {
     const keys = new Set();
-    for (const g of list || []) { guards.set(g.key, g); keys.add(g.key); }
+    for (const g of list || []) {
+      guards.set(g.key, { ...g, sortedAllowed: g.allowed.slice().sort((a, b) => a - b) });
+      keys.add(g.key);
+    }
     for (const k of Array.from(guards.keys())) if (!keys.has(k)) { guards.delete(k); guardLast.delete(k); }
     if (guards.size && !guardTimer) guardTimer = setInterval(guardTick, 8);
     if (!guards.size && guardTimer) { clearInterval(guardTimer); guardTimer = null; }
