@@ -84,6 +84,10 @@ function patch(file, source) {
         const race=window.ScudReduxRace.normalize(record.rules);
         window.ScudReduxRace.activate(race);
         window.ScudAP.garage?.previewReplay(record.paint);
+        await startEngine(window.ScudRedux.arcade.replaySetup(record));
+      },
+      replaySetup: record => {
+        const race=window.ScudReduxRace.normalize(record.rules);
         const cfg=record.network;
         const options=cfg?{link:cfg.node===0?1:2,car:race.playerNumber}:window.ScudReduxRace.cabinetOptions(race);
         const env=raceEnv(race);
@@ -92,7 +96,7 @@ function patch(file, source) {
           DAYTO_CENTRAL_NODES:String(cfg.nodes),DAYTO_CENTRAL_NODE:String(cfg.node),DAYTO_CENTRAL_DELAY:String(cfg.delay),
           DAYTO_CENTRAL_ASYNC:String(cfg.async),DAYTO_CENTRAL_PREDICT:String(cfg.predict),DAYTO_CENTRAL_SMOOTH:String(cfg.smooth)
         });
-        await startEngine({backup:makeBackup(null,options),env});
+        return {backup:makeBackup(null,options),env};
       },
       pause: openMenu,
       raceRules: storedRace,
@@ -264,6 +268,15 @@ async function launchRedux(options) {
     replace("module: r3d, entryPoint: 'fs'", "module: r3d, entryPoint: colorWrite ? 'fs' : 'fs_depth'");
     replace('uniform.set(vps.subarray(o + 24, o + 28), 16);', `if (v.full) this.replayCamera?.project(uniform,v.framedSky);
       uniform.set(vps.subarray(o + 24, o + 28), 16);`);
+    // Background model growth can replace a buffer while the displayed
+    // field stays paused. Reuse the renderer's exact bind group layout.
+    replace('this.vertexCount = u32[30];','');
+    replace('if (!P.group) P.group = this.device.createBindGroup({ layout: this.r3dLayout2, entries:', `this.vertexCount = u32[30];
+    this.bindPull();
+  }
+  bindPull() {
+    const P=this.pull;
+    if (!P.group) P.group = this.device.createBindGroup({ layout: this.r3dLayout2, entries:`);
     // During indexing keep texture updates and static model acknowledgements,
     // but skip per-frame vertex writes. The first seek always uploads its scene.
     replace('if (u32[24] && u32[29]) {', `if (this.replayCamera && heap.replay) this.replayCamera.sample(heap,u32,heap.replay.car);

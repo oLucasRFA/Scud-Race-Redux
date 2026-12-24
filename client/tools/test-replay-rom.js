@@ -181,11 +181,15 @@ async function run() {
       await page.locator('.film').waitFor();
       return picture;
     };
+    const disk=await page.evaluate(async hash=>(await ScudReplayCache.starts()).get(hash),entry.hash);
+    assert(disk && disk.fields>42 && disk.bytes+entry.fileBytes<=20000000);
+    console.log('Persistent start',disk);
     const livePicture=await cached('Live index');
     await tap('#remove'); await tap('#keep');
     assert.equal(await page.locator('.film').count(),1);
     await tap('#remove'); await tap('#erase');
     await until(()=>!document.querySelector('#redux').shadowRoot.querySelector('.film'));
+    assert.equal(await page.evaluate(async()=> (await ScudReplayCache.starts()).size),0);
     const upload=buffer=>page.setInputFiles('#srrFile',{name:'import.srr',mimeType:'application/octet-stream',buffer});
     await upload(Buffer.from(data+'x'));
     await page.locator('#libraryMessage').filter({hasText:/invalid|damaged/i}).waitFor();
@@ -313,6 +317,63 @@ async function run() {
     await wait(1800);
     const restored=await cached('Rebuilt index after 1.8 s selection');
     assert(restored===livePicture,'live and reconstructed pictures must match');
+    // A fresh document without the menu handoff has only persistent data.
+    // Reuse the same origin, file provider and ROM, as on the next launch.
+    await page.evaluate(()=>sessionStorage.setItem('scud-intent',JSON.stringify({view:'redux-return',mode:'local'})));
+    await page.reload();
+    await phase('library');
+    await page.locator('.film').waitFor();
+    assert.equal(await page.evaluate(async()=> (await ScudReplayCache.sizes()).size),0);
+    assert.match(await page.locator('#badge').textContent(),/Quick start/);
+    await shot('quick-start');
+    const cold=Date.now();
+    await tap('#watch');
+    await phase('watch');
+    const interactive=Date.now()-cold;
+    const prefix=await page.evaluate(()=>{
+      const api=ScudRedux.replays, v=api.viewer;
+      api.pause();
+      api.seek(v.target-5);
+      if (!v.waiting) throw Error('Future seek should wait for the requested field');
+      api.seek(v.record.start+42);
+      return v.prefix;
+    });
+    await at(entry.start+43);
+    const prefixPicture=await page.evaluate(()=>window.replayPicture());
+    await page.evaluate(()=>{
+      const api=ScudRedux.replays;
+      api.seek(api.viewer.record.start,false);
+    });
+    await until(()=>ScudRedux.replays.viewer.clock||ScudRedux.replays.viewer.ended);
+    const playing=Date.now()-cold;
+    await page.evaluate(()=>window.firstClock=ScudRedux.replays.viewer.clock);
+    await until(n=>ScudRedux.replays.viewer.field>n+15||ScudRedux.replays.viewer.ended,prefix);
+    assert(await page.evaluate(()=>!!window.firstClock && window.firstClock===ScudRedux.replays.viewer.clock),
+      'crossing the disk boundary should keep the audio clock');
+    await page.evaluate(()=>{
+      const api=ScudRedux.replays;
+      api.pause();
+      api.seek(api.viewer.record.start+42);
+    });
+    await at(entry.start+43);
+    assert(prefixPicture===await page.evaluate(()=>window.replayPicture()),'rewind across the prefix changed the picture');
+    await page.evaluate(n=>ScudRedux.replays.seek(n),entry.start+950);
+    await at(entry.start+951);
+    assert(livePicture===await page.evaluate(()=>window.replayPicture()),'progressive and live pictures must match');
+    await page.evaluate(()=>ScudRedux.replays.seek(ScudRedux.replays.viewer.target));
+    await at(entry.fields);
+    const checks=await page.evaluate(()=>{
+      const v=ScudRedux.replays.viewer;
+      return [v.check,v.record.checks.length,v.ended];
+    });
+    assert.equal(checks[0],checks[1]);
+    assert.equal(checks[2],'Replay complete');
+    console.log('Quick start ms',{interactive,playing,full:Date.now()-cold,checks});
+    await tap('#libExit');
+    await phase('library');
+    await page.locator('.film').waitFor();
+    assert(livePicture===await cached('Session after quick start'),'reopened session picture changed');
+
     await page.keyboard.press('Escape');
     await phase('menu');
     assert.deepEqual(errors,[]);

@@ -14,17 +14,19 @@ If you cancel the picker, lose folder access or the installation directory is re
 
 The game saves a race after the finish settles, on Time Up, or when leaving a running race through **Exit to Menu**. Leaving a selector creates no file. **Retired** and **Time up** identify incomplete runs. Demonstrations and playback never create recordings. Force-closing the app can lose a race still in progress.
 
-### File names and session cache
+### File names, quick start and session cache
 
 New recordings and exports use the course, car, profile, local date and time, and a short identifier. For example, `Beginner (Day) - Porsche 911 GT2 - Player 1 - 2026-12-23 20-40-19 - 1c7c87822174.srr`. Opening the library also updates the old automatic `SRR-<hash>.srr` names when possible. Custom names stay unchanged. The file name and recording both contain the driver's profile name.
 
-**Replay file** is the size of the saved `.srr`. Each recording has an 8 MiB file limit, below 20 MB. The app no longer writes a separate playback index to disk. On upgrade, it removes the old disposable `scud-replay-cache` database. This leaves the recordings, ROM and cabinet saves in place.
+**On disk** includes the saved `.srr` and its local startup index. The combined budget is 20,000,000 bytes per race. The game measures each candidate index, including its header, and reserves 64 KiB for storage overhead. The portable file still has its own 8 MiB limit. Export sends only this file.
 
-**Cached** shows the approximate size of the compressed index in RAM. The game builds this index as you drive. It keeps each picture independently accessible, stores only referenced model pages and preserves the original vertex bits and stereo samples. The index can still take hundreds of MiB. The displayed size excludes working buffers, object overhead and GPU memory.
+**Cached** shows the approximate size of the full index in RAM. The game builds it as you drive. It stores the original vertex bits and stereo samples, so it can still take hundreds of MiB. The displayed size excludes temporary buffers, object overhead and GPU memory. Opening a cached race skips simulation. The session holds up to 768 MiB of packed data for completed races and evicts the least recently used first.
 
-Opening a cached race skips cabinet simulation. The app transfers indexes in memory across internal menu reloads. Closing the app releases them. The session keeps up to 768 MiB of packed data for completed races and evicts the least recently used first. Deleting a race clears its index. An oversized index, an interrupted transfer or a device without service worker support can also leave a race uncached.
+**Quick start** means the game can open the first part of a race from disk after the app closes or the full index leaves RAM. It saves complete batches of 64 fields, their textures, model pages and sound in the app's IndexedDB. Short recordings can fit in full. The library starts reading the selected recording's index while you browse.
 
-**Prepare on play** means the game needs to rebuild and verify the index from the recording once. This can take about as long as the race itself. Subsequent opens can reuse the result during the same session.
+For a partial index, you can pause, use Freecam and step through the saved fields as soon as the picture appears. A separate cabinet checks the recording and builds the remaining fields in order. Playback starts after a short buffer has accumulated. The indexed percentage shows how much of the timeline is available. A jump beyond that point waits for the selected field. You can change the destination at any time. A slow device may need to buffer again during playback.
+
+**Prepare on play** appears when neither index is available. Older and imported recordings may need a full simulation on first use. The viewer saves the startup index if a complete batch fits and storage is available. Deleting a recording through the library removes both indexes. Clearing app data can also remove the startup index. The game can rebuild it from the original recording.
 
 ## Controls
 
@@ -48,7 +50,7 @@ Hold a step control to take over the playhead. Release it to continue playing if
 
 **Camera** cycles through Recorded, Close, Far, Bumper and Cockpit. Freecam starts from the selected view. Drag to look, use WASD to move, Q / E for height, the mouse wheel to move forward or back and R to reset. On a gamepad, move with the left stick and look with the right. On touchscreens drag the left half to move and the right half to look. Hold a second finger down and drag the first for height. The camera works while paused. Freecam draws both sides of the submitted models and ignores the original camera’s clipping planes. Objects omitted entirely by the arcade can still be missing.
 
-**Seeking** works immediately after the viewer opens. Sound stops while you scrub or hold a step control and resumes from the selected position. If the cache is absent, incomplete or incompatible, the viewer runs the isolated cabinet and checks the recording once before playback. This includes the first playback after restarting the app. The viewer keeps the rebuilt index in memory if space permits. The .srr file, garage, cabinet scores, race history and Archipelago checks stay unchanged.
+**Seeking** is immediate within the indexed part of the recording. Sound stops while you scrub or hold a step control and resumes from the selected position. Replay preparation leaves the `.srr` file, garage, cabinet scores, race history and Archipelago checks unchanged.
 
 ## Share a race
 
@@ -75,4 +77,4 @@ node tools/test-replay-rom.js /path/to/scudp.zip
 node tools/test-replay-link-rom.js /path/to/scudp.zip
 ```
 
-The first test drives through the arcade, saves, deletes, imports and plays a race. It checks the file size and absence of persistent replay indexes, then reports both cached opens, index time, first seek time and audio timing. It compares a rendered picture from the live index with the same field in the isolated cabinet and in the rebuilt session index. Set `SCUDAP_SCREENSHOTS` to an output directory to save pictures and compare the same Freecam view before and after reversing 100 fields on a sufficiently long recording. Use `SCUDAP_TIMELAP=1` for Time Lap, `SCUDAP_REPLAY_MODE=ap` for the separate offline Archipelago cabinet or `SCUDAP_MOCK_SAF=1` to test the Android bridge protocol. The second connects two local engines without a public room, then loads a single offline viewer. The tests skip most GPU draws to keep software rendering practical. Native folder picking and permission persistence still need device testing.
+The first test drives through the arcade, saves, deletes, imports and plays a race. It checks the combined storage budget and deletion, then reports session loads, full indexing, first seek and audio timing. A reload without the session handoff measures time to the first interactive picture and continuous playback. The test checks that crossing the saved portion keeps the audio clock and that reversing across it restores the same picture. It compares a rendered picture from the live index with the same field in the isolated cabinet and in the rebuilt session index. Set `SCUDAP_SCREENSHOTS` to an output directory to save pictures and compare the same Freecam view before and after reversing 100 fields on a sufficiently long recording. Use `SCUDAP_TIMELAP=1` for Time Lap, `SCUDAP_REPLAY_MODE=ap` for the separate offline Archipelago cabinet or `SCUDAP_MOCK_SAF=1` to test the Android bridge protocol. The second connects two local engines without a public room, then loads a single offline viewer. The tests skip most GPU draws to keep software rendering practical. Native folder picking and permission persistence still need device testing.

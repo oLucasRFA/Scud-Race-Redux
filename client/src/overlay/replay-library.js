@@ -97,9 +97,10 @@
     $('track').textContent=course(r);
     $('vehicle').textContent=car(r);
     $('badge').textContent=mode(r)+'  /  '+(r.rules.reverse && r.course!==4?'Reverse':'Forward');
-    $('badge').textContent+=r.cacheBytes?'  /  Cached · '+Math.ceil(r.cacheBytes/1048576)+' MiB RAM':'  /  Prepare on play';
+    $('badge').textContent+=r.cacheBytes?'  /  Cached · '+Math.ceil(r.cacheBytes/1048576)+' MiB RAM':
+      r.diskBytes?'  /  Quick start':'  /  Prepare on play';
     const details=[
-      ['Replay file',r.fileBytes<1024?r.fileBytes+' B':(r.fileBytes/1024).toFixed(1)+' KiB'],
+      ['On disk',r.diskBytes?((r.fileBytes+r.diskBytes)/1e6).toFixed(2)+' MB incl. index':(r.fileBytes/1024).toFixed(1)+' KiB'],
       ['Driver',r.driver+'  ·  P'+r.rules.playerNumber],
       ['Setup',(r.gear?'Manual':'Automatic')+'  /  '+(r.paint && !r.paint.endsWith('-STOCK-STOCK')?'GT Studio':'Factory')],
       ['Result',status(r)+'  ·  '+r.laps+' '+(r.laps===1?'lap':'laps')],
@@ -132,9 +133,12 @@
   }
   async function refresh(text='',hash) {
     const result=await storage.list();
-    const sizes=await window.ScudReplayCache.sizes();
+    const [sizes,starts]=await Promise.all([window.ScudReplayCache.sizes(),window.ScudReplayCache.starts()]);
     items=result.items;
-    for (const item of items) item.cacheBytes=sizes.get(item.hash);
+    for (const item of items) {
+      item.cacheBytes=sizes.get(item.hash);
+      item.diskBytes=starts.get(item.hash)?.bytes;
+    }
     $('destination').textContent=result.folder;
     $('destination').title=result.folder;
     render(hash);
@@ -256,12 +260,17 @@
     }
     if (failed) reveal(true);
     const n=Math.max(r.start,v.field-1);
-    $('watchState').textContent=v.ended || (v.paused?'Paused':'Playing');
+    const buffering=v.waiting || (v.buffering && !v.paused);
+    $('watchState').textContent=v.ended || (buffering?'Buffering':v.paused?'Paused':'Playing');
+    const progress=Math.floor(100*(v.head+1-r.start)/(r.fields-r.start));
+    const warming=v.buffering && (v.indexField??-1)<r.start;
+    const status=warming?'Starting '+Math.floor(100*((v.indexField??-1)+1)/(r.start+1))+'%':'Indexed '+progress+'%';
+    $('watchName').textContent=v.head<v.target?status+'  /  '+course(r):course(r)+'  /  '+r.driver;
     $('toggle').dataset.paused=v.paused;
     const label=v.ended?'Restart':v.paused?'Play':'Pause';
     $('toggle').setAttribute('aria-label',label);
     $('toggle').title=label+' (Space)';
-    if (v.paused) reveal();
+    if (v.paused || buffering) reveal();
     if (!scrubbing) timeline.value=v.goal??n;
     timeline.disabled=$('toggle').disabled=!!failed;
     for (const b of player.querySelectorAll('[data-step]')) b.disabled=!!failed;

@@ -37,7 +37,7 @@
       if (network) record.network={...network,size,blocks:await format.compressLink(linkBuffer,size)};
       const text=await format.pack(record);
       const saved=await storage.store(text);
-      if (index?.writer) await index.writer.save(text.slice(5,69),record,index.sound);
+      if (index?.writer) await index.writer.save(text.slice(5,69),record,index.sound,new Blob([text]).size);
       if (!saved) sessionStorage.setItem('srr-warning','Replay saved locally. Choose a writable folder in Replays.');
     }).catch(error=>{
       console.warn('[Replays] Could not save',error);
@@ -101,7 +101,7 @@
   function stop(v) {
     v.request++;
     clearTimeout(v.timer);
-    v.cache?.sound.stop();
+    (v.output||v.cache?.sound)?.stop();
     v.clock=null;
   }
   function end(reason) {
@@ -121,8 +121,13 @@
     api.ui?.update(v);
   }
   function start(v) {
-    if (v.paused || v.held || v.ended || v.goal!=null || v.clock || shell.phase!=='watch') return;
-    const sound=v.cache.sound;
+    if (v.buffering || v.paused || v.held || v.ended || v.goal!=null || v.clock || shell.phase!=='watch') return;
+    if (v.head<v.target && v.head-v.field<20) {
+      v.buffering=true;
+      api.ui?.update(v);
+      return;
+    }
+    const sound=v.output||v.cache.sound;
     const ms=v.host.fieldMs||17.385;
     const first=v.field-1;
     const running=sound.start(first-v.record.start,ms);
@@ -141,6 +146,12 @@
       const elapsed=time()-base;
       const n=first+Math.floor(elapsed/ms);
       if (n>=v.field) {
+        if (n>v.head && v.head<v.target) {
+          stop(v);
+          v.buffering=true;
+          api.ui?.update(v);
+          return;
+        }
         void restore(v,Math.min(n,v.head),request,tick);
         return;
       }
@@ -151,6 +162,10 @@
   }
   async function restore(v,n,request,tick) {
     try {
+      if (n>=v.prefix && v.stream && v.cache!==v.stream) {
+        v.cache.retire();
+        v.cache=v.stream;
+      }
       const commit=await v.cache.prepare(n);
       if (request!==v.request || v!==viewer) return;
       commit();
@@ -165,7 +180,7 @@
       v.host.pendingDraw=false;
       v.host.draw(1);
       if (v.ended) return;
-      if (n===v.head) return end(COMPLETE);
+      if (n===v.target) return end(COMPLETE);
       if (!tick || n>=v.nextUpdate) {
         v.nextUpdate=n+5;
         api.ui?.update(v);
@@ -177,6 +192,7 @@
       if (request!==v.request) return;
       if (v.cached) {
         stop(v);
+        cancelBuild(v);
         await disk.remove(v.hash);
         return shell.arcade.playReplay(v.ref);
       }
@@ -189,10 +205,11 @@
     if (!v?.cache || shell.phase!=='watch' || (v.ended && v.ended!==COMPLETE) || !Number.isFinite(target)) return;
     stop(v);
     v.ended=null;
-    v.goal=Math.round(Math.max(v.record.start,Math.min(v.head,target)));
+    v.goal=Math.round(Math.max(v.record.start,Math.min(v.target,target)));
+    v.waiting=v.goal>v.head;
     v.paused=paused;
     api.ui?.update(v);
-    void restore(v,v.goal,v.request);
+    if (!v.waiting) void restore(v,v.goal,v.request);
   }
   function step(delta) {
     if (viewer) seek((viewer.goal??(viewer.field-1))+delta);
@@ -213,11 +230,8 @@
     if (!value) start(v);
     api.ui?.update(v);
   }
-  function play(host,h,p,b,packet) {
-    const v=viewer, r=v.record;
-    v.host=host;
-    if (v.ended || v.head===v.target) return;
-    const n=++v.head;
+  function input(v,n,h,p,b) {
+    const r=v.record;
     v.next(h,p);
     if (r.deaths[v.death]===n) {
       v.death++;
@@ -227,10 +241,130 @@
     if (check && check[0]===n) {
       if (!b || signature(h,b)!==check[1]) {
         console.warn('[Replays] Divergence at field',n,'phase',phaseOf(h,b),signature(h,b),check[1]);
-        return end('Replay out of sync');
+        throw Error('Replay out of sync');
       }
       v.check++;
     }
+  }
+  // The viewer owns the display and the audio clock. A disposable cabinet
+  // verifies the input tape and builds the remaining pictures independently.
+  function cancelBuild(v) {
+    v.cancel?.();
+    v.cancel=null;
+  }
+  function advance(v,n) {
+    const stream=v.stream;
+    v.indexField=n;
+    if (n>=v.prefix && stream.sound.length>=v.output.length) {
+      v.output.blocks=stream.sound.blocks;
+      v.output.length=stream.sound.length;
+      v.head=n;
+      v.output.growing=n<v.target;
+    }
+    if (v.waiting && v.goal<=v.head) {
+      v.waiting=false;
+      void restore(v,v.goal,v.request);
+    }
+    // Keep enough lead for decoding and for the audio scheduler. A slower
+    // cabinet buffers at a field boundary rather than skipping ahead.
+    if (v.buffering && (v.head===v.target || (n>=v.record.start && v.head-v.field>=180))) {
+      v.buffering=false;
+      start(v);
+    }
+    if (n%12===0 || n===v.target) api.ui?.update(v);
+  }
+  async function rebuild(v,seed) {
+    const r=v.record;
+    let host, closed=false, watchdog;
+    const models=new disk.Models();
+    v.cancel=()=>{
+      closed=true;
+      clearTimeout(watchdog);
+      if (host?.ctl) {
+        host.stop();
+        if (v.stream) v.stream.host=v.stream.sound.host=v.host;
+      }
+      else host?.worker?.terminate();
+      if (v.head<v.target) {
+        v.stream?.writer?.cancel();
+        v.stream?.finish();
+      }
+    };
+    function fail(error) {
+      if (closed) return;
+      console.warn('[Replays] Background indexing stopped',error);
+      cancelBuild(v);
+      end('Replay interrupted');
+    }
+    try {
+      const [{EngineHost,CTL},zip]=await Promise.all([import('/engine-host.js'),shell.studioROM.arrayBuffer()]);
+      if (closed) return;
+      const link=r.network?new (await import('/central-link-net.js')).CentralLinkNet():null;
+      if (closed) return;
+      host=new EngineHost({link});
+      host.studio=true; // never replace the real cabinet's AP or input pointers
+      host.unpaced=true;
+      // Each present already arrives in a separate worker message.
+      host.nextField=()=>Promise.resolve();
+      host.vsyncPresent=false;
+      host.fieldMs=v.host.fieldMs;
+      host.onError=(_,reason)=>fail(reason);
+      await host.load();
+      if (closed) return;
+      host.interp=v.host.interp;
+      let ram=host.ramPtr;
+      host.worker.addEventListener('message',({data})=>{ if (data.t==='ram') ram=data.ram; });
+      if (!(await host.importROM(new Uint8Array(zip))).ok) throw Error('Replay ROM unavailable');
+      if (closed) return;
+      const {backup,env}=shell.arcade.replaySetup(r);
+      await host.writeFile('/save/replay.bin',backup);
+      if (closed) return;
+      const renderer=v.host.renderer;
+      host.renderer=renderer;
+      const cache=v.stream=new window.ScudReplayFrames(host);
+      cache.resume(v.cache,seed);
+      seed=null;
+      let n=-1;
+      function guard() {
+        clearTimeout(watchdog);
+        watchdog=setTimeout(()=>fail(Error('Replay cabinet stalled')),30000);
+      }
+      guard();
+      host.present=packet=>{
+        if (closed) return;
+        try {
+          const h=host.heap(), u=new Uint32Array(h.buffer,packet,44);
+          if (!(++n%60)) guard();
+          input(v,n,h,host.inputPtr,ram);
+          models.observe(host,h,packet);
+          cache.capture(n,h,packet,phaseOf(h,ram),r.car,r.start,models);
+          if (n>=r.start && u[24] && u[29]) {
+            cache.uploadModels(h,u);
+            Atomics.store(host.ctl,CTL.staticUploaded,u[36]);
+            Atomics.store(host.ctl,CTL.staticGeneration,u[38]);
+          }
+          if (u[28] && renderer.gpuTilegen) new Uint32Array(h.buffer,u[27],13).fill(0);
+          advance(v,n);
+          if (n===v.target) {
+            if (v.head!==n) throw Error('Missing replay audio');
+            cache.finish();
+            write=cache.writer.save(v.hash,r,cache.sound);
+            cancelBuild(v);
+          }
+        } catch (e) { fail(e); }
+      };
+      host.start({...env,M3_BACKUP:'/save/replay.bin',DAYTO_WEB_INTERP:'1',
+        ...(!renderer.gpuTilegen?{DAYTO_WEB_CPU_TILEGEN:'1'}:{}),
+        ...(host.fieldMs<17?{M3_SOUND_FIELD_US:'16667'}:{})});
+    } catch (e) { fail(e); }
+  }
+  function play(host,h,p,b,packet) {
+    const v=viewer, r=v.record;
+    v.host=host;
+    if (v.ended || v.head===v.target) return;
+    const n=++v.head;
+    try { input(v,n,h,p,b); }
+    catch { return end('Replay out of sync'); }
     if (host.renderer && packet!=null) {
       host.renderer.replayCamera=v.camera;
       v.cache??=new window.ScudReplayFrames(host);
@@ -244,7 +378,7 @@
     host.setPaused(true);
     if (!v.cache?.frames.length) return end(COMPLETE); // headless verification
     v.cache.finish();
-    if (v.cache.writer) write=v.cache.writer.save(v.hash,r,v.cache.sound);
+    if (v.cache.writer) write=v.cache.writer.save(v.hash,r,v.cache.sound,v.fileBytes);
     // EngineHost still has to upload this packet and acknowledge its models.
     v.goal=r.start;
     const request=v.request;
@@ -256,15 +390,15 @@
     return {record,ref,hash,field:0,head:-1,check:0,death:0,paused:false,
       goal:null,held:false,request:0,target:record.fields-1,camera:new window.ScudReplayCamera()};
   }
-  // A hit can use the renderer that already passed the WebGPU probe. Avoid
-  // restarting the page, reading the ROM again or starting an engine worker.
+  // Both full and partial hits can use the probed renderer immediately.
+  // Only a partial hit needs a background cabinet.
   async function open(ref) {
     shell.loading('Opening replay…');
     await write;
     let hash;
     try {
       const text=await storage.read(ref);
-      const {record}=await format.unpack(text);
+      const {record,next}=await format.unpack(text);
       hash=text.slice(5,69);
       const data=await disk?.load(hash,record,shell.arcade.studioRenderer());
       if (data) {
@@ -276,7 +410,15 @@
         v.host.renderer.replayCamera=v.camera;
         v.cache=new window.ScudReplayFrames(v.host);
         v.cache.hydrate(data,record.start);
-        v.head=v.target;
+        v.head=data.end-1;
+        if (v.head<v.target) {
+          v.next=next;
+          v.prefix=data.end;
+          v.output=v.cache.sound;
+          v.buffering=true;
+          if (record.network) linkBuffer=await format.expandLink(record.network);
+          void rebuild(v,data.seed);
+        }
         v.goal=record.start;
         api.ui?.watch(v);
         return restore(v,record.start,v.request);
@@ -295,6 +437,7 @@
       const {record,next}=await format.unpack(text);
       if (record.network) linkBuffer=await format.expandLink(record.network);
       viewer=createViewer(record,ref,text.slice(5,69));
+      if (disk) viewer.fileBytes=new Blob([text]).size;
       viewer.next=next;
       api.ui?.watch(viewer);
       await shell.arcade.startReplay(record);
@@ -325,8 +468,8 @@
     get watching() { return !!viewer; },
     get viewer() { return viewer; },
     pause,seek,step,hold,watch,open,
-    close() { if (viewer) stop(viewer); return write; },
-    failed() { if (viewer) end('Replay interrupted'); },
+    close() { if (viewer) { stop(viewer); cancelBuild(viewer); } return write; },
+    failed() { if (viewer) { cancelBuild(viewer); end('Replay interrupted'); } },
     death() { if (active && deaths.length<256) deaths.push(tape.fields); },
     flush() {
       stopped=true;
@@ -335,8 +478,8 @@
       return write;
     },
     field(host,h,p,packet) {
-      if (stopped || (!session && !viewer)) return;
-      if (disk && host.renderer && packet!=null && !viewer?.cached && models!==null) {
+      if (stopped || viewer?.cached || (!session && !viewer)) return;
+      if (disk && host.renderer && packet!=null && models!==null) {
         try {
           models??=new disk.Models();
           models.observe(host,h,packet);

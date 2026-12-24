@@ -103,6 +103,7 @@
     await ready;
     if (selected?.hash===hash) prime();
     entries.delete(hash);
+    await store('readwrite',s=>s.delete(range(hash))).catch(()=>{});
   }
   function publish(entry) {
     entries.delete(entry.hash);
@@ -114,6 +115,101 @@
       entries.delete(hash);
     }
     entries.set(entry.hash,entry);
+  }
+
+  // Only the first contiguous set of complete packets survives an app exit.
+  // Measure the actual serialized bytes, including the header and the SRR.
+  // Allow headroom for the database key and small per-record overhead.
+  const DISK_LIMIT=20000000, RESERVE=65536;
+  let db;
+  async function store(mode,action) {
+    if (!window.indexedDB) return;
+    db??=new Promise((resolve,reject)=>{
+      const req=indexedDB.open('scud-replay-start',1);
+      req.onupgradeneeded=()=>req.result.createObjectStore('starts');
+      req.onerror=req.onblocked=()=>reject(Error('Replay storage unavailable'));
+      req.onsuccess=()=>{
+        req.result.onversionchange=()=>{ req.result.close(); db=null; };
+        resolve(req.result);
+      };
+    });
+    const connection=await db;
+    return new Promise((resolve,reject)=>{
+      const tx=connection.transaction('starts',mode);
+      tx.onabort=()=>reject(tx.error);
+      const result=action(tx.objectStore('starts'));
+      tx.oncomplete=()=>resolve(result?.result);
+    });
+  }
+  const range=hash=>IDBKeyRange.bound([hash],[hash,[]]);
+  async function starts() {
+    const keys=await store('readonly',s=>s.getAllKeys()).catch(()=>[]);
+    return new Map((keys||[]).map(([hash,bytes,fields])=>[hash,{bytes,fields}]));
+  }
+
+  // Keep typed viewport arrays bit-exact. JSON describes the offsets only.
+  function serialize(entry) {
+    const parts=[];
+    let at=0;
+    const json=JSON.stringify(entry,(_,x)=>{
+      if (!(x instanceof Float32Array || x instanceof ArrayBuffer)) return x;
+      const offset=at;
+      parts.push(x);
+      at+=x.byteLength;
+      return {offset,bytes:x.byteLength,type:x instanceof Float32Array?'vp':'buffer'};
+    });
+    const header=new TextEncoder().encode(json);
+    return new Blob([new Uint32Array([header.length]),header,...parts]);
+  }
+  async function deserialize(blob) {
+    if (!blob || blob.size>DISK_LIMIT) throw Error('Invalid replay start');
+    const bytes=await blob.arrayBuffer();
+    const len=new Uint32Array(bytes,0,1)[0], base=len+4;
+    const json=new TextDecoder().decode(new Uint8Array(bytes,4,len));
+    return JSON.parse(json,(_,x)=>{
+      if (x?.type!=='vp' && x?.type!=='buffer') return x;
+      const a=base+x.offset, b=a+x.bytes;
+      if (a<base || b>bytes.byteLength || b<a) throw Error('Incomplete replay start');
+      const data=bytes.slice(a,b);
+      return x.type==='vp'?new Float32Array(data):data;
+    });
+  }
+  function prefix(entry,fileBytes) {
+    const limit=DISK_LIMIT-RESERVE-fileBytes;
+    const {start,ms,chunks,pcm,models}=entry;
+    let best, fields=start, bytes=entry.secret?.byteLength||0;
+    const included=new Set();
+    for (let i=0;i<chunks.length;i++) {
+      const chunk=chunks[i];
+      fields+=chunk.pictures.length;
+      bytes+=chunk.data.byteLength+chunk.surfaces.data.byteLength;
+      for (const generation of chunk.generations) included.add(generation);
+      const used=models.filter(m=>included.has(m.generation));
+      const length=fields===entry.fields?entry.length:Math.min(entry.length,Math.round((fields-start)*ms*44.1));
+      if (bytes+length*4+used.reduce((n,m)=>n+m.data.byteLength,0)>limit) break;
+      const blob=serialize({...entry,models:used,chunks:chunks.slice(0,i+1),end:fields,
+        length,pcm:pcm.slice(0,length*4),size:undefined});
+      if (blob.size>limit) break;
+      best={blob,fields:fields-start};
+    }
+    return best;
+  }
+  async function persist(entry,fileBytes) {
+    if (!window.indexedDB || !fileBytes) return;
+    const saved=prefix(entry,fileBytes);
+    if (!saved) return;
+    await store('readwrite',s=>{
+      s.delete(range(entry.hash));
+      s.put(saved.blob,[entry.hash,saved.blob.size,saved.fields]);
+    });
+  }
+  async function fromDisk(hash) {
+    const blob=await store('readonly',s=>s.get(range(hash)));
+    if (!blob) return;
+    const entry=await deserialize(blob);
+    if (entry.hash!==hash || entry.engine!==window.ScudReplayFormat.ENGINE ||
+        !(entry.end>entry.start && entry.end<=entry.fields)) throw Error('Incompatible replay start');
+    return entry;
   }
 
   // The board must be drained at cabinet speed, even if the worklet is
@@ -228,6 +324,11 @@
     }
     async function encode(entry) {
       if (!entry) return null;
+      if (entry.batch) {
+        const {offset,length,compressed}=entry.part;
+        if (!seen.has(entry)) seen.set(entry,{...append(new Blob([new Uint8Array(entry.batch,offset,length)])),compressed});
+        return seen.get(entry);
+      }
       if (!seen.has(entry)) {
         const {blob,raw}=await (entry.data||entry);
         seen.set(entry,{...append(blob||raw),compressed:!!blob});
@@ -256,6 +357,7 @@
   class Writer {
     constructor(start,host) {
       this.chunks=[];
+      this.generations=new Set();
       this.start=start;
       this.tile=host.renderer.gpuTilegen;
       this.ms=host.fieldMs;
@@ -279,9 +381,26 @@
     page(surface,block) {
       if (!this.failed) this.pages.push({surface,...block});
     }
+    // The first complete batches came from disk. Preserve their exact
+    // compressed bytes and include all their model pages in the RAM index.
+    reuse(seed,models) {
+      if (!this.chunks.length) {
+        this.chunks=seed.chunks.slice();
+        for (const c of this.chunks) this.size+=c.data.byteLength+c.surfaces.data.byteLength;
+      }
+      const current=models.current;
+      if (current && !this.models.has(current.generation)) {
+        const pages=seed.models.find(m=>m.generation===current.generation);
+        for (const {offset} of pages?.segments||[]) models.use(offset/STRIDE,1);
+        this.models.set(current.generation,current);
+      }
+      if (current) queueBlock(current);
+      this.secret=models.secret;
+    }
     add(frame,models) {
       if (this.failed) return;
       if (models.current) {
+        this.generations.add(models.current.generation);
         this.models.set(models.current.generation,models.current);
         queueBlock(models.current);
       }
@@ -291,17 +410,19 @@
     }
     flush() {
       if (!this.frames.length || this.failed) return;
-      const frames=this.frames, pages=this.pages;
+      const frames=this.frames, pages=this.pages, generations=[...this.generations];
+      this.generations.clear();
       this.frames=[]; this.pages=[];
       this.work=this.work.then(async()=>{
         if (this.failed) return;
         const chunk=await pack(frames,pages);
+        chunk.generations=generations;
         this.size+=chunk.data.byteLength+chunk.surfaces.data.byteLength;
         if (this.size>LIMIT) throw Error('Cache size limit');
         if (!this.failed) this.chunks.push(chunk);
       }).catch(e=>this.fail(e));
     }
-    async save(hash,record,sound) {
+    async save(hash,record,sound,fileBytes) {
       try {
         this.flush();
         await this.work;
@@ -313,8 +434,11 @@
         const seconds=(record.fields-this.start)*this.ms/1000;
         if (size>LIMIT || !sound.length || Math.abs(sound.length/44100-seconds)>.25)
           throw Error('Cache incomplete or too large');
-        if (!this.failed) publish({hash,size,models,pcm,secret,length:sound.length,chunks:this.chunks,
-          start:this.start,fields:record.fields,tile:this.tile,ms:this.ms});
+        if (this.failed) return;
+        const entry={hash,engine:window.ScudReplayFormat?.ENGINE,size,models,pcm,secret,length:sound.length,chunks:this.chunks,
+          start:this.start,fields:record.fields,tile:this.tile,ms:this.ms};
+        publish(entry);
+        await persist(entry,fileBytes).catch(e=>console.warn('[Replay cache] Session only',e));
       } catch (error) { await this.fail(error); }
     }
   }
@@ -323,7 +447,7 @@
   function prime(record,renderer) {
     clearTimeout(timer);
     selected=null;
-    if (!record?.cacheBytes) return;
+    if (!record?.cacheBytes && !record?.diskBytes) return;
     timer=setTimeout(()=>{
       const {hash}=record;
       const ready=read(hash,record,renderer);
@@ -338,13 +462,12 @@
   }
   async function read(hash,record,renderer) {
     await ready;
-    const entry=entries.get(hash);
+    const entry=entries.get(hash)||await fromDisk(hash);
     if (!entry) return null;
-    const {start,fields,tile,chunks,models,pcm,length,secret}=entry;
+    const {start,fields,end=fields,tile,chunks,models,pcm,length,secret}=entry;
     if (start!==record.start || fields!==record.fields ||
-        tile!==renderer.gpuTilegen || chunks.length!==Math.ceil((fields-start)/BATCH)) throw Error('Incompatible cache');
-    entries.delete(hash);
-    entries.set(hash,entry);
+        tile!==renderer.gpuTilegen || chunks.length!==Math.ceil((end-start)/BATCH)) throw Error('Incompatible cache');
+    if (entries.delete(hash)) entries.set(hash,entry);
     const frames=[], changes=[];
     for (const {pictures,data} of chunks) {
       const seen=new Map();
@@ -358,7 +481,7 @@
       }
       for (const f of pictures) frames.push({...f,car:record.car,geometry:decode(f.geometry),layers:f.layers?.map(decode)});
     }
-    if (frames.length!==fields-start || !length || pcm.byteLength!==length*4) throw Error('Missing cached frames');
+    if (frames.length!==end-start || !length || pcm.byteLength!==length*4) throw Error('Missing cached frames');
     const [buffers,surfaces]=await Promise.all([
       Promise.all(models.map(readModel)),
       Promise.all(chunks.map(async({surfaces:{data,compressed}})=>new Uint8Array(compressed?
@@ -367,12 +490,14 @@
     chunks.forEach(({changes:pages},i)=>{
       for (const page of pages) changes.push({...page,batch:surfaces[i]});
     });
-    return {frames,changes,audio:new Int16Array(pcm),length,buffers,sheet:secret,ms:entry.ms};
+    const seed=end<fields?{end,chunks,models}:null;
+    return {seed,end,frames,changes,audio:new Int16Array(pcm),length,buffers,sheet:secret,ms:entry.ms};
   }
 
   async function sizes() {
     await ready;
     return new Map(Array.from(entries,([hash,e])=>[hash,e.size]));
   }
-  window.ScudReplayCache={Models,Writer,load,remove,sizes,monitor,prime,handoff};
+  window.ScudReplayCache={Models,Writer,load,remove,sizes,starts,monitor,prime,handoff};
+  if (typeof module!=='undefined') module.exports={prefix,deserialize};
 })();

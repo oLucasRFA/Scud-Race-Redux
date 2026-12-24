@@ -296,6 +296,63 @@ function losslessScenes() {
   assert.equal(unfilterScene(filterScene(cpu).buffer),cpu);
 }
 
+function backgroundModels() {
+  // Adding future geometry while paused must keep the current picture drawable.
+  const renderer={pull:{},device:{queue:{writeBuffer(){}}},bindPull(){
+    this.pull.group={buffer:this.pull.statics};
+  },growStatics(size) {
+    if (!this.pull.statics || size>this.pull.statics.size) {
+      this.pull.statics={size:2*size};
+      this.pull.group=null;
+    }
+  }};
+  const cache=new ScudReplayFrames({renderer});
+  const heap=new Uint8Array(4096), u=new Uint32Array(heap.buffer,0,44);
+  u[38]=2; u[37]=256;
+  u[36]=4;
+  cache.uploadModels(heap,u);
+  Object.assign(renderer.pull,cache.generations.get(2));
+  renderer.bindPull();
+  const first=renderer.pull.group;
+  u[36]=6;
+  cache.uploadModels(heap,u);
+  assert.equal(renderer.pull.group,first);
+  u[36]=10;
+  cache.uploadModels(heap,u);
+  assert.notEqual(renderer.pull.group,first);
+  assert.equal(renderer.pull.group.buffer,renderer.pull.statics);
+  const active=renderer.pull.group;
+  u[38]=3;
+  cache.uploadModels(heap,u);
+  assert.equal(renderer.pull.group,active);
+}
+
+async function diskBudget() {
+  const module={exports:{}};
+  require('node:vm').runInNewContext(await fs.readFile(path.join(__dirname,'../src/overlay/replay-cache.js'),'utf8'),
+    {module,window:{},Blob,Uint32Array,Float32Array,Uint8Array,ArrayBuffer,TextEncoder,TextDecoder});
+  const {prefix,deserialize}=module.exports;
+  const vp=new Uint32Array([0x7fc00001,0x80000000,0x3f800000]);
+  const chunks=[1,2].map(n=>({generations:[n],pictures:Array.from({length:64},()=>({
+    state:{viewports:new Float32Array(vp.buffer)}})),data:new Uint8Array(400000).fill(n).buffer,
+    surfaces:{data:new ArrayBuffer(128)}}));
+  const record={chunks,fields:138,start:10,ms:17.385,pcm:new ArrayBuffer(400000),length:100000,
+    models:[{generation:1,data:new ArrayBuffer(8)},{generation:2,data:new ArrayBuffer(80)}]};
+  const all=prefix(record,2000);
+  assert.equal(all.fields,128);
+  const fileBytes=19000000;
+  const partial=prefix(record,fileBytes);
+  assert.equal(partial.fields,64);
+  assert(partial.blob.size+fileBytes<=20000000);
+  const entry=await deserialize(partial.blob);
+  assert.equal(entry.models.length,1);
+  assert.equal(entry.end,74);
+  assert.equal(entry.pcm.byteLength,entry.length*4);
+  assert.deepEqual(new Uint32Array(entry.chunks[0].pictures[63].state.viewports.buffer),vp);
+  assert.equal(prefix(record,19999000),undefined);
+  await assert.rejects(deserialize(partial.blob.slice(0,-2)));
+}
+
 async function sessionCache() {
   const window={ScudReplayFrames:global.ScudReplayFrames};
   require('node:vm').runInNewContext(await fs.readFile(path.join(__dirname,'../src/overlay/replay-cache.js'),'utf8'),
@@ -348,6 +405,8 @@ async function monitorRing() {
 async function run() {
   losslessScenes();
   await sessionCache();
+  await diskBudget();
+  backgroundModels();
   await monitorRing();
   await transport();
   soundTimeline();

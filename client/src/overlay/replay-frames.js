@@ -352,6 +352,10 @@
       // the arrival of a decoded picture. Skip expired sound after a stall.
       this.next=Math.max(this.next,this.sample+Math.floor((now-this.origin)*RATE));
       while (this.next<this.length && this.origin+(this.next-this.sample)/RATE<now+3) {
+        // Growing tracks arrive a few hundred samples at a time. Coalesce
+        // their trailing fragments unless playback is close to the edge.
+        if (this.growing && this.length-this.next<RATE/4 &&
+            this.origin+(this.next-this.sample)/RATE>now+.4) break;
         const block=Math.floor(this.next/RATE), offset=this.next%RATE;
         const count=Math.min(RATE-offset,this.length-this.next);
         const pcm=this.blocks[block], buffer=context.createBuffer(2,count,RATE);
@@ -419,6 +423,53 @@
       r.pull.statics?.destroy();
       Object.assign(r.pull,{generation:-1,statics:null,uploaded:0,group:null,resetFrom:undefined});
     }
+    // Continue the immutable timeline at the first missing field. The
+    // display still has its own model buffers and playback cursor.
+    resume(preview,seed) {
+      this.streaming=true;
+      this.seed=seed;
+      this.frames=preview.frames.slice();
+      this.texture=preview.texture;
+      this.tiles=preview.tiles;
+    }
+    // The background cabinet never uploads its scene or textures to the
+    // display. Keep its model generations separate until playback needs one.
+    uploadModels(h,u) {
+      const r=this.host.renderer, generation=u[38], count=u[36], base=u[42];
+      let m=this.generations.get(generation);
+      if (!m) {
+        m={generation,uploaded:0,statics:null};
+        this.generations.set(generation,m);
+      }
+      if (m.statics && m.uploaded>=count) return;
+      if (m.uploaded<base) throw Error('Missing background model vertices');
+      const active=m.statics && r.pull.statics===m.statics;
+      const staging=Object.create(r);
+      staging.pull=m;
+      staging.growStatics(count*96);
+      const blocks=new Uint32Array(h.buffer,u[37],Math.ceil((count-base)/65536));
+      for (let i=m.uploaded;i<count;) {
+        const end=Math.min(count,(Math.floor(i/65536)+1)*65536);
+        const first=blocks[Math.floor((i-base)/65536)]+(i%65536)*96;
+        r.device.queue.writeBuffer(m.statics,i*96,h.buffer,first,(end-i)*96);
+        i=end;
+      }
+      m.uploaded=count;
+      if (active) {
+        r.pull.uploaded=count;
+        if (r.pull.statics!==m.statics) {
+          r.pull.statics=m.statics;
+          r.pull.group=null;
+          r.bindPull();
+        }
+      }
+    }
+    retire() {
+      const r=this.host.renderer;
+      for (const m of this.generations.values()) m.statics?.destroy();
+      Object.assign(r.pull,{generation:-1,statics:null,uploaded:0,group:null});
+      this.generations.clear();
+    }
     capture(n,h,packet,phase,car,start,models) {
       const u=new Uint32Array(h.buffer,packet,WORDS), r=this.host.renderer;
       this.sound.capture(h,n>=start,this.live,models?.previous);
@@ -429,14 +480,23 @@
           this[name].onblock=block=>this.writer.page(name,block);
         }
       }
+      if (this.seed && n<this.seed.end) {
+        if (n>=start) {
+          this.writer.reuse(this.seed,models);
+          this.geometry=this.frames[n].geometry;
+          this.layers=this.frames[n].layers;
+        }
+        return;
+      }
+      this.seed=null;
       if (n<start) {
         // A repeated first picture can refer to geometry from the previous field.
         if (u[24] && n>=start-4) this.geometry=scene(h,u,models);
         return;
       }
-      const first=this.at===undefined;
+      const first=this.streaming?n===start:this.at===undefined;
       if (u[24]) {
-        if (!this.live && u[29] && r.pull.generation!==u[38] && !first) {
+        if (!this.streaming && !this.live && u[29] && r.pull.generation!==u[38] && !first) {
           this.rememberModels();
           // The normal upload destroys the old buffer at a generation change.
           r.pull.statics=null;
@@ -456,7 +516,7 @@
           flags:{clipHud:u[11],menuFill:u[12],pictureFill:u[13],backExtended:u[14],scrollFull:u[23]}}};
       if (models) this.writer?.add(frame,models);
       if (!this.live) this.frames[n]=frame;
-      this.at=n;
+      if (!this.streaming) this.at=n;
     }
     finish() {
       // The last few packets may still be compressing. Let them settle
