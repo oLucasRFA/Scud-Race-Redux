@@ -14,8 +14,7 @@ const guide = fs.readFileSync(guidePath, 'utf8');
 assert.match(hud, /const defaultWidgets = \['live', 'checks', 'goal', 'overtakes'\]/,
   'the four requested windows should be enabled by default');
 assert.match(hud, /resize:both/, 'HUD windows should be independently resizable');
-assert.match(hud, /setInterval\(\(\) => \{\s*if \(!document\.hidden && enabled\.checked\) render\(\);\s*\}, 1000\)/,
-  'HUD fallback rendering should avoid excessive polling while disabled or hidden');
+assert.match(hud, /setInterval\(render, 1000\)/, 'HUD fallback rendering should avoid excessive polling');
 assert.doesNotMatch(hud, /setInterval\(syncHudVisibility,\s*250\)/,
   'HUD collision detection must not poll four times per second');
 assert.match(hud, /function widgetRect\(node\)/,

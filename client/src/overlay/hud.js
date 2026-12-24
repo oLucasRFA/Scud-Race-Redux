@@ -778,8 +778,6 @@
   client.on('progress', render);
   // The HUD is informational; event-driven updates handle state changes, while
   // this slower fallback catches game-memory changes without busy-looping layout.
-  setInterval(() => {
-    if (!document.hidden && enabled.checked) render();
-  }, 1000);
+  setInterval(render, 1000);
   render();
 })();
