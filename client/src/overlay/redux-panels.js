@@ -138,7 +138,7 @@
   }
   function multiplayer(device) {
     device=open('multiplayer','Multi Player',device,()=>{leave();shell.openMenu();});
-    caption('Grid call','Challenge up to seven other drivers in a linked race.');
+    caption('Race together','Challenge up to seven other drivers in a linked race.');
     async function online() {
       leave();
       try {
@@ -152,7 +152,7 @@
     }
     const preview={badge:'Coming soon',disabled:()=>true};
     draw([
-      {id:'online',icon:'globe',label:'Online',tip:'Browse public rooms, join by invitation or host your own race.',run:online},
+      {id:'online',icon:'globe',label:'Online',tip:'Host a private race or join with a room code or invitation link.',run:online},
       {...preview,id:'lan',icon:'link',label:'Local Network',tip:'Planned for separate devices on the same network.'},
       {...preview,id:'split',icon:'split',label:'Split Screen',tip:'Planned for two drivers sharing one screen.'}
     ],'Select mode');

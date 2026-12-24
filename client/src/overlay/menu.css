@@ -1,3 +1,4 @@
+@import url("./redux-online.css");
 /* Redux device setup. Keep the native binding capture and live axis meters. */
 #overlay:has(#settingsModal:not([hidden])) {
   display:block; background:linear-gradient(110deg,#020c28d9,#081c41f5 56%,#081632f8),url('/ap/redux.webp') center/cover;

@@ -1,0 +1,161 @@
+/* Network screens stay in the port DOM so chat, invites and seat changes
+   retain their live regions, keyboard order and gamepad targets. */
+#overlay:not([hidden]):has(#menuDialog.mp-view #settingsModal[hidden]){
+  padding:0;display:block;overflow:auto;background:#040f25;
+}
+#overlay #menuDialog.mp-view:has(#settingsModal[hidden]){
+  width:100%;max-width:none;height:auto;max-height:none;margin:0;padding:0;border:none;
+  background:none;box-shadow:none;overflow:visible;color-scheme:dark;
+  --o-line:#538fd383;--o-blue:linear-gradient(115deg,#154887eb,#0b234bf5 64%,#071a38f5);
+  --o-gold:linear-gradient(172deg,#fff6b5,#ffb62e 50%,#ff7918);
+  --o-cyan:#82dfff;--o-muted:#c0d7f4;--o-edge:clamp(14px,4vw,86px);
+}
+#menuDialog.mp-view #mainMenu>.rom-modal,#menuDialog.mp-view #hostConsole{
+  position:relative;box-sizing:border-box;max-height:none;min-height:100dvh;width:100%;max-width:none;
+  padding:0 var(--o-edge) 2vh;border:none;border-radius:0;box-shadow:none;overflow:visible;
+  background:linear-gradient(110deg,#0618366b,#04132ac9 55%,#020b1af5),
+    linear-gradient(0deg,#030d21e8,transparent 70%),url('./redux.webp') center/cover;
+  color:white;color-scheme:dark;font:600 clamp(13px,1.75vh,19px)/1.4 Arial,sans-serif;
+  --ink:white;--muted:#c0d7f4;--line:var(--o-line);
+}
+#menuDialog.mp-view #mpUtilities,#menuDialog.mp-view .connection-header{
+  position:relative;inset:auto;width:auto;margin:0 calc(-1 * var(--o-edge)) 2vh;
+  padding:.55vh var(--o-edge);min-height:7vh;align-items:center;gap:1em;
+  background:linear-gradient(105deg,#061531,#164b9c 48%,#0c2857 77%,#fa721f);
+  border:0;border-bottom:3px solid #ffaf39;color:white;
+}
+#menuDialog.mp-view #mpUtilities:not([hidden]){display:flex;justify-content:space-between}
+#mpUtilities:before{content:'///   ONLINE';font:italic 1000 clamp(14px,2.3vh,26px) Arial;white-space:pre;letter-spacing:.045em}
+#menuDialog.mp-view :is(#mpUtilities,#multiplayerEntry,#roomPanel,#hostConsole) :is(label,h2,h3,legend,th,strong){color:white}
+#menuDialog.mp-view :is(#multiplayerEntry,#roomPanel,#hostConsole) :is(p,small,time,.chat-footnote,.driver-info span){color:var(--o-muted)}
+#menuDialog.mp-view :is(#mpUtilities,#multiplayerEntry,#roomPanel,#hostConsole) :is(.ui-button,select,input:not([type=checkbox]),[role=tab]){
+  background:#123e78;color:white;border:1px solid #5995da;border-radius:2px;
+  font:800 clamp(12px,1.7vh,18px)/1.25 Arial;box-shadow:none;min-height:clamp(36px,5.6vh,60px);
+}
+#menuDialog.mp-view :is(#multiplayerEntry,#roomPanel) input{
+  background:#031630;color:white;box-shadow:inset 0 2px 8px #0005;
+}
+#menuDialog.mp-view input::placeholder{color:#b3ccee}
+#menuDialog.mp-view :is(#mpUtilities,#multiplayerEntry,#roomPanel,#hostConsole) :is(.ui-button,[role=tab]){
+  text-transform:uppercase;font-style:italic;font-weight:900;border-radius:0;
+}
+#menuDialog.mp-view :is(#mpUtilities,#multiplayerEntry,#roomPanel,#hostConsole) :is(.ui-primary,[aria-selected=true],.ui-button:enabled:hover,.ui-button:focus-visible,.ui-button.gamepad-focus){
+  background:var(--o-gold);color:#061739;border-color:#fff6ad;
+}
+#menuDialog.mp-view :is(#mpUtilities,#multiplayerEntry,#roomPanel,#hostConsole) :is(:focus-visible,.gamepad-focus){
+  outline:2px solid #ffe07a!important;outline-offset:2px;
+}
+#menuDialog.mp-view :is(#mpUtilities,#multiplayerEntry,#roomPanel,#hostConsole) :is(button,select):disabled{opacity:.65;filter:saturate(.45)}
+#menuDialog.mp-view :is(#entryTitle,#roomTitle,#hostConsoleTitle){
+  font:italic 1000 clamp(22px,4.6vh,58px)/1 Arial;text-transform:uppercase;letter-spacing:-.045em;
+  margin:0;text-shadow:0 .075em #184385;
+}
+#menuDialog.mp-view :is(#multiplayerEntry,#roomPanel,#hostConsole) .room-eyebrow{
+  color:#ffbc51;letter-spacing:.19em;font-size:.83em;margin-bottom:.5em;
+}
+#menuDialog.mp-view #multiplayerEntry{
+  max-width:1440px;margin:auto;padding-top:clamp(6px,7vh,100px);
+}
+#multiplayerEntry .discovery-heading{display:flex;gap:2vw;align-items:center;margin:0 0 4vh}
+#multiplayerEntry .discovery-copy{flex:1}
+#multiplayerEntry .driver-field{width:27%;display:block}
+#multiplayerEntry .driver-field input{width:100%;max-width:none}
+#multiplayerEntry .discovery-layout{display:block}
+#multiplayerEntry .discovery-actions{display:grid;grid-template-columns:1fr 1fr;gap:2vw;min-height:0}
+#menuDialog.mp-view #multiplayerEntry .entry-card{
+  display:flex;position:relative;flex-direction:column;align-items:stretch;justify-content:flex-start;
+  min-width:0;min-height:33vh;height:auto;margin:0;padding:clamp(16px,3vw,56px);gap:2.4vh;
+  background:linear-gradient(120deg,#10448ef0,#091d41fa 75%);border:1px solid var(--o-line);
+  border-top:4px solid #65d6ff;border-radius:0;box-shadow:0 14px 40px #0004;
+}
+#menuDialog.mp-view #multiplayerEntry .entry-card:focus-within{border-top-color:#ffad35;background:var(--o-blue)}
+#menuDialog.mp-view #multiplayerEntry h3{font:italic 1000 clamp(18px,3.4vh,40px)/1 Arial;text-transform:uppercase;letter-spacing:-.035em}
+#menuDialog.mp-view #multiplayerEntry h3 svg{width:1.5em;height:1.5em;color:var(--o-cyan)}
+#menuDialog.mp-view #multiplayerEntry .entry-card p{font:600 clamp(12px,1.9vh,21px)/1.4 Arial;margin:0}
+#menuDialog.mp-view #multiplayerEntry .private-join-fields{display:flex;align-items:stretch;gap:.55em;margin:0}
+#menuDialog.mp-view #multiplayerEntry .private-join-fields input{min-width:0;flex:1}
+#menuDialog.mp-view #multiplayerEntry :is(#createRoom,#joinRoom){transform:skew(-6deg);min-height:clamp(42px,7vh,80px);font-size:clamp(13px,2vh,24px)}
+#menuDialog.mp-view #multiplayerEntry #createRoom{margin-top:auto}
+#menuDialog.mp-view #entryStatus:not(:empty){background:#071935;color:#ffce77;padding:.6em;border-left:3px solid orange}
+@media(max-height:540px){
+  #menuDialog.mp-view #multiplayerEntry{padding-top:0}
+  #multiplayerEntry .discovery-heading{margin-bottom:2vh}
+  #menuDialog.mp-view #multiplayerEntry .entry-card{padding:14px}
+}
+@media(max-width:670px){
+  #multiplayerEntry .discovery-actions{grid-template-columns:1fr}
+  #multiplayerEntry .discovery-heading{flex-wrap:wrap}
+  #multiplayerEntry .driver-field{width:100%}
+  #menuDialog.mp-view #multiplayerEntry .entry-card{min-height:0}
+}
+
+/* Starting grid. Keep host controls and chat visible while the grid scrolls. */
+#menuDialog.mp-view #roomPanel{margin:auto;max-width:1700px;scrollbar-color:#5289c9 #081837}
+#menuDialog.mp-view :is(#roomPanel,#multiplayerEntry) :is(.room-heading,.discovery-heading){border:0;padding:0;background:none}
+#menuDialog.mp-view #roomPanel :is(.phase-pill,.room-count,.unread-badge,#readyCount),#menuDialog.mp-view #hostConsoleState{
+  background:#0b335f;color:var(--o-cyan);border:1px solid var(--o-line);padding:.45em .7em;border-radius:2px;
+}
+#menuDialog.mp-view #roomPanel #roomWorkspace{
+  display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);
+  grid-template-areas:'grid chat' 'rules chat';gap:1.5vh 1.3vw;align-items:stretch;
+}
+#menuDialog.mp-view #roomPanel :is(.grid-section,.room-settings,.room-chat,.seat-swap-notice,.invite-card),
+#menuDialog.mp-view #hostConsole :is(.connection-scroll,.connection-summary){
+  background:linear-gradient(124deg,#10376cef,#061733f7 76%);padding:clamp(10px,1.3vw,22px);
+  height:auto;min-width:0;border:1px solid var(--o-line);border-top:3px solid #5bc7fc;color:white;
+  box-shadow:0 10px 26px #01071a44;border-radius:0;
+}
+#menuDialog.mp-view #roomPanel .grid-section{grid-area:grid;display:flex;flex-direction:column;height:clamp(285px,42vh,620px)}
+#menuDialog.mp-view #roomPanel .grid-scroll{overflow:auto;min-height:0;max-height:none;flex:1;padding:3px}
+#menuDialog.mp-view #roomPanel .room-sidebar{grid-area:rules;display:block}
+#menuDialog.mp-view #roomPanel .room-settings{padding:2.5em 1em .8em;margin:0}
+#menuDialog.mp-view #roomPanel :is(.race-settings-pages,.race-settings-page){height:auto;min-height:0}
+#menuDialog.mp-view #roomPanel .race-selectors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1em}
+#menuDialog.mp-view #roomPanel .race-selectors select{width:100%;max-width:100%}
+#menuDialog.mp-view #roomPanel #chatPanel{grid-area:chat;display:flex;flex-direction:column;min-height:0}
+#menuDialog.mp-view #roomPanel .chat-scroll{height:0;flex:1;overflow:auto;background:none}
+#menuDialog.mp-view #roomPanel :is(.section-label,.chat-heading,.room-footer,.room-actions,.chat-message){border-color:var(--o-line);background:none}
+#menuDialog.mp-view #roomPanel :is(h3,legend){font:italic 1000 clamp(13px,2vh,24px)/1.15 Arial;text-transform:uppercase}
+#menuDialog.mp-view #roomPanel legend{top:.8em;left:1em;background:none}
+#menuDialog.mp-view #roomPanel :is(h3 svg,.chat-message strong,.seat-action,.room-code){color:var(--o-cyan)}
+#menuDialog.mp-view #roomPanel .own-message strong{color:#ffbf55}
+#menuDialog.mp-view #roomPanel .chat-message p{font-size:clamp(13px,1.75vh,19px);color:#f0f7ff}
+#menuDialog.mp-view #roomPanel .room-players{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5em}
+#menuDialog.mp-view #roomPanel .room-players .driver-card{
+  background:var(--o-blue);border:1px solid var(--o-line);border-left:4px solid var(--car-color,#5bc7fc);
+  border-radius:1px;box-shadow:none;color:white;height:auto;min-height:clamp(50px,6.8vh,92px);
+}
+#menuDialog.mp-view #roomPanel .driver-info strong{font-size:clamp(13px,1.85vh,23px)}
+#menuDialog.mp-view #roomPanel .driver-card .cabinet-number{font:italic 1000 1.32em Arial;color:white;background:none}
+#menuDialog.mp-view #roomPanel .driver-card.own-seat{border-color:#ffbd52;box-shadow:inset 3px 0 #ffb340}
+#menuDialog.mp-view #roomPanel .driver-card.empty-slot{background:#061735a6;border:1px dashed var(--o-line)}
+#menuDialog.mp-view #roomPanel .seat-move{background:none;color:var(--o-muted)}
+#menuDialog.mp-view #roomPanel .seat-move:is(:hover,:focus-visible,.gamepad-focus){background:#164c90;color:white}
+#menuDialog.mp-view #roomPanel :is(.seat-label,.driver-status){color:var(--o-muted)}
+#menuDialog.mp-view #roomPanel .driver-status{color:#ffca6e}
+#menuDialog.mp-view #roomPanel :is(.driver-ready .driver-status,#roomConnection[data-state=connected]){color:#6fffc4}
+#menuDialog.mp-view #roomPanel #readyRoom[aria-pressed=true]{background:#10524c;color:#8fffd8;border-color:#70fbc1}
+#menuDialog.mp-view #roomPanel #roomConnection[data-state=offline]{color:#ff9489}
+#menuDialog.mp-view #roomPanel :is(.remove-driver,#pendingList button:last-child){background:#402246;color:#ffacaa;border-color:#d67279}
+#menuDialog.mp-view #roomPanel #pendingList li{background:#081936;color:white;border-color:#ffad3d}
+#menuDialog.mp-view #roomPanel #pendingList button:first-of-type{background:var(--o-gold);color:#061739}
+#menuDialog.mp-view #roomPanel #inviteBlock{background:#09214a;box-shadow:0 14px 42px #000a;z-index:10}
+#menuDialog.mp-view #roomPanel .room-footer{padding-top:1vh;margin-top:1vh}
+#menuDialog.mp-view #roomPanel .room-actions .ui-button{transform:skew(-5deg)}
+#menuDialog.mp-view #hostConsole :is(th,td,.connection-events li){background:#0b2852;color:white;border-color:var(--o-line)}
+#menuDialog.mp-view #hostConsole .connection-tabs{background:none}
+@media(max-width:960px),(max-height:540px){
+  #menuDialog.mp-view #roomPanel .room-mobile-tabs{display:flex;gap:6px;background:none;padding:0;margin-bottom:1vh}
+  #menuDialog.mp-view #roomPanel .room-mobile-tabs button{flex:1}
+  #menuDialog.mp-view #roomPanel #roomWorkspace{grid-template-columns:minmax(0,1fr);grid-template-areas:'grid' 'rules'}
+  #menuDialog.mp-view #roomPanel[data-mobile-tab=chat] #roomWorkspace{grid-template-areas:'chat'}
+  #menuDialog.mp-view #roomPanel[data-mobile-tab=grid] #chatPanel,
+  #menuDialog.mp-view #roomPanel[data-mobile-tab=chat] :is(.grid-section,.room-sidebar){display:none}
+  #menuDialog.mp-view #roomPanel #chatPanel{height:max(220px,49vh)}
+  #menuDialog.mp-view #roomPanel .room-footer{position:sticky;bottom:0;background:#06132bf7;padding:6px;z-index:3}
+  #menuDialog.mp-view #roomPanel .room-heading{margin-bottom:1vh}
+}
+@media(max-width:520px){
+  #menuDialog.mp-view #roomPanel .room-players{grid-template-columns:minmax(0,1fr)}
+  #menuDialog.mp-view #roomPanel .room-actions{flex-wrap:wrap}
+}
