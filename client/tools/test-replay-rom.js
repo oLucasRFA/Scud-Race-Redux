@@ -125,6 +125,9 @@ async function run() {
     const entry=list.items[0];
     console.log('Saved',entry);
     const data=await page.evaluate(ref=>ScudReplayStorage.read(ref),entry.ref);
+    assert.equal(entry.fileBytes,Buffer.byteLength(data));
+    assert(entry.fileBytes<=20000000);
+    console.log('Replay bytes',entry.fileBytes);
     assert(await page.evaluate(()=>window.drewRace));
     assert(entry.ref.name.includes(entry.driver) && entry.ref.name.includes(' - '));
     assert.equal(entry.mode,ap?'ap':'local');
@@ -151,7 +154,9 @@ async function run() {
       await page.evaluate(()=>window.libraryPage=true);
       const badge=await page.locator('#badge').textContent();
       console.log('Card',badge);
-      assert(badge.includes('Cached'));
+      assert(badge.includes('Cached') && badge.includes('RAM'));
+      assert(await page.evaluate(async()=>!(await indexedDB.databases()).some(db=>db.name==='scud-replay-cache')),
+        'session data must not recreate the persistent replay cache');
       const before=Date.now();
       await tap('#watch');
       await phase('watch');
@@ -221,6 +226,9 @@ async function run() {
     });
     assert.equal(jump.field,index.fields-10);
     console.log('First jump',jump);
+    await page.evaluate(n=>ScudRedux.replays.seek(n),entry.start+950);
+    await at(entry.start+951);
+    assert(livePicture===await page.evaluate(()=>window.replayPicture()),'session and cabinet pictures must match');
     await page.evaluate(n=>ScudRedux.replays.seek(n-1),originField);
     await at(originField);
     await page.evaluate(()=>window.originalReplayHost=__scud.host);

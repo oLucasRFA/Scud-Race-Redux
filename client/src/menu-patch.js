@@ -149,6 +149,8 @@ function patch(file, source) {
   restartWith(intent);
 }
 function restartWith(intent) {`);
+    replace("host?.stop(); setTimeout(() => location.reload(), 0);", `host?.stop();
+    Promise.resolve(window.ScudReplayCache?.handoff()).finally(()=>location.reload());`);
     replace("JSON.stringify(intent)", "JSON.stringify({ mode: window.ScudRedux?.mode || 'local', ...intent })", true);
     replace("nvramName = 'cabinet';\n  await startEngine({ backup: makeBackup(await loadStored('cabinet')", `nvramName = window.ScudReduxProfiles?.cabinetName('cabinet', window.ScudRedux?.mode) || 'cabinet';
   await startEngine({ backup: makeBackup(await loadStored(nvramName)`);

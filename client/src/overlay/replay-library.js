@@ -97,8 +97,9 @@
     $('track').textContent=course(r);
     $('vehicle').textContent=car(r);
     $('badge').textContent=mode(r)+'  /  '+(r.rules.reverse && r.course!==4?'Reverse':'Forward');
-    $('badge').textContent+=r.cacheBytes?'  /  Cached · '+Math.ceil(r.cacheBytes/1048576)+' MiB':'  /  Not cached';
+    $('badge').textContent+=r.cacheBytes?'  /  Cached · '+Math.ceil(r.cacheBytes/1048576)+' MiB RAM':'  /  Prepare on play';
     const details=[
+      ['Replay file',r.fileBytes<1024?r.fileBytes+' B':(r.fileBytes/1024).toFixed(1)+' KiB'],
       ['Driver',r.driver+'  ·  P'+r.rules.playerNumber],
       ['Setup',(r.gear?'Manual':'Automatic')+'  /  '+(r.paint && !r.paint.endsWith('-STOCK-STOCK')?'GT Studio':'Factory')],
       ['Result',status(r)+'  ·  '+r.laps+' '+(r.laps===1?'lap':'laps')],

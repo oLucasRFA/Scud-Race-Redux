@@ -101,7 +101,7 @@
           } catch { /* keep the original reference */ }
         }
         const {inputs,checks,deaths,network,...info}=record;
-        items.push({...info,ref,hash:text.slice(5,69)});
+        items.push({...info,ref,fileBytes:new Blob([text]).size,hash:text.slice(5,69)});
       } catch { skipped++; }
     }
     items.sort((a,b)=>b.date-a.date);

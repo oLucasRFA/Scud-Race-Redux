@@ -262,6 +262,66 @@ function soundTimeline() {
   sound.stop();
 }
 
+function losslessScenes() {
+  const {filterScene,unfilterScene}=require('../src/overlay/replay-frames');
+  const zlib=require('node:zlib');
+  // Include distinct NaN payloads, signed zero, repeat hits, negative deltas,
+  // the CPU vertex sentinel and wraparound in the instance predictor.
+  for (const rows of [0,1,257,4097,65535]) {
+    const words=new Uint32Array(44+rows*20+3*20+7+12);
+    words[1]=rows;
+    words[29]=1;
+    words[32]=3;
+    words[33]=(44+rows*20)*4;
+    words[34]=7;
+    words[35]=words[33]+3*80;
+    words[31]=words[35]+7*4;
+    for (let i=44;i<words[31]/4;i++) {
+      const row=Math.floor((i-44)/20);
+      words[i]=(i-44)%20===0 ? (row===65534?0:row) :
+        [0,0x80000000,0x7fc00001,0x7fc00002,0xffffffff,0x00000001][i%6];
+    }
+    words.set([205,3,7,1,0xffffffff,1,0x80000000,0,2,0,123,1],words[31]/4);
+    const expected=words.slice(), filtered=filterScene(words.buffer);
+    const inflated=Uint8Array.from(zlib.inflateSync(zlib.deflateSync(filtered)));
+    assert.deepEqual(new Uint32Array(unfilterScene(inflated.buffer)),expected);
+    assert.throws(()=>unfilterScene(inflated.slice(0,-1).buffer));
+    if (rows>256) assert(zlib.deflateSync(filtered).length<words.byteLength/3);
+  }
+  const oversized=new Uint32Array(44);
+  oversized[1]=65536;
+  oversized[29]=1;
+  assert.equal(filterScene(oversized.buffer).buffer,oversized.buffer);
+  const cpu=new ArrayBuffer(44*4);
+  assert.equal(unfilterScene(filterScene(cpu).buffer),cpu);
+}
+
+async function sessionCache() {
+  const window={ScudReplayFrames:global.ScudReplayFrames};
+  require('node:vm').runInNewContext(await fs.readFile(path.join(__dirname,'../src/overlay/replay-cache.js'),'utf8'),
+    {window,Blob,Uint8Array,Int16Array,console,clearTimeout,setTimeout});
+  const cache=window.ScudReplayCache, renderer={gpuTilegen:true};
+  const writer=new cache.Writer(0,{fieldMs:10,renderer});
+  const record={fields:65,start:0,car:2};
+  const pcm=Int16Array.from({length:65*441*2},(_,i)=>i-32768);
+  const frame={geometry:{raw:new Blob([Uint8Array.of(1,2,3)])}};
+  for (let n=0;n<65;n++) {
+    if (n%32===0) writer.page('tiles',{n,first:2,data:new Blob([new Uint8Array(4096).fill(n)])});
+    writer.add(frame,{});
+  }
+  await writer.save('test',record,{blocks:[pcm],length:pcm.length/2});
+  assert((await cache.sizes()).get('test')>=pcm.byteLength);
+  const saved=await cache.load('test',record,renderer);
+  assert.deepEqual(saved.audio,pcm);
+  assert.equal(saved.frames.length,65);
+  assert.equal(saved.frames[0].geometry,saved.frames[63].geometry);
+  assert.deepEqual(new Uint8Array(await ScudReplayFrames.expand(saved.frames[64].geometry)),Uint8Array.of(1,2,3));
+  assert.equal(saved.changes.length,3);
+  for (const {batch,offset,n} of saved.changes) assert.equal(batch[offset],n);
+  await cache.remove('test');
+  assert.equal(await cache.load('test',record,renderer),null);
+}
+
 async function monitorRing() {
   const window={};
   require('node:vm').runInNewContext(await fs.readFile(path.join(__dirname,'../src/overlay/replay-cache.js'),'utf8'),
@@ -286,6 +346,8 @@ async function monitorRing() {
 }
 
 async function run() {
+  losslessScenes();
+  await sessionCache();
   await monitorRing();
   await transport();
   soundTimeline();

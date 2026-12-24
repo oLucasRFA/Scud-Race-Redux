@@ -2,77 +2,118 @@
 // Disposable presentation data. Only the SRR is portable. Never accept a
 // cache from an import or use the display name to identify a recording.
 (() => {
-  const VERSION=1, LIMIT=2*1024**3, BATCH=64;
-  let connection;
-  function database() {
-    if (!connection) connection=new Promise((resolve,reject)=>{
-      const open=indexedDB.open('scud-replay-cache',1);
-      open.onupgradeneeded=()=>{
-        for (const name of ['index','chunks','jobs']) open.result.createObjectStore(name);
-      };
-      open.onerror=open.onblocked=()=>reject(Error('Replay cache unavailable'));
-      open.onsuccess=()=>{
-        open.result.onversionchange=()=>{ open.result.close(); connection=null; };
-        resolve(open.result);
-      };
-    });
-    return connection;
+  const LIMIT=768*1024**2, BATCH=64, TICKET='scud-replay-handoff-v2';
+
+  // Cabinet changes reload the entire document. Pass the packed buffers
+  // through a MessagePort, using a short-lived mailbox during that gap.
+  // No fetch handler, CacheStorage, database or long-running background job.
+  function send(port,data) {
+    // Send bounded batches. A single large structured clone can stall or
+    // exceed the IPC limit of the browser, even with transferable buffers.
+    for (const [hash,entry] of data) {
+      const {chunks,...header}=entry;
+      port.postMessage({hash,header},[entry.pcm,...entry.models.map(m=>m.data),...(entry.secret?[entry.secret]:[])]);
+      for (const chunk of chunks) port.postMessage({hash,chunk},[chunk.data,chunk.surfaces.data]);
+    }
+    port.postMessage(null);
   }
-  async function transaction(write,action) {
-    const db=await database();
+  function receive(port) {
+    const data=new Map();
     return new Promise((resolve,reject)=>{
-      const tx=db.transaction(['index','chunks','jobs'],write?'readwrite':'readonly');
-      tx.onabort=()=>reject(tx.error);
-      const result=action(tx.objectStore('index'),tx.objectStore('chunks'),tx.objectStore('jobs'));
-      tx.oncomplete=()=>resolve(result?.result);
+      port.onmessageerror=reject;
+      port.onmessage=event=>{
+        if (!event.data) return resolve(data);
+        const {hash,header,chunk}=event.data;
+        if (header) data.set(hash,{...header,chunks:[]});
+        else data.get(hash).chunks.push(chunk);
+      };
     });
   }
-  const range=id=>IDBKeyRange.bound([id,0],[id,Number.MAX_SAFE_INTEGER]);
+  if (typeof ServiceWorkerGlobalScope!=='undefined' && self instanceof ServiceWorkerGlobalScope) {
+    const mail=new Map();
+    self.onmessage=event=>{
+      const {ticket,saving}=event.data, port=event.ports[0];
+      if (saving) {
+        event.waitUntil(receive(port).then(data=>new Promise(resolve=>{
+          const timer=setTimeout(()=>{ mail.delete(ticket); resolve(); },15000);
+          mail.set(ticket,()=>{ clearTimeout(timer); mail.delete(ticket); resolve(); return data; });
+          port.postMessage(true);
+        })));
+      } else {
+        send(port,mail.get(ticket)?.()||[]);
+      }
+    };
+    return;
+  }
+
+  // Scope the mailbox to an unused path. It never controls the game page.
+  const script=window.document?.currentScript?.src;
+  let entries=new Map(), selected,timer;
+  async function relay(ticket,data) {
+    const registration=await navigator.serviceWorker.register(script,{scope:script+'/'});
+    const worker=registration.active||registration.waiting||registration.installing;
+    if (!worker) throw Error('Replay mailbox unavailable');
+    if (worker.state!=='activated') await new Promise((resolve,reject)=>{
+      worker.onstatechange=()=>{
+        if (worker.state==='activated') resolve();
+        if (worker.state==='redundant') reject(Error('Replay mailbox unavailable'));
+      };
+    });
+    const {port1,port2}=new MessageChannel();
+    try {
+      worker.postMessage({ticket,saving:!!data},[port2]);
+      if (!data) return await receive(port1);
+      return await new Promise((resolve,reject)=>{
+        port1.onmessage=e=>resolve(e.data);
+        port1.onmessageerror=reject;
+        send(port1,data);
+      });
+    } finally { port1.close(); }
+  }
+  async function exchange(ticket,data) {
+    let timeout;
+    try {
+      return await Promise.race([relay(ticket,data),new Promise(resolve=>{
+        timeout=setTimeout(resolve,3500);
+      })]);
+    } catch (e) { console.warn('[Replay cache] Session transfer unavailable',e); }
+    finally { clearTimeout(timeout); }
+  }
+  async function restore() {
+    const ticket=sessionStorage.getItem(TICKET);
+    if (!ticket) return;
+    sessionStorage.removeItem(TICKET);
+    const data=await exchange(ticket);
+    if (data) entries=data;
+  }
+  const ready=script?restore().catch(()=>{}):Promise.resolve();
+  async function handoff() {
+    await ready;
+    if (!entries.size) return;
+    const ticket=crypto.randomUUID();
+    if (await exchange(ticket,entries)) sessionStorage.setItem(TICKET,ticket);
+  }
+  // Older builds stored only disposable presentation data in this database.
+  // Recordings and ROMs live separately and must survive the migration.
+  if (window.indexedDB) {
+    const cleanup=indexedDB.deleteDatabase('scud-replay-cache');
+    cleanup.onerror=cleanup.onblocked=()=>console.warn('[Replay cache] Close older windows to release the old cache');
+  }
   async function remove(hash) {
+    await ready;
     if (selected?.hash===hash) prime();
-    await transaction(true,(index,chunks)=>{
-      const req=index.get(hash);
-      req.onsuccess=()=>{
-        if (req.result) chunks.delete(range(req.result.id));
-        index.delete(hash);
-      };
-    }).catch(()=>{});
-  }
-  // A killed application may leave a partial write. Jobs have independent
-  // keys so an unfinished index can never replace a working one.
-  async function reserve(id) {
-    await transaction(true,(index,chunks,jobs)=>{
-      const now=Date.now(), old=jobs.getAll();
-      old.onsuccess=()=>{
-        for (const job of old.result) if (now-job.time>86400000) {
-          chunks.delete(range(job.id));
-          jobs.delete(job.id);
-        }
-      };
-      jobs.add({id,time:now},id);
-    });
-  }
-  function discard(id) {
-    return transaction(true,(_,chunks,jobs)=>{
-      jobs.delete(id);
-      chunks.delete(range(id));
-    }).catch(()=>{});
+    entries.delete(hash);
   }
   function publish(entry) {
-    return transaction(true,(index,chunks,jobs)=>{
-      const req=index.getAll();
-      req.onsuccess=()=>{
-        let size=entry.size;
-        for (const old of req.result.sort((a,b)=>b.time-a.time)) {
-          if (old.hash===entry.hash || old.version!==VERSION || size+old.size>LIMIT) {
-            chunks.delete(range(old.id));
-            index.delete(old.hash);
-          } else size+=old.size;
-        }
-        index.put(entry,entry.hash);
-        jobs.delete(entry.id);
-      };
-    });
+    entries.delete(entry.hash);
+    let size=entry.size;
+    for (const other of entries.values()) size+=other.size;
+    for (const [hash,other] of entries) {
+      if (size<=LIMIT) break;
+      size-=other.size;
+      entries.delete(hash);
+    }
+    entries.set(entry.hash,entry);
   }
 
   // The board must be drained at cabinet speed, even if the worklet is
@@ -100,7 +141,20 @@
 
   // Preserve the model blocks before the cabinet releases their CPU copies.
   // A generation may have started well before the rolling start.
+  const BLOCK=8192, STRIDE=96;
   class Models {
+    // Only model-space references address this buffer. Keep whole pages
+    // at their original offsets, including any faces exposed by Freecam.
+    use(first,count) {
+      const m=this.current;
+      if (!m) return;
+      for (let page=Math.floor(first/BLOCK);page*BLOCK<first+count;page++) {
+        if (!m.blocks.has(page)) {
+          m.blocks.set(page,null);
+          m.queue.push(page);
+        }
+      }
+    }
     observe(host,h,packet) {
       const u=new Uint32Array(h.buffer,packet,44);
       if (host.audioPtr) {
@@ -109,7 +163,7 @@
       }
       if (u[43] && !this.secret) this.secret=new Blob([h.slice(u[43],u[43]+8388608)]);
       if (!u[24] || !u[29]) return;
-      if (this.current?.generation!==u[38]) this.current={generation:u[38],uploaded:0,parts:[]};
+      if (this.current?.generation!==u[38]) this.current={generation:u[38],uploaded:0,parts:[],blocks:new Map(),queue:[]};
       const model=this.current, base=u[42], count=u[36];
       if (model.uploaded>=count) return;
       if (model.uploaded<base) throw Error('Incomplete static model set');
@@ -124,7 +178,44 @@
     }
   }
 
-  // One Blob per batch instead of thousands of individual database files.
+  function encodeBlock(model,page) {
+    const offset=page*BLOCK*STRIDE;
+    const raw=new Blob(model.parts).slice(offset,offset+BLOCK*STRIDE);
+    return window.ScudReplayFrames.compress(raw);
+  }
+  // Process a complete page at a time during recording. A trailing page
+  // can still grow, so take that snapshot only when saving the recording.
+  function queueBlock(model) {
+    const i=model.queue.findIndex(page=>(page+1)*BLOCK<=model.uploaded);
+    if (i<0) return;
+    const [page]=model.queue.splice(i,1);
+    model.blocks.set(page,encodeBlock(model,page));
+  }
+  async function packModel(model) {
+    const {generation,uploaded}=model;
+    const segments=[], pieces=[];
+    let at=0;
+    for (const [page,entry] of model.blocks) {
+      const e=entry||encodeBlock(model,page);
+      const {raw,blob}=await (e.data||e);
+      const part=blob||raw;
+      segments.push({offset:page*BLOCK*STRIDE,at,length:part.size,compressed:!!blob});
+      pieces.push(part);
+      at+=part.size;
+    }
+    return {generation,uploaded,segments,data:await new Blob(pieces).arrayBuffer()};
+  }
+  async function readModel({generation,uploaded,segments,data}) {
+    const blocks=await Promise.all(segments.map(async({offset,at,length,compressed})=>{
+      const part=new Blob([new Uint8Array(data,at,length)]);
+      const bytes=await window.ScudReplayFrames.expand(compressed?{blob:part}:{raw:part});
+      if (bytes.byteLength!==Math.min(BLOCK*STRIDE,uploaded*STRIDE-offset)) throw Error('Invalid model block');
+      return {offset,bytes};
+    }));
+    return {generation,uploaded,blocks};
+  }
+
+  // One transferable buffer per batch. Do not retain file-backed Blobs.
   // Keep only offsets and small viewport arrays in the structured metadata.
   async function pack(frames,pages) {
     const pieces=[], seen=new Map();
@@ -148,21 +239,31 @@
       pictures.push({phase,state,geometry:await encode(geometry),
         layers:layers && await Promise.all(layers.map(encode))});
     }
-    const changes=pages.map(({surface,n,first,data})=>({surface,n,first,...append(data)}));
-    return {pictures,changes,data:new Blob(pieces)};
+    // Tile memory contains many nearly identical dirty pages. Compress
+    // them together but keep their independent field and offset history.
+    let offset=0;
+    const changes=pages.map(({surface,n,first,data})=>{
+      const page={surface,n,first,offset,length:data.size};
+      offset+=data.size;
+      return page;
+    });
+    const entry=window.ScudReplayFrames.compress(new Blob(pages.map(p=>p.data)));
+    const {blob,raw}=await (entry.data||entry);
+    const [data,bytes]=await Promise.all([new Blob(pieces).arrayBuffer(),(blob||raw).arrayBuffer()]);
+    return {pictures,changes,surfaces:{data:bytes,compressed:!!blob},data};
   }
 
   class Writer {
     constructor(start,host) {
-      this.id=crypto.randomUUID();
+      this.chunks=[];
       this.start=start;
       this.tile=host.renderer.gpuTilegen;
       this.ms=host.fieldMs;
       this.models=new Map();
       this.frames=[];
       this.pages=[];
-      this.count=this.size=0;
-      this.work=reserve(this.id).catch(e=>this.fail(e));
+      this.size=0;
+      this.work=ready;
     }
     fail(error) {
       if (!this.failed) console.warn('[Replay cache] Skipping index',error);
@@ -170,28 +271,34 @@
     }
     cancel() {
       this.failed=true;
-      return discard(this.id);
+      this.chunks=[];
+      this.models.clear();
+      this.frames=[];
+      this.pages=[];
     }
     page(surface,block) {
       if (!this.failed) this.pages.push({surface,...block});
     }
     add(frame,models) {
       if (this.failed) return;
-      if (models.current) this.models.set(models.current.generation,models.current);
+      if (models.current) {
+        this.models.set(models.current.generation,models.current);
+        queueBlock(models.current);
+      }
       this.secret=models.secret;
       this.frames.push(frame);
       if (this.frames.length===BATCH) this.flush();
     }
     flush() {
       if (!this.frames.length || this.failed) return;
-      const frames=this.frames, pages=this.pages, key=[this.id,this.count++];
+      const frames=this.frames, pages=this.pages;
       this.frames=[]; this.pages=[];
       this.work=this.work.then(async()=>{
         if (this.failed) return;
         const chunk=await pack(frames,pages);
-        this.size+=chunk.data.size;
+        this.size+=chunk.data.byteLength+chunk.surfaces.data.byteLength;
         if (this.size>LIMIT) throw Error('Cache size limit');
-        if (!this.failed) await transaction(true,(_,chunks)=>chunks.add(chunk,key));
+        if (!this.failed) this.chunks.push(chunk);
       }).catch(e=>this.fail(e));
     }
     async save(hash,record,sound) {
@@ -199,23 +306,20 @@
         this.flush();
         await this.work;
         if (this.failed) return;
-        const models=Array.from(this.models.values(),({generation,uploaded,parts})=>
-          ({generation,uploaded,data:new Blob(parts)}));
-        const pcm=new Blob(sound.blocks);
-        const size=this.size+pcm.size+models.reduce((n,m)=>n+m.data.size,0)+(this.secret?.size||0);
+        const models=await Promise.all(Array.from(this.models.values(),packModel));
+        const pcm=await new Blob(sound.blocks).slice(0,sound.length*4).arrayBuffer();
+        const secret=await this.secret?.arrayBuffer();
+        const size=this.size+pcm.byteLength+models.reduce((n,m)=>n+m.data.byteLength,0)+(secret?.byteLength||0);
         const seconds=(record.fields-this.start)*this.ms/1000;
         if (size>LIMIT || !sound.length || Math.abs(sound.length/44100-seconds)>.25)
           throw Error('Cache incomplete or too large');
-        await transaction(true,(_,chunks)=>chunks.add({models,pcm,length:sound.length,secret:this.secret},[this.id,this.count]));
-        await publish({version:VERSION,hash,id:this.id,time:Date.now(),size,engine:window.ScudReplayFormat.ENGINE,
-          start:this.start,fields:record.fields,tile:this.tile,ms:this.ms,count:this.count});
+        if (!this.failed) publish({hash,size,models,pcm,secret,length:sound.length,chunks:this.chunks,
+          start:this.start,fields:record.fields,tile:this.tile,ms:this.ms});
       } catch (error) { await this.fail(error); }
     }
   }
 
-  // Warm only the selected item after navigation settles. Retain Blob
-  // handles for geometry, never expand the whole race into memory.
-  let selected,timer;
+  // Only expand the selected recording’s textures, models and sound.
   function prime(record,renderer) {
     clearTimeout(timer);
     selected=null;
@@ -225,29 +329,24 @@
       const ready=read(hash,record,renderer);
       ready.catch(()=>{}); // load() handles invalid entries if Play is pressed
       selected={hash,ready};
-    },120);
+    },60);
   }
   async function load(hash,record,renderer) {
     const ready=selected?.hash===hash?selected.ready:read(hash,record,renderer);
     prime();
-    const data=await ready;
-    if (data) void transaction(true,index=>{
-      const req=index.get(hash);
-      req.onsuccess=()=>{ if (req.result?.id===data.id) index.put({...req.result,time:Date.now()},hash); };
-    }).catch(()=>{});
-    return data;
+    return ready;
   }
   async function read(hash,record,renderer) {
-    const entry=await transaction(false,index=>index.get(hash));
+    await ready;
+    const entry=entries.get(hash);
     if (!entry) return null;
-    const {id,version,engine,start,fields,tile,count}=entry;
-    if (version!==VERSION || engine!==record.engine || start!==record.start || fields!==record.fields ||
-        tile!==renderer.gpuTilegen || count!==Math.ceil((fields-start)/BATCH)) throw Error('Incompatible cache');
-    const chunks=await transaction(false,(_,store)=>store.getAll(range(id)));
-    if (chunks.length!==count+1) throw Error('Incomplete cache');
-    const {models,pcm,length,secret}=chunks.pop();
+    const {start,fields,tile,chunks,models,pcm,length,secret}=entry;
+    if (start!==record.start || fields!==record.fields ||
+        tile!==renderer.gpuTilegen || chunks.length!==Math.ceil((fields-start)/BATCH)) throw Error('Incompatible cache');
+    entries.delete(hash);
+    entries.set(hash,entry);
     const frames=[], changes=[];
-    for (const {pictures,data,changes:pages} of chunks) {
+    for (const {pictures,data} of chunks) {
       const seen=new Map();
       function decode(part) {
         if (!part) return;
@@ -258,22 +357,22 @@
         return seen.get(part);
       }
       for (const f of pictures) frames.push({...f,car:record.car,geometry:decode(f.geometry),layers:f.layers?.map(decode)});
-      for (const page of pages) changes.push({...page,batch:data});
     }
-    if (frames.length!==fields-start || !length || pcm.size<length*4) throw Error('Missing cached frames');
-    const [samples,sheet,buffers]=await Promise.all([
-      pcm.arrayBuffer(),secret?.arrayBuffer(),Promise.all(models.map(async m=>{
-        if (m.uploaded*96!==m.data.size) throw Error('Invalid cached models');
-        return {...m,bytes:await m.data.arrayBuffer()};
-      }))
+    if (frames.length!==fields-start || !length || pcm.byteLength!==length*4) throw Error('Missing cached frames');
+    const [buffers,surfaces]=await Promise.all([
+      Promise.all(models.map(readModel)),
+      Promise.all(chunks.map(async({surfaces:{data,compressed}})=>new Uint8Array(compressed?
+        await window.ScudReplayFrames.expand({blob:new Blob([data])}):data)))
     ]);
-    return {id,frames,changes,audio:new Int16Array(samples),length,buffers,sheet,ms:entry.ms};
+    chunks.forEach(({changes:pages},i)=>{
+      for (const page of pages) changes.push({...page,batch:surfaces[i]});
+    });
+    return {frames,changes,audio:new Int16Array(pcm),length,buffers,sheet:secret,ms:entry.ms};
   }
 
   async function sizes() {
-    const entries=await transaction(false,index=>index.getAll()).catch(()=>[]);
-    return new Map(entries.filter(e=>e.version===VERSION && e.engine===window.ScudReplayFormat.ENGINE)
-      .map(e=>[e.hash,e.size]));
+    await ready;
+    return new Map(Array.from(entries,([hash,e])=>[hash,e.size]));
   }
-  window.ScudReplayCache={Models,Writer,load,remove,sizes,monitor,prime};
+  window.ScudReplayCache={Models,Writer,load,remove,sizes,monitor,prime,handoff};
 })();

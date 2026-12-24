@@ -46,16 +46,152 @@
         const first=i++;
         while (i<this.pages.length && this.version(this.pages[i],to)===block) i++;
         const offset=block.offset||0;
-        const data=(block.batch||block.data).slice(offset+(first-block.first)*PAGE,offset+(i-block.first)*PAGE);
-        writes.push(data.arrayBuffer().then(bytes=>()=>this.upload(first,bytes)));
+        const data=block.batch||block.data;
+        const start=offset+(first-block.first)*PAGE, end=offset+(i-block.first)*PAGE;
+        if (data instanceof Uint8Array) writes.push(()=>this.upload(first,data.subarray(start,end)));
+        else writes.push(data.slice(start,end).arrayBuffer().then(bytes=>()=>this.upload(first,bytes)));
       }
       return Promise.all(writes);
     }
   }
 
+  // A frame is self-contained. Split the 20-word CPU vertex into groups
+  // that repeat independently (position, normal, UV, material, previous
+  // position, LOD). Never convert float bits to JS numbers as floats.
+  const GROUPS=[0,3,6,8,15,18,20], PACKED=0x32525253;
+  // Gather the same byte of every value before DEFLATE. The high bytes
+  // of matrix entries and model indices often form long identical runs.
+  function shuffle(src,at,stride,count,out,offset) {
+    for (let col=0;col<stride;col++) {
+      let i=at+col;
+      for (let j=0;j<count;j++,i+=stride) out[offset++]=src[i];
+    }
+    return offset;
+  }
+  function unshuffle(src,offset,out,at,stride,count) {
+    for (let col=0;col<stride;col++) {
+      let i=at+col;
+      for (let j=0;j<count;j++,i+=stride) out[i]=src[offset++];
+    }
+    return offset;
+  }
+  // Keep repeated basis matrices and material words together. Translations
+  // vary per instance and benefit from the byte planes used by the vertices.
+  function instances(words,at,bytes,offset,rows,decode) {
+    const dst=new Uint32Array(bytes.buffer,offset,rows*17);
+    let i=0;
+    for (let col=0;col<20;col++) {
+      if (col>=9 && col<12) continue;
+      for (let row=0,j=at+col;row<rows;row++,j+=20) {
+        if (decode) words[j]=dst[i++];
+        else dst[i++]=words[j];
+      }
+    }
+    let k=offset+rows*68;
+    const raw=new Uint8Array(words.buffer);
+    for (let col=36;col<48;col++) {
+      for (let row=0,j=at*4+col;row<rows;row++,j+=80) {
+        if (decode) raw[j]=bytes[k++];
+        else bytes[k++]=raw[j];
+      }
+    }
+    return k;
+  }
+  // Predict the next consecutive vertex and instance. Zigzag the signed
+  // residuals in 32 bits, including the CPU reference sentinel 0xffffffff.
+  function residual(value) { return (value<<1)^(value>>31); }
+  function signed(value) { return (value>>>1)^-(value&1); }
+  function filterScene(buffer) {
+    const words=new Uint32Array(buffer), bytes=new Uint8Array(buffer), rows=words[1];
+    if (!words[29] || rows>65535) return bytes;
+    const groups=GROUPS.length-1;
+    const out=new Uint8Array(bytes.length+groups*(4+2*rows));
+    out.set(bytes.subarray(0,WORDS*4));
+    const header=new Uint32Array(out.buffer,0,WORDS+groups);
+    // Slots 3 and 4 (viewports) are cleared by scene() before compression.
+    header[3]=PACKED;
+    header[4]=bytes.length;
+    const mask=(1<<Math.ceil(Math.log2(Math.max(2,rows*2))))-1;
+    const table=new Uint32Array(mask+1), dict=new Uint32Array(rows*7);
+    let ids=header.byteLength, at=ids+groups*2*rows;
+    for (let g=0;g<groups;g++) {
+      const width=GROUPS[g+1]-GROUPS[g];
+      let used=0, last=0;
+      table.fill(0);
+      for (let row=0,i=WORDS+GROUPS[g];row<rows;row++,i+=20) {
+        let hash=0;
+        for (let k=0;k<width;k++) hash=Math.imul(hash^words[i+k],0x9e3779b1);
+        let slot=(hash^(hash>>>16))&mask;
+        // Check every word on a hit, including signed zeros and NaN payloads.
+        while (table[slot]) {
+          let k=0, base=(table[slot]-1)*width;
+          while (k<width && dict[base+k]===words[i+k]) k++;
+          if (k===width) break;
+          slot=(slot+1)&mask;
+        }
+        if (!table[slot]) {
+          for (let k=0;k<width;k++) dict[used*width+k]=words[i+k];
+          table[slot]=++used;
+        }
+        const delta=table[slot]-last;
+        out[ids+row]=delta;
+        out[ids+rows+row]=delta>>>8;
+        last=table[slot];
+      }
+      ids+=rows*2;
+      header[WORDS+g]=used;
+      at=shuffle(new Uint8Array(dict.buffer),0,width*4,used,out,at);
+    }
+    at=instances(words,words[33]/4,out,at,words[32],false);
+    out.set(bytes.subarray(words[35],words[31]),at);
+    at+=words[34]*4;
+    const runs=words.slice(words[31]/4);
+    for (let i=runs.length-3;i>=3;i-=3) {
+      runs[i]=residual(runs[i]-runs[i-3]-runs[i-1]);
+      runs[i+1]=residual(runs[i+1]-runs[i-2]-1);
+    }
+    at=shuffle(new Uint8Array(runs.buffer),0,12,runs.length/3,out,at);
+    return out.subarray(0,at);
+  }
+  function unfilterScene(buffer) {
+    const header=new Uint32Array(buffer,0,WORDS);
+    if (header[3]!==PACKED) return buffer; // raw fallback or an older cache
+    const src=new Uint8Array(buffer), rows=header[1], size=header[4];
+    const counts=new Uint32Array(buffer,WORDS*4,GROUPS.length-1);
+    let ids=WORDS*4+counts.byteLength, at=ids+counts.length*2*rows;
+    if (rows>65535 || header[33]!==WORDS*4+rows*80 || header[35]!==header[33]+header[32]*80 ||
+        header[31]!==header[35]+header[34]*4 || size<header[31] || (size-header[31])%12 ||
+        size-header[33]>src.length-at) throw Error('Invalid replay geometry');
+    const bytes=new Uint8Array(size), words=new Uint32Array(bytes.buffer);
+    words.set(header);
+    words[3]=words[4]=0;
+    const dict=new Uint32Array(rows*7), data=new Uint8Array(dict.buffer);
+    for (let g=0;g<counts.length;g++) {
+      const width=GROUPS[g+1]-GROUPS[g];
+      if (counts[g]>rows) throw Error('Invalid replay dictionary');
+      at=unshuffle(src,at,data,0,width*4,counts[g]);
+      let id=0;
+      for (let row=0,i=WORDS+GROUPS[g];row<rows;row++,i+=20) {
+        id=(id+src[ids+row]+(src[ids+rows+row]<<8))&65535;
+        if (!id || id>counts[g]) throw Error('Invalid replay index');
+        for (let k=0;k<width;k++) words[i+k]=dict[(id-1)*width+k];
+      }
+      ids+=rows*2;
+    }
+    if (at+size-header[33]!==src.length) throw Error('Truncated replay geometry');
+    at=instances(words,header[33]/4,src,at,header[32],true);
+    bytes.set(src.subarray(at,at+header[34]*4),header[35]);
+    unshuffle(src,at+header[34]*4,bytes,header[31],12,(size-header[31])/12);
+    for (let i=header[31]/4+3;i<words.length;i+=3) {
+      words[i]=signed(words[i])+words[i-3]+words[i-1];
+      words[i+1]=signed(words[i+1])+words[i-2]+1;
+    }
+    return bytes.buffer;
+  }
+
   // Most refs are consecutive vertices of one model. Encode these as
   // (first,instance,count) before deflate, keeping the GPU layout on restore.
-  function scene(h,u) {
+  function scene(h,u,models) {
     const gpu=u[29], count=gpu?u[30]:0;
     const refs=new Uint32Array(h.buffer,gpu?u[31]:0,count*2);
     const parts=[[2,u[1]*80]];
@@ -79,19 +215,20 @@
     for (let i=0;i<count;) {
       const start=i++, vertex=refs[start*2], model=refs[start*2+1];
       while (i<count && refs[i*2]===vertex+i-start && refs[i*2+1]===model) i++;
+      if (model!==0xffffffff) models?.use(vertex,i-start);
       runs[k++]=vertex; runs[k++]=model; runs[k++]=i-start;
     }
-    return compress(new Blob([bytes.subarray(0,at+k*4)]));
+    return compress(new Blob([bytes.subarray(0,at+k*4)]),true);
   }
-  async function deflate(raw) {
-    const stream=raw.stream().pipeThrough(new CompressionStream('deflate'));
-    return new Response(stream).blob();
+  async function deflate(raw,scene) {
+    const input=scene ? new Response(filterScene(await raw.arrayBuffer())).body : raw.stream();
+    return new Response(input.pipeThrough(new CompressionStream('deflate'))).blob();
   }
   // Run compression alongside the cabinet. Reuse this script as a dedicated
   // worker, with a bounded queue and a local fallback on older WebViews.
   if (typeof WorkerGlobalScope!=='undefined' && root instanceof WorkerGlobalScope) {
-    root.onmessage=async({data:{id,raw}})=>{
-      const blob=await deflate(raw).catch(()=>null);
+    root.onmessage=async({data:{id,raw,scene}})=>{
+      const blob=await deflate(raw,scene).catch(()=>null);
       root.postMessage({id,blob});
     };
     return;
@@ -105,10 +242,10 @@
     for (const resolve of pending.values()) resolve(null);
     pending.clear();
   }
-  function compress(raw) {
+  function compress(raw,scene=false) {
     // Blobs can spill to the browser's temporary storage.
     if (typeof CompressionStream==='undefined' || typeof DecompressionStream==='undefined') return {raw};
-    if (worker===undefined && script) {
+    if (worker===undefined && script && scene) {
       try {
         draining=false;
         worker=new Worker(script);
@@ -123,14 +260,14 @@
     const data=worker && pending.size<8?new Promise(resolve=>{
       const id=++sequence;
       pending.set(id,resolve);
-      worker.postMessage({id,raw});
-    }):deflate(raw);
+      worker.postMessage({id,raw,scene});
+    }):deflate(raw,scene);
     return {data:data.catch(()=>null).then(blob=>blob?{blob}:{raw})};
   }
   async function expand(entry) {
     if (entry.batch) {
       const {offset,length,compressed}=entry.part;
-      const data=entry.batch.slice(offset,offset+length);
+      const data=new Blob([new Uint8Array(entry.batch,offset,length)]);
       entry=compressed?{blob:data}:{raw:data};
     }
     const {raw,blob}=entry.data?await entry.data:entry;
@@ -138,7 +275,7 @@
       new Response(blob.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
   }
   async function unpack(entry) {
-    const buffer=await expand(entry);
+    const buffer=unfilterScene(await expand(entry));
     const u=new Uint32Array(buffer,0,WORDS);
     if (!u[29]) return new Uint8Array(buffer);
     const bytes=new Uint8Array(u[31]+u[30]*8);
@@ -264,13 +401,15 @@
       for (const {surface,...block} of data.changes) this[surface].add(block);
       this.sound.length=data.length;
       for (let i=0;i<data.audio.length;i+=RATE*2) this.sound.blocks.push(data.audio.subarray(i,i+RATE*2));
-      for (const {generation,uploaded,bytes} of data.buffers) {
-        const statics=r.makeBuffer('statics',Math.max(256,bytes.byteLength),
+      for (const {generation,uploaded,blocks} of data.buffers) {
+        const statics=r.makeBuffer('statics',Math.max(256,uploaded*96),
           GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC);
         // Match the renderer's normal 65,536-vertex transfers.
         const step=65536*96;
-        for (let i=0;i<bytes.byteLength;i+=step) {
-          r.device.queue.writeBuffer(statics,i,bytes,i,Math.min(step,bytes.byteLength-i));
+        for (const {offset,bytes} of blocks) {
+          for (let i=0;i<bytes.byteLength;i+=step) {
+            r.device.queue.writeBuffer(statics,offset+i,bytes,i,Math.min(step,bytes.byteLength-i));
+          }
         }
         this.generations.set(generation,{generation,uploaded,statics});
       }
@@ -292,7 +431,7 @@
       }
       if (n<start) {
         // A repeated first picture can refer to geometry from the previous field.
-        if (u[24] && n>=start-4) this.geometry=scene(h,u);
+        if (u[24] && n>=start-4) this.geometry=scene(h,u,models);
         return;
       }
       const first=this.at===undefined;
@@ -302,7 +441,7 @@
           // The normal upload destroys the old buffer at a generation change.
           r.pull.statics=null;
         }
-        this.geometry=scene(h,u);
+        this.geometry=scene(h,u,models);
       }
       if (first || (u[24] && u[6])) this.texture.capture(n,h,u[5],first?null:new Uint32Array(h.buffer,u[7],64));
       if (r.gpuTilegen && u[28]) {
@@ -373,5 +512,8 @@
       };
     }
   }
+  ReplayFrames.compress=compress;
+  ReplayFrames.expand=expand;
   root.ScudReplayFrames=ReplayFrames;
+  if (typeof module!=='undefined') module.exports={filterScene,unfilterScene};
 })(typeof window==='undefined'?globalThis:window);
