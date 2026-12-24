@@ -80,7 +80,7 @@ Sinalizar as opções em desenvolvimento e manter todos os caminhos de configura
 | 3. Archipelago | Conexão, preparação de corrida, progressão e retorno ao menu. | Testar com um slot restrito, desconectar, reconectar e confirmar que uma corrida livre não altera o progresso. |
 | 4. Replays | Gravação automática, biblioteca, reprodução, importação, exportação e exclusão implementadas. | Reabrir o aplicativo e reproduzir uma prova completa. Importar em outra instalação compatível e comparar voltas, tempo e resultado. |
 | 5. Ghost Battle | Seleção e importação de Time Lap, fantasma 3D, parciais e revanche implementados. | Comparar o fantasma ao replay de origem em pontos conhecidos e na chegada. Verificar que ele não interfere em posição, física ou checks. |
-| 6. Multi Player | Seletor e lobby privado Redux implementados. Validar o online e experimentar LAN e tela dividida. | Validar a sessão online antes de testar dois aparelhos na mesma rede e dois controles independentes na mesma máquina. |
+| 6. Multi Player | Seletor, lobby privado e LAN no desktop implementados. Validar em aparelhos distintos e experimentar tela dividida. | Validar a sessão online antes de testar dois aparelhos na mesma rede e dois controles independentes na mesma máquina. |
 | 7. Grand Prix | Vários campeonatos, com calendários próprios, pontuação e classificação. | Completar dois calendários sem misturar progresso e retomar uma etapa sem duplicar pontos. |
 
 ### Corrida, perfil e pintura
@@ -96,7 +96,15 @@ Sinalizar as opções em desenvolvimento e manter todos os caminhos de configura
 
 **Multi Player → Online** abre o lobby de salas privadas para dois a oito pilotos. Escolha o nome de piloto e use **Create Private Room** para receber solicitações ou **Join** para entrar por convite ou código. O anfitrião controla a admissão e as regras da prova. O painel reúne os lugares no grid, o estado de prontidão, os convites e o chat. Em telas compactas, use as abas **Room** e **Chat**. Voltar da entrada online retorna à seleção de modos.
 
-O diretório público permanece desativado. **Local Network** e **Split Screen** são prévias. O teste opcional `tools/test-redux-online.js` usa Playwright com os arquivos Android servidos em localhost e dados simulados. A validação com dois aparelhos conectados continua pendente.
+O diretório público permanece desativado. **Split Screen** continua em prévia. O teste opcional `tools/test-redux-online.js` usa Playwright com os arquivos Android servidos em localhost e dados simulados. A validação com dois aparelhos conectados continua pendente.
+
+### Local Network no desktop
+
+Em **Multi Player → Local Network**, escolha **Create LAN Room**. No segundo PC, abra o mesmo modo e escolha a sala em **Nearby Rooms** ou digite o código. O anfitrião aprova a solicitação. Com todos prontos, use **Start Game**. A sala usa o grid, o chat e as regras do lobby Online.
+
+O anfitrião aceita uma sala por máquina. A descoberta envia consultas UDP na sub-rede e a conexão usa WebSocket direto na porta 47832 TCP. Ambos os protocolos usam a porta 47832 no anfitrião. A descoberta e a entrada por código exigem que o broadcast IPv4 alcance o anfitrião. Use a mesma rede privada de confiança, sem isolamento de clientes Wi-Fi. O tráfego local não é criptografado. Nenhum servidor externo é necessário para entrar ou jogar. A versão Android ainda não possui a integração de rede local.
+
+Para validar, execute `node tools/test-lan.js` no diretório client. Com os arquivos Android atualizados servidos em localhost na porta 47814, Playwright e Chromium instalados, execute `node tools/test-lan-room.js`. O teste usa a implementação de rede desktop em dois contextos e bloqueia requisições HTTP externas. Para testar também a comunicação entre dois gabinetes com o motor ativo, acrescente o caminho do arquivo ZIP da sua ROM ao comando.
 
 ### Perfis locais e tela dividida
 

@@ -284,6 +284,16 @@ async function launchRedux(options) {
     } else {
       replace("getPad: navigationGamepad, isOpen:", "", false);
     }
+  } else if (file === 'room-ui.js') {
+    replace("initialFocus: $('copyRoom')", "initialFocus: $('copyCode')");
+    replace("$('inviteLink').value = state.code ? url.href : '';",
+      `const lan = window.ScudRedux?.lan?.active;
+      $('inviteLink').value = state.code ? (lan ? state.code : url.href) : '';
+      $('inviteLink').setAttribute('aria-label',lan ? 'Local room code' : 'Private invitation link');
+      if (lan) {
+        $('roomVisibilityLabel').textContent = 'LOCAL NETWORK';
+        $('inviteHint').textContent = 'Share the code with drivers on the same local network.';
+      }`);
   } else if (file === 'central-link-net.js') {
     source=require('./lan-link').toString()+'\n'+source;
     replace('async host(reuse) {', `async host(reuse) {
@@ -291,7 +301,7 @@ async function launchRedux(options) {
     replace("async join(room, name = '') {", `async join(room, name = '') {
     if(window.ScudRedux?.lan?.active) return connectLan(this,room,false);`);
     replace("export function explainConnection(why, role = 'guest') {",`export function explainConnection(why, role = 'guest') {
-  if (window.ScudRedux.lan?.active) return role==='host'
+  if (window.ScudRedux?.lan?.active) return role==='host'
     ? 'Could not open the local room. Check port 47832 and your firewall.'
     : 'Local room unavailable. Make sure both devices are on the same network and refresh the list.';`);
   } else if (file === 'nvram.js') {

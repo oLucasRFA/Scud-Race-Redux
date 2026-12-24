@@ -9,14 +9,17 @@ const fs=require('node:fs');
 const path=require('node:path');
 
 async function run(){
+  const rom=process.argv[2];
   const origin='http://127.0.0.1:'+(process.env.SCUDAP_PORT||47814);
   const server=[createLan(),createLan()];
-  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
+    args:rom?['--enable-unsafe-webgpu','--ignore-gpu-blocklist','--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader','--enable-features=Vulkan','--use-vulkan=swiftshader','--disable-vulkan-surface']:[]});
   const errors=[];
   try {
     const [a,b]=await Promise.all(server.map(async (lan,i)=>{
       const p=await browser.newPage({viewport:{width:1280,height:720}});
-      p.setDefaultTimeout(12000);
+      p.setDefaultTimeout(rom?120000:12000);
       p.on('pageerror',e=>errors.push(e.message));
       p.on('websocket',s=>{
         if(new URL(s.url()).hostname!=='127.0.0.1') errors.push('External signaling');
@@ -36,15 +39,25 @@ async function run(){
       });
       await p.goto(origin);
       await p.waitForFunction(()=>window.enableLobby&&window.ScudRedux?.panels);
-      await p.evaluate(()=>{enableLobby();ScudRedux.dismissLoader();ScudRedux.panels.multiplayer('keyboard');});
-      await p.locator('[data-control=lan]').click();
+      if(rom){
+        await p.evaluate(()=>{
+          ScudRedux.lan.select(true);
+          sessionStorage.setItem('scud-intent',JSON.stringify({view:'entry'}));
+        });
+        await p.setInputFiles('#romInput',path.resolve(rom));
+      } else {
+        await p.evaluate(()=>{enableLobby();ScudRedux.dismissLoader();ScudRedux.panels.multiplayer('keyboard');});
+        await p.locator('[data-control=lan]').click();
+      }
       await p.locator('#driverName').fill(i?'Guest':'Host');
       return p;
     }));
     await a.locator('#createRoom').click();
     await a.waitForFunction(()=>__d2room.phase==='lobby');
     await b.locator('#lanRooms [data-code]').waitFor();
-    await b.screenshot({path:'/tmp/lan.png'});
+    await a.locator('#inviteRoom').click();
+    assert.equal(await a.locator('#inviteLink').inputValue(),await a.evaluate(()=>__d2room.code));
+    await a.locator('#closeInvite').click();
     await b.locator('#lanRooms [data-code]').click();
     await a.locator('#pendingList button').first().click();
     await b.waitForFunction(()=>__d2room.members.length===2);
@@ -53,11 +66,35 @@ async function run(){
     await a.waitForFunction(()=>__d2room.chat.some(m=>m.text==='Test'));
     for(const p of [a,b]) await p.locator('#readyRoom').click();
     await a.waitForFunction(()=>__d2room.canStart());
-    await b.locator('#leaveRoom').click();
-    await a.waitForFunction(()=>__d2room.members.length===1);
+    if(rom){
+      await a.locator('#startRoom').click();
+      await Promise.all([a,b].map(p=>p.waitForFunction(()=>{
+        const link=__d2room.link;
+        return link.isLinked && link.recordCount[1-link.node]>=120;
+      })));
+      assert.deepEqual(errors,[]);
+      console.log('Linked two ROM sessions with at least 120 remote records each.');
+      return;
+    }
+    // Start the real link protocol without booting an emulator or requiring a ROM.
+    for(const p of [a,b]) await p.evaluate(()=>{
+      __d2room.onStart=({nodes,node})=>__d2room.link.open(nodes,node);
+    });
+    await a.locator('#startRoom').click();
+    await b.waitForFunction(()=>__d2room.link.session && __d2room.link.node===1);
+    for(const p of [a,b]) await p.evaluate(()=>{
+      const link=__d2room.link;
+      link.publish(7,new Uint8Array(1024).fill(link.node+1));
+    });
+    for(const p of [a,b]) await p.waitForFunction(()=>{
+      const link=__d2room.link;
+      return link.fetch(1-link.node,7)?.[1023]===2-link.node;
+    });
+    await b.evaluate(()=>__d2room.leave());
+    await a.waitForFunction(()=>__d2room.members.some(m=>m.connection==='left'));
     await a.locator('#leaveRoom').click();
     assert.deepEqual(errors,[]);
-    console.log('Two LAN clients: discovery, approval, chat, ready, departure passed.');
+    console.log('Two LAN clients: discovery, approval, chat, ready, two-way field records, departure passed.');
   } finally {await browser.close();server.forEach(s=>s.stop());}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

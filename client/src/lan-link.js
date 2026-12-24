@@ -11,6 +11,9 @@ module.exports=async function connectLan(link,room,hosting) {
   socket.binaryType='arraybuffer';
   const clients=new Map();
   let stopped=false;
+  // Resolving on TCP open alone would strand a guest if the room closed
+  // between discovery and admission. Wait for its assigned transport ID.
+  let acknowledge;
   function write(value) {
     if(socket.readyState===1) socket.send(value);
   }
@@ -63,7 +66,8 @@ module.exports=async function connectLan(link,room,hosting) {
     try { msg=JSON.parse(data); } catch { return; }
     if(!hosting && msg.assigned && !clients.size){
       link.peer.id='driver-'+msg.assigned;
-      return accept(0);
+      accept(0);
+      return acknowledge();
     }
     if(hosting && msg.open) return accept(msg.id);
     const c=clients.get(hosting?msg.id:0);
@@ -77,17 +81,15 @@ module.exports=async function connectLan(link,room,hosting) {
   };
   await new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>socket.close(),8000);
+    acknowledge=()=>{clearTimeout(timer);resolve();};
     socket.onclose=()=>{
       clearTimeout(timer);
-      if(stopped) return;
+      if(stopped) { reject(Error('LAN cancelled')); return; }
       for(const c of clients.values()) drop(c);
       if(hosting) link.onSignaling(false);
       reject(Error('LAN disconnected'));
     };
-    socket.onopen=()=>{
-      clearTimeout(timer);
-      resolve();
-    };
+    if(hosting) socket.onopen=acknowledge;
   });
   return room;
 };

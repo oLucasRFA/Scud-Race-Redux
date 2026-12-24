@@ -183,9 +183,7 @@
 #menuDialog.local-network #multiplayerEntry{padding-top:1vh}
 #menuDialog.local-network .discovery-heading{margin-bottom:2vh}
 #menuDialog.local-network #multiplayerEntry .entry-card{min-height:0;padding:clamp(12px,2vh,28px);gap:1vh}
-#menuDialog.local-network #roomVisibilityLabel{font-size:0}
-#menuDialog.local-network #roomVisibilityLabel:after{content:'LOCAL NETWORK';font-size:13px}
-#menuDialog.local-network :is(#copyRoom,#inviteLink,.invite-card .invite-heading label){display:none}
+#menuDialog.local-network #copyRoom{display:none}
 #lanRooms{margin-top:2vh;background:#071a37ee;border-top:3px solid var(--o-cyan);padding:1em}
 #lanRooms header,#lanRooms div button{display:flex;align-items:center;gap:1em;flex-wrap:wrap}
 #lanRooms header span{color:var(--o-muted);font-size:.9em}
