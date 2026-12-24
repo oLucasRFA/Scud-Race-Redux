@@ -72,5 +72,8 @@
     "portable": {
       "artifactName": "ScudRaceAP-${version}-portable.exe"
     }
+  },
+  "dependencies": {
+    "ws": "8.21.0"
   }
 }
