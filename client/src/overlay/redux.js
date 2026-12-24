@@ -67,6 +67,15 @@
     },
     ready(arcade, resuming) {
       this.arcade = arcade;
+      if (resuming === 'redux-ghost') {
+        void this.ghost.begin(intent.ref,intent.hash);
+        return;
+      }
+      if (resuming === 'redux-ghost-menu') {
+        load.hidden=true;
+        this.ghost.ui.open(undefined,intent.hash);
+        return;
+      }
       if (resuming === 'redux-replay') {
         void this.replays.watch(intent.ref);
         return;

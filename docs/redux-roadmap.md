@@ -10,7 +10,7 @@ Na primeira execução, **Choose ROM ZIP** abre o seletor de arquivos. Depois da
 
 O gabinete inicializa por trás dos créditos, que podem ser pulados. A demonstração aparece com a pista já visível. **Press Start** aceita toque, Enter, Espaço ou Start do controle e abre o menu sem gastar créditos. Esc ou Voltar retorna à demonstração. O texto INSERT COIN(S) da ROM fica oculto nessa fase. Após 60 segundos de inatividade no menu principal sem conexão, a demonstração volta automaticamente.
 
-**Single Player** abre as cinco regras da corrida local. **Multi Player** leva ao lobby online. **Archipelago** abre a conexão de uma sessão separada. **GT Studio** e **Options** abrem a garagem e as configurações. **Replays** abre a biblioteca local. Grand Prix e Ghost Battle continuam como prévias. Grand Prix permanece na última etapa do roadmap.
+**Single Player** abre as cinco regras da corrida local. **Multi Player** leva ao lobby online. **Archipelago** abre a conexão de uma sessão separada. **GT Studio** e **Options** abrem a garagem e as configurações. **Replays** abre a biblioteca local. **Ghost Battle** permite desafiar um Time Lap completo ou importar o de outro piloto. Grand Prix continua como prévia e permanece na última etapa do roadmap.
 
 ## Perfis locais implementados
 
@@ -79,7 +79,7 @@ Sinalizar as opções em desenvolvimento e manter todos os caminhos de configura
 | 2. Single Player e GT Studio | Corrida local, seleção do arcade, pausa e garagem implementadas. A verificação das oito variações originais continua pendente. | Testar as pinturas de fábrica por número de jogador, carregar os cinco espaços por GT e conferir a corrida. |
 | 3. Archipelago | Conexão, preparação de corrida, progressão e retorno ao menu. | Testar com um slot restrito, desconectar, reconectar e confirmar que uma corrida livre não altera o progresso. |
 | 4. Replays | Gravação automática, biblioteca, reprodução, importação, exportação e exclusão implementadas. | Reabrir o aplicativo e reproduzir uma prova completa. Importar em outra instalação compatível e comparar voltas, tempo e resultado. |
-| 5. Ghost Battle | Seleção de replays Time Lap elegíveis e adversário visual sem colisão. | Comparar o fantasma ao replay de origem em pontos conhecidos e na chegada. Verificar que ele não interfere em posição, física ou checks. |
+| 5. Ghost Battle | Seleção e importação de Time Lap, fantasma 3D, parciais e revanche implementados. | Comparar o fantasma ao replay de origem em pontos conhecidos e na chegada. Verificar que ele não interfere em posição, física ou checks. |
 | 6. Multi Player | Integrar o online atual, depois experimentar LAN e tela dividida. | Validar a sessão online antes de testar dois aparelhos na mesma rede e dois controles independentes na mesma máquina. |
 | 7. Grand Prix | Vários campeonatos, com calendários próprios, pontuação e classificação. | Completar dois calendários sem misturar progresso e retomar uma etapa sem duplicar pontos. |
 
@@ -122,7 +122,9 @@ A [biblioteca de replays](replays.md) usa arquivos `.srr`. A gravação acompanh
 - A biblioteca permite filtrar, assistir, pausar, avançar, voltar, reiniciar, importar, exportar e excluir com confirmação. Demonstrações e reproduções não geram arquivos.
 - O visor mantém o gabinete ativo durante a navegação. Permite passos de 1 ou 5 quadros nos dois sentidos, repetição ao segurar, troca de câmera, câmera livre e ocultação dos controles.
 - A indicação de chegada, tempo esgotado ou abandono separa as provas incompletas. A versão do formato, a revisão do motor e os dados da corrida são verificados antes da reprodução.
-- **Ghost Battle** continua em outra etapa. Apenas Time Lap completo e compatível será elegível. Comparar pista, sentido, regras e voltas. Decidir se carro e câmbio precisam coincidir. O fantasma não deve interferir na física nem gerar recompensas.
+- **Ghost Battle** aceita Time Lap local concluído com tempos oficiais consistentes. **New Time Lap** inicia uma prova para gravar o primeiro fantasma. **Import .srr** aceita uma gravação compatível de outro piloto.
+- A largada reproduz a seleção do gabinete original. Pista, sentido, regras, carro, câmbio e número de voltas coincidem. Vence o menor tempo total. O painel mostra uma estimativa da diferença na mesma volta e a parcial ao cruzar a linha. A tela de resultado compara cada volta pelo relógio do arcade e permite revanche.
+- O fantasma é desenhado apenas na cena 3D, sem colisão, posição na classificação, gravação de outra corrida, progresso de perfil ou checks. Arquivos novos incluem a trajetória. Um gabinete temporário verifica os arquivos antigos e prepara a trajetória antes da largada. A última trajetória preparada fica disponível na sessão enquanto houver espaço.
 
 ### Testes técnicos antecipados
 
@@ -134,7 +136,6 @@ Logo após a primeira corrida pelo menu novo, investigar em paralelo ao planejam
 
 ## Decisões para a próxima conversa
 
-- Time Lap será uma prova de melhor volta, uma corrida contra o tempo total ou terá as duas classificações?
 - Grand Prix: quantos pilotos pontuam, qual o critério de desempate e o que acontece quando o tempo acaba?
 - Endurance usa inicialmente a regra nativa do arcade. Avaliar uma duração personalizada em etapa futura.
 - Split Screen deve permitir convidados sem perfil salvo?

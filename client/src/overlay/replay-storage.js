@@ -100,8 +100,8 @@
             ref.name=to;
           } catch { /* keep the original reference */ }
         }
-        const {inputs,checks,deaths,network,...info}=record;
-        items.push({...info,ref,fileBytes:new Blob([text]).size,hash:text.slice(5,69)});
+        const {inputs,checks,deaths,network,ghost,...info}=record;
+        items.push({...info,hasGhost:!!ghost,hasDeaths:!!deaths.length,ref,fileBytes:new Blob([text]).size,hash:text.slice(5,69)});
       } catch { skipped++; }
     }
     items.sort((a,b)=>b.date-a.date);

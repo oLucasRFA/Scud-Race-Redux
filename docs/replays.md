@@ -60,13 +60,25 @@ Hold a step control to take over the playhead. Release it to continue playing if
 
 **Delete** asks for confirmation and removes the selected file from its actual location. Export a copy first if you want to keep it. A repeated import selects the existing recording. Invalid, oversized and incompatible files are skipped.
 
+## Ghost Battle
+
+Choose **Ghost Battle** from the main menu. **New Time Lap** starts a local Time Lap using your current cabinet options. Finish it to save a rival, or use **Import .srr** to add another driver's run. The list accepts completed local Time Laps with a matching engine and consistent official lap and race times. It excludes timeouts, retirements, Standard, Endurance, linked and Archipelago recordings.
+
+Select a rival, review the circuit, direction, car, transmission and splits, and choose **Start battle**. Keyboard and controller up/down select a rival. Left/right select an action. Press Enter or the controller's confirm button to activate it. On touch, tap the rival and then the action.
+
+The cabinet repeats the recorded menu choices and hands control over at the start of racing. The cyan car follows the original path on the arcade clock and fades as the cars overlap. It occupies no race position and cannot collide. GT models use the active cabinet geometry. Secret vehicles and views lacking a GT mesh use a simplified silhouette. The running gap estimates your time difference at the closest point on the same lap. A minus sign means you are ahead. Completed lap splits and the final result use official ticks. The lower total wins. An exact tie is a dead heat.
+
+Pause to resume, restart or quit. At the finish, compare each lap and choose **Rematch** or **Select rival**. Challenges leave profile statistics, cabinet records, Archipelago progress and the source recording unchanged.
+
+New Time Laps include a world-space pose per racing field up to 40,000 fields. This adds 64 bytes per field to the portable file, counted within the same combined disk budget. Older recordings without this data require an initial pass through the original inputs in an isolated cabinet. The last such trajectory is reused during this session if browser storage is available. The original file is unchanged.
+
 ## Format and limits
 
 An SRR1 file stores the engine revision, rules, stable car and course IDs, finish data, validated paint code, profile display name and date. The command stream counts simulation fields, including the start of the cabinet session needed to reproduce the current race. It includes gameplay button and pedal values. Linked races also contain compressed cabinet data consumed by the game. Archipelago timeouts triggered by DeathLink can be reproduced offline. The file includes no ROM, cabinet memory dump, passwords or chat. Share only replays whose driver name you are comfortable making public.
 
 The viewer checks a SHA-256 digest for accidental damage and compares game state at checkpoints. If playback drifts, it stops and reports the mismatch. The digest does not certify a competitive result. Official race and lap times are displayed when the arcade clock and splits agree. Otherwise the viewer shows playback duration.
 
-The limits are 8 MiB per file, 216,000 simulation fields per cabinet session (about an hour), and a 32 MiB buffer for linked race data. Start a fresh cabinet session for extended play. Very long races or large linked grids may hit the recording limits. Ghost Battle is a separate roadmap item.
+The limits are 8 MiB per file, 216,000 simulation fields per cabinet session (about an hour), and a 32 MiB buffer for linked race data. Start a fresh cabinet session for extended play. Very long races or large linked grids may hit the recording limits.
 
 ## Tests for contributors
 
@@ -75,6 +87,9 @@ From `client`, run `npm run test:replays` for file, timing, linked data and port
 ```sh
 node tools/test-replay-rom.js /path/to/scudp.zip
 node tools/test-replay-link-rom.js /path/to/scudp.zip
+node tools/test-ghost-rom.js /path/to/scudp.zip /path/to/finished-time-lap.srr
 ```
 
 The first test drives through the arcade, saves, deletes, imports and plays a race. It checks the combined storage budget and deletion, then reports session loads, full indexing, first seek and audio timing. A reload without the session handoff measures time to the first interactive picture and continuous playback. The test checks that crossing the saved portion keeps the audio clock and that reversing across it restores the same picture. It compares a rendered picture from the live index with the same field in the isolated cabinet and in the rebuilt session index. Set `SCUDAP_SCREENSHOTS` to an output directory to save pictures and compare the same Freecam view before and after reversing 100 fields on a sufficiently long recording. Use `SCUDAP_TIMELAP=1` for Time Lap, `SCUDAP_REPLAY_MODE=ap` for the separate offline Archipelago cabinet or `SCUDAP_MOCK_SAF=1` to test the Android bridge protocol. The second connects two local engines without a public room, then loads a single offline viewer. The tests skip most GPU draws to keep software rendering practical. Native folder picking and permission persistence still need device testing.
+
+The Ghost Battle test imports a local Time Lap, drives with the recorded inputs and checks synchronized positions, cabinet checkpoints, identical lap and race ticks, an unchanged profile and a single recording. It runs a WebGPU draw for the overlapping GT and checks for graphics errors.

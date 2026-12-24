@@ -1,5 +1,5 @@
 'use strict';
-// SRR1. Record only the seven input bytes consumed by the cabinet, counted
+// SRR1. Record the seven input bytes and optional Time Lap poses, counted
 // in simulation fields. No executable state, RAM dump, ROM or AP messages.
 (function(root) {
   const MAX_FIELDS = 216000, MAX_BYTES = 8*1024*1024;
@@ -80,6 +80,10 @@
     verify(r.paint===null || (r.car>=4 && typeof r.paint==='string' && r.paint.length<=48 && paint().parsePaintCode(r.paint)?.id===r.car-4));
     verify(Array.isArray(r.splits) && r.splits.length<=100 && r.splits.every(t=>integer(t,1,MAX_FIELDS)));
     verify(integer(r.ticks,0,MAX_FIELDS) && (!r.splits.length || r.splits.reduce((a,b)=>a+b,0)===r.ticks));
+    if (r.ghost!==undefined) {
+      verify(typeof r.ghost==='string' && r.ticks>0 &&
+        integer(r.ghost.length/64,r.ticks,Math.min(40000,r.ticks+3,r.fields-r.start)));
+    }
     verify(Array.isArray(r.checks) && r.checks.length<=MAX_FIELDS/57+2 && r.checks.length>0);
     let prev=-1;
     for (const pair of r.checks) {

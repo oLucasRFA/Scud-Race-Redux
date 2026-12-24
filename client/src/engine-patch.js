@@ -57,6 +57,7 @@ function patchEngineHost(src) {
       window.ScudReduxRace?.filterInput?.(heap, this.inputPtr);
       window.ScudAP?.game?.filterInput?.(heap, this.inputPtr);
       window.ScudRedux?.replays?.field(this,heap,this.inputPtr,packet);
+      window.ScudRedux?.ghost?.field(this,heap,this.inputPtr,packet);
       this.monitorAudio?.(heap);
     }`);
 }

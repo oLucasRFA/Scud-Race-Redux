@@ -3,6 +3,7 @@
   const shell=window.ScudRedux, format=window.ScudReplayFormat, storage=window.ScudReplayStorage;
   const tape=new format.Tape(), deaths=[];
   let session, armed=false, rolling, active, last, stopped=false, write=Promise.resolve();
+  let trace;
   let viewer=null,network,linkBuffer,models,live;
   const disk=window.ScudReplayCache;
   function cacheFailure(error) {
@@ -32,6 +33,9 @@
     armed=false;
     if (record.checks.at(-1)?.[0]!==last[0]) record.checks.push(last.slice());
     Object.assign(record,tape.snapshot(),{result,deaths:deaths.slice()});
+    const path=result==='finish' && trace?.finish(record.ticks);
+    trace=null;
+    if (path) record.ghost=window.ScudGhostTrack.encode(path);
     const size=linkBuffer && Atomics.load(new Int32Array(linkBuffer,0,1),0);
     write=write.then(async()=>{
       if (network) record.network={...network,size,blocks:await format.compressLink(linkBuffer,size)};
@@ -66,6 +70,10 @@
         window.ScudAPPaint.paintCode(car-4,ap.garage.design(car-4)):null;
       active={date:Date.now(),driver:window.ScudReduxProfiles.current().name,mode:network?'link':shell.mode,
         rules,start:rolling??n,course,car,gear,paint,place:0,laps:0,splits:[],ticks:0,checks:[]};
+    }
+    if (active?.mode==='local' && active.rules.raceMode===2 && phase===21 && window.ScudGhostTrack) {
+      trace??=new window.ScudGhostTrack.Trace();
+      trace.capture(h,b,packet,active.car);
     }
     if (models && !live?.writer?.failed && (active || rolling!=null)) {
       try {
@@ -467,7 +475,7 @@
     },
     get watching() { return !!viewer; },
     get viewer() { return viewer; },
-    pause,seek,step,hold,watch,open,
+    signature,pause,seek,step,hold,watch,open,
     close() { if (viewer) { stop(viewer); cancelBuild(viewer); } return write; },
     failed() { if (viewer) { cancelBuild(viewer); end('Replay interrupted'); } },
     death() { if (active && deaths.length<256) deaths.push(tape.fields); },

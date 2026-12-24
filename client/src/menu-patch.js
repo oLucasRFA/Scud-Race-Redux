@@ -49,13 +49,24 @@ function patch(file, source) {
     replace("function restartWith(intent) { pageRestarting", "function restartWith(intent) { window.ScudRedux.loading('Loading…'); pageRestarting");
     replace("function openMenu() {", "function openMenu() {\n  if (window.ScudRedux?.replays?.watching) return;");
     replace("function onField(h) {", "function onField(h) {\n  if (h.reduxWarmup && window.ScudRedux.demo) window.ScudRedux.onField(h);");
-    replace("host.start({ M3_BACKUP:", `if (window.ScudRedux?.demo || window.ScudRedux?.autoLaunch || window.ScudRedux?.replays?.watching) {
+    replace("host.start({ M3_BACKUP:", `if (window.ScudRedux?.demo || window.ScudRedux?.autoLaunch || window.ScudRedux?.ghost?.active || window.ScudRedux?.replays?.watching) {
     host.reduxWarmup = true;
     audio.setVolume(0);
   }
   host.start({ M3_BACKUP:`);
     replace("if (intent?.view === 'room' && intent.closed)", `window.ScudRedux?.ready({
       start: async () => { controls.enabled = false; await startSingle(); },
+      raceGhost: (ref,hash) => restartRedux({view:'redux-ghost',mode:'local',ref,hash}),
+      leaveGhost: hash => restartWith({view:'redux-ghost-menu',mode:'local',hash}),
+      retryGhost: (ref,hash) => restartWith({view:'redux-ghost',mode:'local',ref,hash}),
+      startGhost: async record => {
+        sessionKind='single';
+        host.backupSaved=()=>{};
+        host.onError=()=>window.ScudRedux.ghost.failed();
+        controls.enabled=false;
+        window.ScudReduxRace.activate(record.rules);
+        await startEngine(window.ScudRedux.arcade.replaySetup(record));
+      },
       playReplay: ref => restartRedux({view:'redux-replay',mode:'local',ref}),
       exitReplay: () => restartWith({view:'redux-return',mode:'local'}),
       cachedReplay: async record => {
@@ -131,7 +142,7 @@ function patch(file, source) {
       },
       resumeDemo: () => { void resumeGame(); controls.enabled = false; },
     }, intent?.view);
-    if (['redux-profile', 'redux-single', 'redux-archipelago', 'redux-replay', 'redux-return'].includes(intent?.view)) { restartNotice(null); return; }
+    if (['redux-profile', 'redux-single', 'redux-archipelago', 'redux-replay', 'redux-return', 'redux-ghost', 'redux-ghost-menu'].includes(intent?.view)) { restartNotice(null); return; }
     if (intent?.view === 'room' && intent.closed)`);
     replace("function restartWith(intent) {", `async function restartRedux(intent) {
   if (window.ScudRedux?.replays?.watching) return restartWith(intent);
@@ -268,6 +279,9 @@ async function launchRedux(options) {
     replace("module: r3d, entryPoint: 'fs'", "module: r3d, entryPoint: colorWrite ? 'fs' : 'fs_depth'");
     replace('uniform.set(vps.subarray(o + 24, o + 28), 16);', `if (v.full) this.replayCamera?.project(uniform,v.framedSky);
       uniform.set(vps.subarray(o + 24, o + 28), 16);`);
+    replace('      pass.end();\n      while (i < draws.length', `      this.ghost?.draw(pass,draws,priority,t);
+      pass.end();
+      while (i < draws.length`);
     // Background model growth can replace a buffer while the displayed
     // field stays paused. Reuse the renderer's exact bind group layout.
     replace('this.vertexCount = u32[30];','');

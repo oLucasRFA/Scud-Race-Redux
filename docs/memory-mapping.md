@@ -56,6 +56,10 @@ selection directly in the ROM. Start on the controller remains available
 during selection and pauses only in driving phases 19 through 23. Super
 Beginner retains the original forward-only restriction.
 
+## Ghost Battle coordinates
+
+In the pinned engine, the player's world position starts at `0x18121c` and the three local basis columns at `0x181250`. The world-to-view transform starts at `0x104900` with nine basis components and three translation components. All are big-endian float32. The transform matches the racing viewport. Invert that transform on the submitted GT body instance to retain roll and suspension. When the camera omits the body, use the player pose directly. The pose is sampled while the worker is parked at field presentation, indexed by simulation field from the first phase-21 sample. The big-endian race tick at `0x10400c` can stop a field before the end of phase 21. The renderer transforms it through the new view and projection before the world depth buffer is discarded. No ghost object is added to arcade RAM.
+
 ## Fields
 
 | Field                | Meaning                                                        | Required for |

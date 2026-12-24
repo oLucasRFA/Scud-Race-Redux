@@ -1005,7 +1005,7 @@
 
   function pollLoop() {
     try {
-      if (window.ScudRedux?.demo || ScudAP.engine.env?.DAYTO_CENTRAL_NODES) {
+      if (window.ScudRedux?.demo || window.ScudRedux?.ghost?.active || ScudAP.engine.env?.DAYTO_CENTRAL_NODES) {
         pushGuards([], false);
         ScudAP.ui?.showSelection?.(null);
         game.race = game.lastSelection = null;
