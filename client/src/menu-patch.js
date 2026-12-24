@@ -18,6 +18,25 @@ function patch(file, source) {
   if (file === 'main.js') {
     source = source.replace(/\r\n?/g, '\n'); // Windows checkouts also use the pinned hooks.
     replace("visible && !$('experimentalPanel').hidden", "visible && !$('wheelPanel').hidden");
+    // Retain the port's motion radio values for profile compatibility.
+    // Older Smooth profiles already ran at the display's refresh rate.
+    replace('function applyDisplay() {', `const fpsLimit = window.ScudRedux.fpsLimit = {
+  min: 30, unlocked: 241,
+  get value() { return display.fpsLimit; },
+  set value(n) {
+    display.fpsLimit = Math.max(this.min, Math.min(this.unlocked, Math.round(n)));
+    applyDisplay();
+  }
+};
+if (!Number.isInteger(display.fpsLimit) || display.fpsLimit < fpsLimit.min || display.fpsLimit > fpsLimit.unlocked)
+  display.fpsLimit = display.motion === 'smooth' ? fpsLimit.unlocked : 60;
+function applyDisplay() {`);
+    replace("if (host) host.interp = display.motion === 'smooth';", `if (host) {
+    host.interp = display.motion === 'smooth';
+    const cap = host.interp && fpsLimit.value !== fpsLimit.unlocked ? fpsLimit.value : 0;
+    if (host.displayFps !== cap) host.displayDeadline = undefined;
+    host.displayFps = cap;
+  }`);
     const importROM = 'const r = await host.importROM(new Uint8Array(await file.arrayBuffer()));';
     replace(importROM, importROM + '\n  if (r.ok && window.ScudRedux) window.ScudRedux.studioROM = file;', false);
     // First launch uses the Redux picker. A manual change leaves the old ZIP

@@ -98,3 +98,16 @@
 #pit[data-page=pause] .pit-item{min-height:max(10vh,41px);font-size:1.25em}
 #pit[data-page=pause] #pitTip{text-shadow:0 2px 4px black;text-align:center;color:white}
 #pit[data-page=pause] #pitBack{visibility:hidden}
+
+#pit .rate{padding-inline:1.4em .55em;gap:.65em}
+#pit .rate input{flex:1;min-width:0;cursor:pointer;accent-color:#65daff;height:2em;touch-action:pan-y}
+#pit .rate[aria-current=true] input{accent-color:#092958}
+#pit .rate output{font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:no-preference){
+  #pitRows.changing-limit .pit-item:not(.rate){animation:none}
+  #pit .pit-item.rate{animation:rate-in .28s ease-out}
+  @keyframes rate-in{
+    from{opacity:0;transform:translateY(-.65em);min-height:0;height:0;margin-top:-1.05vh}
+    to{opacity:1;transform:none;min-height:0;height:max(8vh,35px);margin-top:0}
+  }
+}

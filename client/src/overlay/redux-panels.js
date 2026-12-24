@@ -53,7 +53,7 @@
     cursor=index;
     for (const [i,row] of rows.entries()) {
       row.node.setAttribute('aria-current',i===index);
-      row.node.tabIndex=i===index ? 0 : -1;
+      (row.range || row.node).tabIndex=i===index ? 0 : -1;
     }
     const item=rows[index];
     if (!item) return;
@@ -70,6 +70,10 @@
       const value=row.value();
       row.node.querySelector('output').textContent=value;
       row.node.setAttribute('aria-label',row.label+', '+value);
+      if (row.range) {
+        row.range.value=row.read();
+        row.range.setAttribute('aria-valuetext',value);
+      }
       if (row.meter) row.node.style.setProperty('--fill',row.meter()+'%');
     }
     focus(cursor);
@@ -80,14 +84,23 @@
     else row.run();
   }
   function draw(items,heading,selected=0) {
+    list.classList.remove('changing-limit');
     rows=items;
     cursor=selected;
     $('.pit-right h2').textContent=heading;
     list.replaceChildren();
     for (const [i,row] of rows.entries()) {
-      const btn=row.node=document.createElement('button');
+      const btn=row.node=document.createElement(row.range?'div':'button');
       btn.className='pit-item'+(row.primary?' primary':'')+(row.meter?' meter':'');
       btn.dataset.control=row.id;
+      if (row.range) {
+        btn.classList.add('rate');
+        btn.append(row.range,document.createElement('output'));
+        row.range.onfocus=()=>focus(i);
+        row.range.onpointerdown=()=>focus(i);
+        list.append(btn);
+        continue;
+      }
       btn.innerHTML=icon(row.icon)+'<span></span>'+(row.adjust?
         '<i data-step="-1">‹</i><output></output><i data-step="1">›</i>':'<i class="go">›</i>');
       btn.querySelector('span').textContent=row.label;
@@ -244,10 +257,29 @@
       }};
     }
     const performance=element('racePerformance');
+    const limit=shell.fpsLimit;
+    const motion=radio('displayMotion','FPS Limit',['Original','Custom'],
+      'Original uses the arcade rate (57.5 FPS). Custom interpolates frames without changing race speed.');
+    const switchMode=motion.adjust;
+    motion.adjust=d=>{
+      switchMode(d);
+      show(0,cursor);
+      list.classList.add('changing-limit');
+    };
+    const range=document.createElement('input');
+    range.type='range';
+    range.min=limit.min;
+    range.max=limit.unlocked;
+    range.setAttribute('aria-label','Custom FPS limit');
+    range.oninput=()=>{limit.value=range.valueAsNumber;update();};
+    const rate={id:'fpsLimit',label:'Frame rate',range,read:()=>limit.value,
+      tip:'30–240 FPS. Unlocked removes the cap. Your display and GPU determine the maximum.',
+      value:()=>limit.value===limit.unlocked?'Unlocked':limit.value+' FPS',
+      adjust:d=>{limit.value+=d;}};
     const graphics=[
-      radio('displayMode','Display',['Classic','Enhanced'],'Classic uses the original 4:3 frame. Enhanced fills the widescreen display.'),
-      radio('renderScale','Render scale',['50%','75%','100%'],'Lower the 3D resolution to reduce GPU load in Enhanced mode.',classic),
-      radio('displayMotion','Motion',['Original','Smooth'],'Smooth adds intermediate frames at the display refresh rate.'),
+      radio('displayMode','Display',['4:3','16:9'],'Choose the original 4:3 picture or widescreen.'),
+      radio('renderScale','Render scale',['50%','75%','100%'],'Lower the 3D resolution to reduce GPU load in 16:9 mode.',classic),
+      motion,rate
     ];
     if (performance) graphics.push(
       toggle('racePerformance','Adaptive racing','Adjust 3D detail during races while keeping the HUD sharp. Dynamic resolution takes priority.'),
@@ -257,7 +289,7 @@
     const pages=[
       ['Graphics','screen',graphics],
       ['Resolution','scale',[
-        toggle('dynamic','Dynamic resolution','Vary internal resolution with frame rate in Enhanced mode.',by('[data-drs]'),classic),
+        toggle('dynamic','Dynamic resolution','Vary internal resolution with frame rate in 16:9 mode.',by('[data-drs]'),classic),
         slider('floor','Minimum scale','Also sets the fixed scale when Manual override is on.',by('[data-floor]'),classic),
         toggle('fixed','Manual override','Lock internal resolution to your minimum scale.',by('[data-drs-test]'),classic),
         choice('energy','Energy saving','Balanced limits resolution to 75%. Cool limits it to 60%.',by('[data-energy]'),classic),
@@ -289,8 +321,9 @@
       tab=n;
       const [title,,items]=pages[n];
       for (const [i,b] of Array.from($('#pitTabs').children).entries()) b.setAttribute('aria-pressed',i===n);
-      draw(items,title,index);
-      rows[index].node.focus({preventScroll:true});
+      const custom=by('[name="displayMotion"]:checked').value==='smooth';
+      draw(items.filter(item=>item!==rate || custom),title,index);
+      (rows[index].range || rows[index].node).focus({preventScroll:true});
       const last=source;
       source=null;
       hints(last||device);
@@ -312,7 +345,7 @@
     if (key==='next' || key==='prev') return tabStep?.(key==='next'?1:-1);
     if (key==='up' || key==='down') {
       focus(cycle(cursor,key==='down'?1:-1,rows.length));
-      rows[cursor].node.focus({preventScroll:true});
+      (rows[cursor].range || rows[cursor].node).focus({preventScroll:true});
     } else if (rows[cursor].adjust) activate(rows[cursor],key==='right'?1:-1);
   }
   addEventListener('keydown',e=>{
