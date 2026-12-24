@@ -111,3 +111,12 @@
     to{opacity:1;transform:none;min-height:0;height:max(8vh,35px);margin-top:0}
   }
 }
+
+#pit[data-page=multiplayer] .pit-item{min-height:max(12vh,48px);font-size:1.25em}
+#pit[data-page=multiplayer] .pit-item svg{width:1.55em;height:1.55em}
+#pit[data-page=multiplayer] [aria-disabled=true]{opacity:.82}
+#pit[data-page=multiplayer] [aria-disabled=true] .go{
+  width:auto;align-self:center;padding:.45em .65em;margin-inline:.6em;
+  font:900 .52em Arial;letter-spacing:.04em;color:white;background:#081d40;border-left:3px solid #68cdff;
+}
+#pit[data-page=multiplayer] #pitTip{min-height:4em}

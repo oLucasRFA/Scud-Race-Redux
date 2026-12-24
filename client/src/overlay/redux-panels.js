@@ -14,6 +14,8 @@
   const $ = selector => panel.querySelector(selector);
   const list = $('#pitRows');
   const icons = {
+    globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2C6 7 6 17 12 22C18 17 18 7 12 2Z',
+    split:'M2 4h20v16H2zM12 4v16M5 12h4m-2-2v4m8-1h.1m3-2h.1',
     screen:'M3 4h18v13H3zM12 17v3m-5 0h10',
     scale:'M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6M9 9h6v6H9z',
     tune:'M3 6h5m4 0h9M3 12h10m4 0h4M3 18h3m4 0h11M8 4h4v4H8zM13 10h4v4h-4zM6 16h4v4H6z',
@@ -104,6 +106,7 @@
       btn.innerHTML=icon(row.icon)+'<span></span>'+(row.adjust?
         '<i data-step="-1">‹</i><output></output><i data-step="1">›</i>':'<i class="go">›</i>');
       btn.querySelector('span').textContent=row.label;
+      if (row.badge) btn.querySelector('.go').textContent=row.badge;
       btn.onfocus=()=>focus(i);
       btn.onpointermove=e=>{if(e.pointerType==='mouse' && (e.movementX||e.movementY) && cursor!==i) focus(i);};
       btn.onclick=e=>{
@@ -132,6 +135,29 @@
   function caption(title,description) {
     $('.caption strong').textContent=title;
     $('.caption p').textContent=description;
+  }
+  function multiplayer(device) {
+    device=open('multiplayer','Multi Player',device,()=>{leave();shell.openMenu();});
+    caption('Grid call','Challenge up to seven other drivers in a linked race.');
+    async function online() {
+      leave();
+      try {
+        await window.ScudReplayStorage.choose();
+        shell.phase='setup';
+        document.getElementById('multiplayerPlayer').click();
+      } catch (error) {
+        multiplayer(device);
+        $('#pitTip').textContent=error.message;
+      }
+    }
+    const preview={badge:'Coming soon',disabled:()=>true};
+    draw([
+      {id:'online',icon:'globe',label:'Online',tip:'Browse public rooms, join by invitation or host your own race.',run:online},
+      {...preview,id:'lan',icon:'link',label:'Local Network',tip:'Planned for separate devices on the same network.'},
+      {...preview,id:'split',icon:'split',label:'Split Screen',tip:'Planned for two drivers sharing one screen.'}
+    ],'Select mode');
+    rows[0].node.focus({preventScroll:true});
+    hints(device);
   }
   function race(device,error='') {
     const local=shell.mode==='local';
@@ -387,5 +413,5 @@
   root.getElementById('profiles').addEventListener('close',()=>{
     if (shell.phase==='options') $('header span').textContent=window.ScudReduxProfiles.current().name;
   });
-  shell.panels={race,options,pause};
+  shell.panels={multiplayer,race,options,pause};
 })();
