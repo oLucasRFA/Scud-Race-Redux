@@ -26,3 +26,33 @@ const patched = patchEngineHost(host);
 assert(patched.includes('window.ScudAP?.game?.filterInput?.(heap, this.inputPtr)'));
 assert(!out.includes('scudLocks'));
 console.log('ok: pinned engine host filters input and the worker only reports RAM');
+
+// Exercise the pinned host's actual refresh loop with a synthetic display.
+assert.equal(patched.match(/this\.displayDue\(/g).length, 3);
+function simulate(fps, hz, active) {
+  let frame, now=0, draws=0, released=0;
+  const Engine = vm.runInNewContext(patched.replace(/^import .*$/m,'').replace(/^export /gm,'')+'\nEngineHost',
+    {performance:{now:()=>now},requestAnimationFrame:f=>{frame=f;}});
+  const h=Object.create(Engine.prototype);
+  Object.assign(h,{displayFps:fps,renderer:{interp:true,render(){draws++;}},refreshTimes:[],updateSkip(){},
+    interp:true,fields:1,fixedT:null,fieldMs:17.385,oweFields:1,displayRefreshing:()=>active,yieldNow:f=>f(),vsyncDraws:0});
+  h.lock=h.chooseLock(1000/hz);
+  let fields=0;
+  h.refreshLoop();
+  for(let i=0;i<hz*2;i++) {
+    now=i*1000/hz;
+    h.pendingDraw=true;
+    h.afterDraw=()=>released++;
+    frame(now);
+    fields+=h.lock.due;
+    h.lock.due=0;
+  }
+  if(active) assert.equal(fields,115); // two seconds of arcade simulation
+  assert.equal(released,hz*2);
+  assert.equal(draws,2*Math.min(hz,fps||hz));
+  assert.equal(h.vsyncDraws,draws);
+}
+for(const hz of [60,120,144]) for(const fps of [30,45,60,120,0]) {
+  simulate(fps,hz,true);
+  simulate(fps,hz,false);
+}

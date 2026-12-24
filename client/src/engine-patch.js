@@ -41,7 +41,26 @@ function patchEngineHost(src) {
   return src.replace("{ name: 'scud-engine' }", "{ name: this.studio ? 'scud-studio' : 'scud-engine' }")
     // Skip only presentation and waiting during hidden self-tests. Keep the
     // normal upload path so the very first visible frame has all texture RAM.
-    .replace('draw(t) {', 'draw(t) { if (this.reduxWarmup) return;')
+    // Only gate scheduled draws. Keep uploads, afterDraw callbacks, simulation
+    // and explicit replay seeks independent of the presentation deadline.
+    .replace('draw(t) {', `displayDue(now) {
+    if (!this.displayFps || this.paused) {
+      this.displayDeadline = undefined;
+      return true;
+    }
+    const step = 1000 / this.displayFps;
+    const due = this.displayDeadline ?? now;
+    if (now + 0.2 < due) return false; // rounded rAF timestamps
+    this.displayDeadline = (now - due >= step ? now : due) + step;
+    return true;
+  }
+  draw(t) { if (this.reduxWarmup) return;`)
+    .replace('else if (this.renderer) { this.draw();', 'else if (this.renderer && this.displayDue(t2)) { this.draw();')
+    .replace('this.vsyncDraws++; this.interpDraws', 'this.held = 0; if (this.displayDue(t)) { this.vsyncDraws++; this.interpDraws')
+    .replace('|| 0) + 1; this.held = 0;', '|| 0) + 1;')
+    .replace('Math.round(interpT * 10)]++;', 'Math.round(interpT * 10)]++; }')
+    .replace(/this.vsyncDraws\+\+; this.held = 0;\s*this.draw\(\);/,
+      'this.held = 0; if (this.displayDue(t)) { this.vsyncDraws++; this.draw(); }')
     .replace('if (this.unpaced) { this.next = now;', 'if (!this.paused && (this.unpaced || this.reduxWarmup)) { this.next = now;')
     .replace('start(env = {}) {', 'start(env = {}) { if (env.DAYTO_CENTRAL_NODES) window.ScudRedux?.replays?.link(this,env);')
     // The replay indexer is the only consumer of the audio ring. The live
