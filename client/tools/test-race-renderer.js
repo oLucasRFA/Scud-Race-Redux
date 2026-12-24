@@ -42,7 +42,10 @@ for (let size = 1; size <= 4096; size *= 2) {
 }
 
 // Exercise the real patched renderer, stopping before any GPU allocation.
-const desktop = patch('webgpu-renderer.js', read('webgpu-renderer.js'));
+const rendererSource = read('webgpu-renderer.js');
+const desktop = patch('webgpu-renderer.js', rendererSource);
+const desktopCRLF = patch('webgpu-renderer.js', rendererSource.replace(/\r\n?/g, '\n').replace(/\n/g, '\r\n'));
+assert.equal(desktopCRLF, desktop, 'Windows CRLF checkout must receive the same WebGPU renderer hooks');
 assert.match(desktop, /colorWrite \? 'fs' : 'fs_depth'/);
 assert.doesNotMatch(desktop, /racePerformance|raceDensity/);
 assert.match(desktop, /uniform\[29\] = v.full && this.replayCamera\?\.free/);

@@ -313,6 +313,10 @@ async function launchRedux(options) {
     replace('if (motion) pad.steer = motion.read(pad.steer);', `if (window.ScudAP?.motion?.enabled) pad.steer = window.ScudAP.motion.read(pad.steer);
         else if (motion) pad.steer = motion.read(pad.steer);`);
   } else if (file === 'webgpu-renderer.js') {
+    // Git's Windows checkout may convert this pinned source to CRLF. The
+    // renderer hooks below include multiline needles, so normalize it just
+    // as main.js does before applying the exact revision-specific patches.
+    source = source.replace(/\r\n?/g, '\n');
     replace('fetch(shaderBase + n).then(r => r.text())', `fetch(shaderBase + n).then(r => {
       if (!r.ok) throw new Error('Could not load ' + n + ' (HTTP ' + r.status + ')');
       return r.text();
