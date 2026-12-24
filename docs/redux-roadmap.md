@@ -10,7 +10,7 @@ Na primeira execução, **Choose ROM ZIP** abre o seletor de arquivos. Depois da
 
 O gabinete inicializa por trás dos créditos, que podem ser pulados. A demonstração aparece com a pista já visível. **Press Start** aceita toque, Enter, Espaço ou Start do controle e abre o menu sem gastar créditos. Esc ou Voltar retorna à demonstração. O texto INSERT COIN(S) da ROM fica oculto nessa fase. Após 60 segundos de inatividade no menu principal sem conexão, a demonstração volta automaticamente.
 
-**Single Player** abre as cinco regras da corrida local. **Multi Player** leva ao lobby online. **Archipelago** abre a conexão de uma sessão separada. **GT Studio** e **Options** abrem a garagem e as configurações. **Replays** abre a biblioteca local. **Ghost Battle** permite desafiar um Time Lap completo ou importar o de outro piloto. Grand Prix continua como prévia e permanece na última etapa do roadmap.
+**Single Player** abre as cinco regras da corrida local. **Multi Player** abre a seleção de modos de rede e tela dividida. **Archipelago** abre a conexão de uma sessão separada. **GT Studio** e **Options** abrem a garagem e as configurações. **Replays** abre a biblioteca local. **Ghost Battle** permite desafiar um Time Lap completo ou importar o de outro piloto. Grand Prix continua como prévia e permanece na última etapa do roadmap.
 
 ## Perfis locais implementados
 
@@ -80,7 +80,7 @@ Sinalizar as opções em desenvolvimento e manter todos os caminhos de configura
 | 3. Archipelago | Conexão, preparação de corrida, progressão e retorno ao menu. | Testar com um slot restrito, desconectar, reconectar e confirmar que uma corrida livre não altera o progresso. |
 | 4. Replays | Gravação automática, biblioteca, reprodução, importação, exportação e exclusão implementadas. | Reabrir o aplicativo e reproduzir uma prova completa. Importar em outra instalação compatível e comparar voltas, tempo e resultado. |
 | 5. Ghost Battle | Seleção e importação de Time Lap, fantasma 3D, parciais e revanche implementados. | Comparar o fantasma ao replay de origem em pontos conhecidos e na chegada. Verificar que ele não interfere em posição, física ou checks. |
-| 6. Multi Player | Integrar o online atual, depois experimentar LAN e tela dividida. | Validar a sessão online antes de testar dois aparelhos na mesma rede e dois controles independentes na mesma máquina. |
+| 6. Multi Player | Seletor e lobby privado Redux implementados. Validar o online e experimentar LAN e tela dividida. | Validar a sessão online antes de testar dois aparelhos na mesma rede e dois controles independentes na mesma máquina. |
 | 7. Grand Prix | Vários campeonatos, com calendários próprios, pontuação e classificação. | Completar dois calendários sem misturar progresso e retomar uma etapa sem duplicar pontos. |
 
 ### Corrida, perfil e pintura
@@ -91,6 +91,12 @@ Sinalizar as opções em desenvolvimento e manter todos os caminhos de configura
 - **Custom Paint** desligado recupera a pintura do jogador sem apagar seu desenho. Ligado aplica a pintura ativa do GT escolhido. Manter as cores primária e secundária, rodas, acabamento, número, cinco pinturas por GT e código compartilhável. Verificar a correspondência entre miniatura, modelo 3D e corrida. Avaliar carros secretos separadamente.
 - **Options** reúne perfis, gráficos, resolução, áudio, controles e giroscópio. Acessibilidade e gerenciamento de armazenamento ficam para etapas futuras.
 - **Archipelago** reutiliza os controles de preparação de corrida e mantém conexão e desbloqueios próprios. Separar o progresso por sala, equipe e slot. Nenhuma corrida local ou do Grand Prix gera checks. Nenhuma corrida de Archipelago altera a campanha, pontos ou recordes locais. Um desbloqueio ou bloqueio em um modo não afeta o outro. Testar a troca de modo com o mesmo perfil e o retorno após desconexão.
+
+### Multiplayer Online
+
+**Multi Player → Online** abre o lobby de salas privadas para dois a oito pilotos. Escolha o nome de piloto e use **Create Private Room** para receber solicitações ou **Join** para entrar por convite ou código. O anfitrião controla a admissão e as regras da prova. O painel reúne os lugares no grid, o estado de prontidão, os convites e o chat. Em telas compactas, use as abas **Room** e **Chat**. Voltar da entrada online retorna à seleção de modos.
+
+O diretório público permanece desativado. **Local Network** e **Split Screen** são prévias. O teste opcional `tools/test-redux-online.js` usa Playwright com os arquivos Android servidos em localhost e dados simulados. A validação com dois aparelhos conectados continua pendente.
 
 ### Perfis locais e tela dividida
 
