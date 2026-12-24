@@ -1005,6 +1005,7 @@
 
   function pollLoop() {
     try {
+      if (document.hidden) return;
       if (window.ScudRedux?.demo || window.ScudRedux?.ghost?.active || ScudAP.engine.env?.DAYTO_CENTRAL_NODES) {
         pushGuards([], false);
         ScudAP.ui?.showSelection?.(null);

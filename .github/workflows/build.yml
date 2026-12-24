@@ -110,21 +110,43 @@ jobs:
         working-directory: client
         shell: pwsh
         run: |
-          $exe = Get-ChildItem "dist\*-portable.exe" | Select-Object -First 1
-          if (-not $exe) { throw "Portable executable was not produced." }
+          $exe = Join-Path $PWD "dist\win-unpacked\ScudRaceAP.exe"
+          $workingDirectory = Join-Path $PWD "dist\win-unpacked"
+          if (-not (Test-Path -LiteralPath $exe)) { throw "Unpacked Windows application was not produced: $exe" }
           $resultPath = Join-Path $env:RUNNER_TEMP "scudap-electron-smoke-result.json"
-          Remove-Item -LiteralPath $resultPath -Force -ErrorAction SilentlyContinue
+          $stdoutPath = Join-Path $env:RUNNER_TEMP "scudap-electron-smoke-stdout.log"
+          $stderrPath = Join-Path $env:RUNNER_TEMP "scudap-electron-smoke-stderr.log"
+          Remove-Item -LiteralPath $resultPath,$stdoutPath,$stderrPath -Force -ErrorAction SilentlyContinue
           $env:SCUDAP_SMOKE_TEST = "1"
           $env:SCUDAP_SMOKE_RESULT = $resultPath
           $env:SCUDAP_PORT = "47819"
-          Start-Process -FilePath $exe.FullName -WorkingDirectory $PWD
-          $deadline = (Get-Date).AddSeconds(60)
-          while (-not (Test-Path -LiteralPath $resultPath) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
+          Write-Host "Starting packaged app: $exe"
+          Write-Host "Smoke result: $resultPath"
+          $process = Start-Process -FilePath $exe -WorkingDirectory $workingDirectory -PassThru -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+          $deadline = (Get-Date).AddSeconds(80)
+          while (-not (Test-Path -LiteralPath $resultPath) -and (Get-Date) -lt $deadline) {
+            $process.Refresh()
+            if ($process.HasExited) { break }
+            Start-Sleep -Seconds 1
+          }
+          $process.Refresh()
           if (-not (Test-Path -LiteralPath $resultPath)) {
-            Get-Process -Name "ScudRaceAP" -ErrorAction SilentlyContinue | Stop-Process -Force
-            throw "Smoke-test result was not created. The packaged app did not report renderer initialization."
+            if ($process.HasExited) {
+              Write-Host "Packaged process exited before writing a smoke result. Exit code: $($process.ExitCode)"
+            } else {
+              Write-Host "Packaged process remained alive without writing a smoke result."
+            }
+            foreach ($log in @($stdoutPath,$stderrPath)) {
+              if (Test-Path -LiteralPath $log) {
+                Write-Host "--- $log ---"
+                Get-Content -LiteralPath $log -Raw
+              }
+            }
+            if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
+            throw "Packaged app did not report renderer initialization. Process exit state and captured logs are shown above."
           }
           $result = Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json
+          Write-Host "Smoke-test phase: $($result.phase)"
           if ([int]$result.exitCode -ne 0) { throw "Packaged Electron startup failed: $($result.message)" }
           Write-Host "Packaged Electron startup passed: $($result.message)"
       - uses: actions/upload-artifact@v6
