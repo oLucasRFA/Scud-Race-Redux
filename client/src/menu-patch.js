@@ -236,7 +236,8 @@ async function launchRedux(options) {
     replace('canOpen: () => started &&', 'canOpen: () => !window.ScudRedux?.blocking && started &&');
     replace("isOpen: () => !$('overlay').hidden,", "isOpen: () => !window.ScudRedux?.blocking && !$('overlay').hidden,");
     replace("function view(name) {", `function view(name) {
-  if (name === 'modes') window.ScudRedux?.onModes?.();`);
+  if (name === 'modes') window.ScudRedux?.onModes?.();
+  window.ScudRedux?.lan?.view(name);`);
     // The linked lobby also exposes the settings shortcut. Only open the
     // lower-level binding editor when Redux requests a specific device page.
     replace("$('settingsBtn').addEventListener('click', () => {", `$('settingsBtn').addEventListener('click', () => {
@@ -283,6 +284,16 @@ async function launchRedux(options) {
     } else {
       replace("getPad: navigationGamepad, isOpen:", "", false);
     }
+  } else if (file === 'central-link-net.js') {
+    source=require('./lan-link').toString()+'\n'+source;
+    replace('async host(reuse) {', `async host(reuse) {
+    if(window.ScudRedux?.lan?.active) return connectLan(this,reuse||code(),true);`);
+    replace("async join(room, name = '') {", `async join(room, name = '') {
+    if(window.ScudRedux?.lan?.active) return connectLan(this,room,false);`);
+    replace("export function explainConnection(why, role = 'guest') {",`export function explainConnection(why, role = 'guest') {
+  if (window.ScudRedux.lan?.active) return role==='host'
+    ? 'Could not open the local room. Check port 47832 and your firewall.'
+    : 'Local room unavailable. Make sure both devices are on the same network and refresh the list.';`);
   } else if (file === 'nvram.js') {
     replace('{ link = null, car = null } = {}', '{ link = null, car = null, gameMode = null } = {}');
     replace('if (car !== null) big[31] = car - 1;', `if (car !== null) big[31] = car - 1;

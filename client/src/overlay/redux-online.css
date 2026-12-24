@@ -178,3 +178,23 @@
 #menuDialog.mp-view #multiplayerEntry .entry-card h3{justify-content:flex-start;gap:.55em}
 #menuDialog.mp-view #multiplayerEntry .entry-card.has-invitation{border-top-color:#59f4bf}
 #menuDialog.mp-view #multiplayerEntry .has-invitation #invitationHint{color:#87ffd9}
+
+#menuDialog.local-network #mpUtilities:before{content:'///   LAN'}
+#menuDialog.local-network #multiplayerEntry{padding-top:1vh}
+#menuDialog.local-network .discovery-heading{margin-bottom:2vh}
+#menuDialog.local-network #multiplayerEntry .entry-card{min-height:0;padding:clamp(12px,2vh,28px);gap:1vh}
+#menuDialog.local-network #roomVisibilityLabel{font-size:0}
+#menuDialog.local-network #roomVisibilityLabel:after{content:'LOCAL NETWORK';font-size:13px}
+#menuDialog.local-network :is(#copyRoom,#inviteLink,.invite-card .invite-heading label){display:none}
+#lanRooms{margin-top:2vh;background:#071a37ee;border-top:3px solid var(--o-cyan);padding:1em}
+#lanRooms header,#lanRooms div button{display:flex;align-items:center;gap:1em;flex-wrap:wrap}
+#lanRooms header span{color:var(--o-muted);font-size:.9em}
+#lanRooms header button,#lanRooms div b{margin-left:auto}
+#lanRooms div button{margin-top:.55em;width:100%;text-align:left}
+#lanRooms div strong{overflow-wrap:anywhere}
+#menuDialog.mp-view #multiplayerEntry #lanRooms div strong{color:inherit}
+@media(max-height:540px){
+  #menuDialog.local-network #multiplayerEntry .discovery-layout{margin-bottom:0}
+  #lanRooms{padding:.5em}
+  #menuDialog.mp-view #multiplayerEntry #lanRooms h3{font-size:15px}
+}

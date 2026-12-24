@@ -135,7 +135,7 @@ function serveFile(req, res, filePath) {
       return send(res, 200, patchEngineHost(fs.readFileSync(filePath, 'utf8')), type);
     }
 
-    if (filePath.startsWith(GAME_DIR) && ['main.js', 'nvram.js', 'input.js', 'webgpu-renderer.js', 'controller-tilt.js', 'touch-tilt.js', 'room-ui.js', 'ffb-helper.js'].includes(path.basename(filePath))) {
+    if (filePath.startsWith(GAME_DIR) && ['main.js', 'central-link-net.js', 'nvram.js', 'input.js', 'webgpu-renderer.js', 'controller-tilt.js', 'touch-tilt.js', 'room-ui.js', 'ffb-helper.js'].includes(path.basename(filePath))) {
       const src = require('./menu-patch').patch(path.basename(filePath), fs.readFileSync(filePath, 'utf8'));
       return send(res, 200, src, type);
     }
@@ -399,6 +399,12 @@ function resetMotion() {
   stopMotion?.();
   stopMotion = null;
 }
+const lan = require('./lan').createLan();
+require('electron').ipcMain.handle?.('redux-lan', (event,op,data) => {
+  if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame ||
+      new URL(event.senderFrame.url).origin !== ORIGIN) throw Error('Invalid LAN source.');
+  return lan.request(op,data);
+});
 const replayStore = require('./replay-store');
 require('electron').ipcMain.handle?.('redux-replays', async (event,op,name,data) => {
   if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame ||
@@ -448,6 +454,11 @@ function createWindow() {
 
   mainWindow.webContents.on('did-start-loading', resetMotion);
   mainWindow.on('closed', resetMotion);
+  mainWindow.on('closed', lan.stop);
+  mainWindow.webContents.on('render-process-gone', lan.stop);
+  mainWindow.webContents.on('did-start-navigation', (_event,_url,inPlace,mainFrame)=>{
+    if (mainFrame && !inPlace) lan.stop();
+  });
   configureHidPermissions();
 
   // External links open in the default browser; everything local stays in the window.

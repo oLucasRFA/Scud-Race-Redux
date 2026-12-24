@@ -7,3 +7,6 @@ contextBridge.exposeInMainWorld('scudMotion', {
 contextBridge.exposeInMainWorld('scudReplays', {
   request: (op,name,data) => ipcRenderer.invoke('redux-replays',op,name,data),
 });
+contextBridge.exposeInMainWorld('scudLan', {
+  request: (op,data) => ipcRenderer.invoke('redux-lan',op,data),
+});

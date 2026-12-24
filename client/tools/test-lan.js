@@ -6,28 +6,33 @@ const {createLan}=require('../src/lan');
 
 async function check() {
   const a=createLan(), b=createLan(), code='ABCD2';
-  const {address,port}=await a.request('host',{name:'Test driver',code});
-  const connect=async id=>{
-    const ws=new WebSocket('ws://'+address+':'+port+'/peerjs?id='+id,{origin:'http://127.0.0.1:47811'});
-    const [message]=await once(ws,'message');
-    assert.equal(JSON.parse(message).type,'OPEN');
-    return ws;
-  };
+  const {address,port,key}=await a.request('host',{name:'Test driver',code});
+  const connect=query=>new WebSocket('ws://'+address+':'+port+'/redux?'+query,
+    {origin:'http://127.0.0.1:47811'});
   try {
-    const host=await connect('scudp-'+code);
+    const host=connect('key='+key);
+    await once(host,'open');
     await a.request('count',2);
     const result=await b.request('find',code);
     assert.equal(result.name,'Test driver');
     assert.equal(result.players,2);
-    const id='guest-'+crypto.randomUUID();
-    const guest=await connect(id);
-    guest.send(JSON.stringify({src:'forged',dst:'scudp-'+code,type:'OFFER'}));
-    assert.equal(JSON.parse((await once(host,'message'))[0]).src,id);
-    host.send(JSON.stringify({dst:id,type:'ANSWER'}));
-    assert.equal(JSON.parse((await once(guest,'message'))[0]).src,'scudp-'+code);
+    const rejected=connect('code=WRONG');
+    await once(rejected,'close');
+    const guest=connect('code='+code);
+    const [[opened],[assigned]]=await Promise.all([once(host,'message'),once(guest,'message')]);
+    const id=JSON.parse(opened).id;
+    assert.equal(JSON.parse(assigned).assigned,id);
+    guest.send(JSON.stringify({id:42,t:'hello'}));
+    assert.equal(JSON.parse((await once(host,'message'))[0]).id,id);
+    const record=Buffer.alloc(1029,7);
+    guest.send(record);
+    const [packet]=await once(host,'message');
+    assert.equal(packet.readUInt32BE(0),id);
+    host.send(packet);
+    assert.deepEqual((await once(guest,'message'))[0],record);
     a.stop();
     await assert.rejects(b.request('find',code),/not found/);
-    console.log('LAN discovery, signaling and cleanup passed.');
+    console.log('LAN discovery, routing, binary records and cleanup passed.');
   } finally {a.stop();b.stop();}
 }
 check().catch(e=>{console.error(e);process.exitCode=1;});

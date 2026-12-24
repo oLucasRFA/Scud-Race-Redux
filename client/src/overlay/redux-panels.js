@@ -136,10 +136,84 @@
     $('.caption strong').textContent=title;
     $('.caption p').textContent=description;
   }
+  // A cabinet restart clears the document between selecting a mode and
+  // entering the lobby. Keep the transport scoped to this window.
+  if (window.scudLan) {
+    const byId=id=>document.getElementById(id);
+    let timer,revision=0,board;
+    const lan=shell.lan={
+      get active(){return sessionStorage.getItem('redux-lan')==='1';},
+      select(local){
+        if (local!==this.active) {
+          byId('joinCode').value='';
+          byId('joinCode').dispatchEvent(new Event('input'));
+        }
+        if(local) sessionStorage.setItem('redux-lan','1');
+        else sessionStorage.removeItem('redux-lan');
+      },
+      view(name){
+        clearTimeout(timer);
+        const current=++revision;
+        const local=this.active;
+        const entry=byId('multiplayerEntry');
+        if (!board) {
+          board=document.createElement('section');
+          board.id='lanRooms';
+          board.innerHTML='<header><h3>Nearby rooms</h3><span role="status"></span><button class="ui-button" type="button">Refresh</button></header><div></div>';
+          entry.querySelector('.discovery-layout').after(board);
+        }
+        byId('menuDialog').classList.toggle('local-network',local);
+        board.hidden=!local || name!=='entry';
+        byId('entryTitle').textContent=local?'Local Network':'Online lobby';
+        byId('createRoomLabel').textContent=local?'Create LAN room':'Create private room';
+        byId('createVisibilityHint').textContent=local?'Visible to nearby drivers. You approve each request.':'Invite friends, approve drivers and set the race rules.';
+        byId('joinCode').placeholder=local?'Room code':'Paste link or room code';
+        if (board.hidden) return;
+        const status=board.querySelector('span'), refresh=board.querySelector('button'), list=board.querySelector('div');
+        list.replaceChildren();
+        async function scan(){
+          clearTimeout(timer);
+          refresh.disabled=true;
+          status.textContent='Searching…';
+          try {
+            const rooms=await window.scudLan.request('browse');
+            if(current!==revision) return;
+            status.textContent=rooms.length?rooms.length+' found':'No rooms found on this network.';
+            const keep=new Set(rooms.map(r=>r.code));
+            for(const row of Array.from(list.children)) if(!keep.has(row.dataset.code)) row.remove();
+            for(const r of rooms) {
+              let row=Array.from(list.children).find(b=>b.dataset.code===r.code);
+              if(!row) {
+                row=document.createElement('button');
+                row.className='ui-button';
+                row.dataset.code=r.code;
+                row.innerHTML='<strong></strong><span></span><b>Join ›</b>';
+                row.onclick=()=>{
+                  byId('joinCode').value=r.code;
+                  byId('joinCode').dispatchEvent(new Event('input'));
+                  byId('joinRoom').click();
+                };
+                list.append(row);
+              }
+              row.querySelector('strong').textContent=r.name;
+              row.querySelector('span').textContent=r.code+' · '+r.players+' / 8';
+            }
+          } catch {
+            if(current===revision) status.textContent='Discovery failed. Check your network and firewall.';
+          } finally {
+            if(current===revision) { refresh.disabled=false; timer=setTimeout(scan,4000); }
+          }
+        }
+        refresh.onclick=scan;
+        void scan();
+      }
+    };
+  }
   function multiplayer(device) {
     device=open('multiplayer','Multi Player',device,()=>{leave();shell.openMenu();});
     caption('Race together','Challenge up to seven other drivers in a linked race.');
-    async function online() {
+    async function connect(local) {
+      shell.lan?.select(local);
       leave();
       try {
         await window.ScudReplayStorage.choose();
@@ -152,8 +226,9 @@
     }
     const preview={badge:'Coming soon',disabled:()=>true};
     draw([
-      {id:'online',icon:'globe',label:'Online',tip:'Host a private race or join with a room code or invitation link.',run:online},
-      {...preview,id:'lan',icon:'link',label:'Local Network',tip:'Planned for separate devices on the same network.'},
+      {id:'online',icon:'globe',label:'Online',tip:'Host a private race or join with a room code or invitation link.',run:()=>connect(false)},
+      shell.lan ? {id:'lan',icon:'link',label:'Local Network',tip:'Find or host a race on the same network. No internet required.',run:()=>connect(true)} :
+      {...preview,id:'lan',icon:'link',label:'Local Network',tip:'Local rooms are available in the desktop edition.'},
       {...preview,id:'split',icon:'split',label:'Split Screen',tip:'Planned for two drivers sharing one screen.'}
     ],'Select mode');
     rows[0].node.focus({preventScroll:true});
