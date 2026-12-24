@@ -17,6 +17,7 @@ function patch(file, source) {
   }
   if (file === 'main.js') {
     source = source.replace(/\r\n?/g, '\n'); // Windows checkouts also use the pinned hooks.
+    replace("visible && !$('experimentalPanel').hidden", "visible && !$('wheelPanel').hidden");
     const importROM = 'const r = await host.importROM(new Uint8Array(await file.arrayBuffer()));';
     replace(importROM, importROM + '\n  if (r.ok && window.ScudRedux) window.ScudRedux.studioROM = file;', false);
     // First launch uses the Redux picker. A manual change leaves the old ZIP
@@ -257,7 +258,7 @@ async function launchRedux(options) {
       source = source.replace(navigationHook, `getPad: () => {
     // Let the bindings, axis meters and deadzone tests own every button.
     const editing = !$('settingsModal').hidden &&
-      (!$('controllerPanel').hidden || !$('inputPanel').hidden || !$('experimentalPanel').hidden);
+      (!$('controllerPanel').hidden || !$('inputPanel').hidden || $('wheelPanel')?.hidden === false || !$('experimentalPanel').hidden);
     return editing ? null : navigationGamepad();
   }, isOpen:`);
     } else {
@@ -367,6 +368,12 @@ function patchReduxRaceHtml(html) {
   if (!html.includes(needle)) throw new Error('Unsupported game race setup HTML');
   // Keep only the port's event targets for import, settings and linked play.
   // The original title screen, driver guide and mode picker never mount.
+  // Diagnostics still mount in experimentalPanel. Give the wheel its own
+  // tab so native settings navigation and live calibration share visibility.
+  html = html.replace('<button id="experimentalTab"',
+    '<button id="wheelTab" type="button" role="tab" aria-selected="false" aria-controls="wheelPanel" tabindex="-1">Racing wheel</button>$&')
+    .replace(/<section id="experimentalPanel"[^>]*>/,
+      '$&</section><section id="wheelPanel" class="settings-panel" role="tabpanel" aria-labelledby="wheelTab" hidden>');
   html = html.replace(/<div class="edition">[\s\S]*?(?=<div id="mpUtilities")/,
     `<div hidden>
       <span id="gameTitle">Scud Race Redux</span><span id="message"></span>

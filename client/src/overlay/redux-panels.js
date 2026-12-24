@@ -261,7 +261,7 @@
         slider('floor','Minimum scale','Also sets the fixed scale when Manual override is on.',by('[data-floor]'),classic),
         toggle('fixed','Manual override','Lock internal resolution to your minimum scale.',by('[data-drs-test]'),classic),
         choice('energy','Energy saving','Balanced limits resolution to 75%. Cool limits it to 60%.',by('[data-energy]'),classic),
-        detail('experimental','Advanced settings','Diagnostics and experimental controls.','tune')
+        detail('experimental','Advanced settings','Inspect renderer diagnostics.','tune')
       ]],
       ['Sound','sound',[
         settings('mute','Mute sound','Silence all audio without changing your mix.',sound,
@@ -271,15 +271,16 @@
         {id:'preview',label:'Test sound',icon:'play',tip:'Play a sample at the current interface volume.',run:()=>element('previewUISound').click()}
       ]],
       ['Controls','pad',[
+        detail('controller','Controller setup','Configure bindings, axes, steering and motion controls.'),
+        detail('input',performance?'Touch & keyboard':'Keyboard setup','Edit the layout and assign driving controls.','tune'),
+        detail('wheel','Racing wheel','Detect your wheel, map pedals and steering, calibrate axes and set force feedback.'),
         toggle('settingsVibrationEnabled','Vibration','Enable controller feedback.'),
         slider('rumbleIntensity','Intensity','Set the strength of impacts and road feedback.'),
         slider('joystickDeadzone','Stick dead zone','Ignore small movements near the center.'),
-        slider('joystickSensitivity','Sensitivity','Set steering response for the analog stick.'),
-        detail('controller','Controller setup','Configure bindings, axes, steering and motion controls.'),
-        detail('input',performance?'Touch & keyboard':'Keyboard setup','Edit the layout and assign driving controls.','tune')
+        slider('joystickSensitivity','Sensitivity','Set steering response for the analog stick.')
       ]]
     ];
-    if (shell.mode==='ap' && element('raceHaptics')) pages[3][2].splice(2,0,
+    if (shell.mode==='ap' && element('raceHaptics')) pages[3][2].splice(5,0,
       toggle('raceHaptics','Race haptics','Vibrate the device on Archipelago race events.'));
     if (!fromPause && !returnToLobby) pages.push(['Driver','driver',[
       {id:'profiles',label:'Local profiles',icon:'driver',tip:'Switch drivers, rename a profile or review your records.',run:shell.openProfiles}
