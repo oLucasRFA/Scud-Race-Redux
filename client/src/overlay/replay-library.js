@@ -250,7 +250,10 @@
   function update(v) {
     const r=v.record;
     if (shell.phase==='replay-load' && !v.ended) {
-      root.querySelector('#load p').textContent='Indexing replay  '+Math.floor(v.field*100/(v.target+1))+'%';
+      const ready=Math.min(v.target,r.start+60);
+      root.querySelector('#load p').textContent=v.cached
+        ? 'Starting replay  '+Math.floor(100*((v.indexField??-1)+1)/(ready+1))+'%'
+        : 'Indexing replay  '+Math.floor(v.field*100/(v.target+1))+'%';
       return;
     }
     const failed=v.ended && v.ended!=='Replay complete';
@@ -272,6 +275,9 @@
     $('toggle').title=label+' (Space)';
     if (v.paused || buffering) reveal();
     if (!scrubbing) timeline.value=v.goal??n;
+    const percent=field=>100*Math.max(0,field-r.start)/Math.max(1,v.target-r.start)+'%';
+    timeline.style.setProperty('--indexed',percent(v.head));
+    timeline.style.setProperty('--played',percent(Math.min(n,v.head)));
     timeline.disabled=$('toggle').disabled=!!failed;
     for (const b of player.querySelectorAll('[data-step]')) b.disabled=!!failed;
     $('frameCount').textContent='F '+(n-r.start+1)+' / '+(r.fields-r.start);
