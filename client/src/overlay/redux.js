@@ -279,12 +279,19 @@
   function reveal() {
     if (!shell.demoReady || !credits.hidden || phase !== 'boot') return;
     shell.arcade.sound();
-    // The canvas receives the first real frame before the cover is removed.
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+    // Give the first frame time to paint. A minimized window may suspend
+    // animation callbacks even though the engine has reached the demo.
+    let done = false;
+    function unveil() {
+      if (done) return;
+      done = true;
+      clearTimeout(fallback);
       if (phase !== 'boot') return;
       showDemo();
       if (backToMenu) enterMenu();
-    }));
+    }
+    const fallback = setTimeout(unveil, 750);
+    requestAnimationFrame(() => requestAnimationFrame(unveil));
   }
   async function boot(openMenu = false) {
     shell.phase = 'boot';
