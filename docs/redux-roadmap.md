@@ -80,7 +80,7 @@ Sinalizar as opções em desenvolvimento e manter todos os caminhos de configura
 | 3. Archipelago | Conexão, preparação de corrida, progressão e retorno ao menu. | Testar com um slot restrito, desconectar, reconectar e confirmar que uma corrida livre não altera o progresso. |
 | 4. Replays | Gravação automática, biblioteca, reprodução, importação, exportação e exclusão implementadas. | Reabrir o aplicativo e reproduzir uma prova completa. Importar em outra instalação compatível e comparar voltas, tempo e resultado. |
 | 5. Ghost Battle | Seleção e importação de Time Lap, fantasma 3D, parciais e revanche implementados. | Comparar o fantasma ao replay de origem em pontos conhecidos e na chegada. Verificar que ele não interfere em posição, física ou checks. |
-| 6. Multi Player | Seletor, lobby privado e LAN no desktop implementados. Validar em aparelhos distintos e experimentar tela dividida. | Validar a sessão online antes de testar dois aparelhos na mesma rede e dois controles independentes na mesma máquina. |
+| 6. Multi Player | Seletor, lobby privado, LAN no desktop e Split Screen para 2–4 pilotos implementados. | Validar a sessão online antes de testar dois aparelhos na mesma rede e dois controles independentes na mesma máquina. |
 | 7. Grand Prix | Vários campeonatos, com calendários próprios, pontuação e classificação. | Completar dois calendários sem misturar progresso e retomar uma etapa sem duplicar pontos. |
 
 ### Corrida, perfil e pintura
@@ -96,7 +96,7 @@ Sinalizar as opções em desenvolvimento e manter todos os caminhos de configura
 
 **Multi Player → Online** abre o lobby de salas privadas para dois a oito pilotos. Escolha o nome de piloto e use **Create Private Room** para receber solicitações ou **Join** para entrar por convite ou código. O anfitrião controla a admissão e as regras da prova. O painel reúne os lugares no grid, o estado de prontidão, os convites e o chat. Em telas compactas, use as abas **Room** e **Chat**. Voltar da entrada online retorna à seleção de modos.
 
-O diretório público permanece desativado. **Split Screen** continua em prévia. O teste opcional `tools/test-redux-online.js` usa Playwright com os arquivos Android servidos em localhost e dados simulados. A validação com dois aparelhos conectados continua pendente.
+O diretório público permanece desativado. O teste opcional `tools/test-redux-online.js` usa Playwright com os arquivos Android servidos em localhost e dados simulados. A validação com dois aparelhos conectados continua pendente.
 
 ### Local Network no desktop
 
@@ -110,7 +110,11 @@ Para validar, execute `node tools/test-lan.js` no diretório client. Com os arqu
 
 Cada perfil possui garagem, cinco pinturas por GT, estatísticas, configurações, recordes pessoais e progresso próprios. Trocar de perfil deve restaurar tudo antes da próxima corrida. Validar com dois perfis que usam o mesmo carro com pinturas diferentes, inclusive após fechar o jogo. A progressão local pode evoluir independentemente do Archipelago. O GT Studio continua livre.
 
-Para Split Screen, propor a escolha de um perfil diferente por controle. Cada participante traz seus comandos e sua pintura e recebe apenas os próprios resultados. Usar os gráficos e o áudio do anfitrião para a saída comum. Convidado temporário e gravação simultânea ainda precisam de validação.
+**Multi Player → Split Screen** aceita de dois a quatro participantes. Cada controle entra com Start. Um teclado também pode entrar com Enter. P1 define a divisão vertical ou horizontal para dois, o destaque de qualquer piloto ou a grade com Live TV para três, ou a grade igual para quatro. Live TV alterna as câmeras dos três participantes. No desktop, a opção de uma janela por piloto aparece quando há monitores estendidos suficientes.
+
+Cada participante confirma um perfil exclusivo ou convidado, configura Use GT Studio e pode editar as quatro pinturas na própria área. Voltar cancela a preparação de todos. Todos em Ready iniciam gabinetes ligados localmente em sincronia, com áudio de P1. Segurar Back ou Esc encerra a sessão. Gravação de replays simultâneos e remapeamento individual de controles ficam pendentes.
+
+Testes locais com ROM e controles simulados chegaram à corrida com dois, três e quatro gabinetes. Validar controles físicos, monitores estendidos, áudio, resultados completos por perfil e desempenho sustentado no Windows e no Android. O teste de navegador acelera a simulação e desenha apenas parte dos quadros.
 
 ### Grand Prix
 
@@ -152,6 +156,6 @@ Logo após a primeira corrida pelo menu novo, investigar em paralelo ao planejam
 
 - Grand Prix: quantos pilotos pontuam, qual o critério de desempate e o que acontece quando o tempo acaba?
 - Endurance usa inicialmente a regra nativa do arcade. Avaliar uma duração personalizada em etapa futura.
-- Split Screen deve permitir convidados sem perfil salvo?
+- Split Screen deve oferecer ajuste de resolução por janela e replays individuais?
 
 A base inicial permanece WebAssembly e WebGPU. Avaliar uma versão nativa separadamente se os testes identificarem uma limitação concreta. Cada implementação deve ter seu próprio commit, atualizar o guia e ser testada com a ROM antes da validação. Referências: [arquitetura](architecture.md), [guia do jogador](playing.md), [GT Studio](paint-customization.md) e [mapeamento de memória](memory-mapping.md).

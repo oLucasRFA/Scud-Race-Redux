@@ -9,6 +9,50 @@ the app, it loads that verified local copy and the current driver's saved
 cabinet data. Use **Change ROM** in the main menu to select a replacement.
 The credits can be skipped. Press Start during the arcade demonstration.
 
+### Split Screen
+
+Open **Multi Player → Split Screen**. Press **Start** on each controller.
+One keyboard can join with Enter. The first input to join is P1. Two to four
+drivers can race. On the layout screen, X (Square on PlayStation) leaves
+your seat. P1 changes the layout with left/right and confirms with A or ×.
+
+| Drivers | Layouts |
+|---|---|
+| 2 | Vertical (side by side) or horizontal (top and bottom) |
+| 3 | P1, P2 or P3 in the large left pane, or three equal panes and Live TV |
+| 4 | Four equal panes |
+
+Live TV cycles through the three drivers' views every seven seconds.
+In the desktop app, connect one extended display per player before opening
+Split Screen to enable **One monitor per driver**. P1 uses the display
+containing the main window. Other seats use the displays shown in the preview.
+
+Use left/right to pick a saved profile or a temporary guest. Confirm to open
+your own options. Each saved profile can occupy one seat. **Use GT Studio?**
+toggles your local paint overrides. **Customize cars** opens your own GT
+editor. Left/right changes a value and the shoulder buttons rotate the model.
+**Apply & return** saves edited cars to the selected garage and enables paint.
+Guest designs last only for this session. **Cancel** discards the draft.
+B, Circle or Esc returns everyone to layout and clears ready flags.
+
+Select **Ready** again to undo it before the last driver confirms. When all
+drivers are ready the game boots separate linked cabinets locally, with P1
+audio. A split race ends an active Archipelago connection. The original
+arcade handles course, car and transmission selection. Choose with steering
+and confirm with the accelerator. Split controls use the standard gamepad
+layout, independent of single-player remapping.
+
+| Action | Controller | Keyboard |
+|---|---|---|
+| Steer | Left stick or D-pad left/right | Left/right arrows |
+| Accelerate / brake | RT / LT or R2 / L2 | Up/down arrows |
+| Shift down / up | LB / RB or L1 / R1 | Q / E |
+| Camera | X, Y, D-pad up/down | 1–4 |
+| Exit for all drivers | Hold Back / Select | Hold Esc |
+
+Each cabinet runs a separate simulation and WebGPU renderer. More players
+require more memory and graphics capacity. Split races do not create replays.
+
 ### Profiles and Options
 
 Select the profile name at the top right, press P or controller Y, or open
