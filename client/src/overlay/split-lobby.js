@@ -29,7 +29,7 @@
     function join(device,kind) {
       if(stage!=='layout'||seats.length>=4||seats.some(s=>s.device===device)) return false;
       const profile=[profiles.find(p=>p.id===active),...profiles].find(p=>p&&!seats.some(s=>s.profile===p.id));
-      seats.push({device,kind,profile:profile?.id??null,view:'profile',row:0,ready:false,paint:true,car:0,guest:[]});
+      seats.push({device,kind,profile:profile?.id??null,view:'profile',row:0,ready:false,paint:true,car:0});
       index=0;
       return true;
     }
