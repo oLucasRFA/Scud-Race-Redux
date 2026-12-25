@@ -57,10 +57,12 @@ async function exercise(page,file,count,monitors=false) {
   await tap(0,0);
   await page.bringToFront();
   for(let i=0;i<count;i++) await tap(i,0);
-  // The first player edits just their own paint while the second toggles theirs.
+  // Both previews are live. P2 cancels without affecting the P1 draft.
   await tap(0,12);await tap(0,0);
-  await tap(1,13);await tap(1,0);await tap(1,12);
+  await tap(1,12);await tap(1,0);
   await tap(0,13);await tap(0,15);
+  await tap(1,12);await tap(1,0);
+  await tap(1,12);await tap(1,0);await tap(1,12);
   for(let i=0;i<3;i++) await tap(0,12);
   await tap(0,0);
   for(let i=0;i<count-1;i++) await tap(i,0);

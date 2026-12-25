@@ -64,6 +64,7 @@
           for(const [i,draft] of drafts.entries()) {
             if(JSON.stringify(draft)!==JSON.stringify(g.design(i))&&!g.commit(i,draft)) throw Error('Invalid paint');
           }
+          if(s.profile===window.ScudReduxProfiles.id) window.ScudAP.refreshGarage();
           s.paint=true;
           s.view='options';s.row=0;
         }],

@@ -410,7 +410,7 @@
   function acquire(rom) {
     if (!pending || pending.rom!==rom || pending.failed) {
       clearCache();
-      pending={rom,models:garage.cars.map(()=>({poses:[],count:0}))};
+      pending={rom,reports:new Set(),report(value){for(const fn of this.reports) fn(value);},models:garage.cars.map(()=>({poses:[],count:0}))};
       void prepare(pending);
     }
     return pending;
@@ -420,12 +420,14 @@
     clearTimeout(warm); clearTimeout(expiry);
     const view=createView(canvas,shell.arcade.studioRenderer());
     const job=acquire(shell.studioROM);
-    job.report=report;
+    job.reports.add(report);
     return {
       ready: id => job.models[id].count === STEPS,
       draw: (id,...args) => view.draw(job.models[id],id,...args),
       destroy(keep=false) {
-        view.destroy(); job.report=null;
+        view.destroy();
+        job.reports.delete(report);
+        if (pending!==job || job.reports.size) return;
         if (!keep) clearCache();
         else expiry=setTimeout(clearCache,45000);
       }
