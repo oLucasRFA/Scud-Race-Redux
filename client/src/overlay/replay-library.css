@@ -66,6 +66,19 @@
 #deleteReplay #erase{background:#9e381d}
 :host([data-viewer]){background:transparent}
 #playback{touch-action:none;--orange:#ffaf38;font:700 clamp(12px,1.25vw,23px)/1.2 Arial,sans-serif}
+#inputHUD:not([hidden]){display:flex;align-items:center;gap:.75em;position:absolute;left:3%;top:38%;
+  pointer-events:none;padding:.6em .85em;background:linear-gradient(120deg,#142f51ed,#061328df);
+  border:1px solid #90bbde77;border-radius:.85em;font-size:clamp(9px,min(1.4vw,2.3vh),24px)}
+#steerWheel{width:3.4em;height:3.4em}
+#inputHUD>div{display:grid;gap:.48em;width:7em}
+#inputHUD>div>div{background:#ffffff26;border-radius:.18em;overflow:hidden}
+#inputHUD i{display:block;height:.82em;transform-origin:left;transform:scaleX(0)}
+#replayGas{background:#34e478}
+#replayBrake{background:#ff4148}
+#transport #showInputs{height:2.35em;min-height:0}
+#watchName{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(max-width:540px){#transport #watchName{display:none}#transport .readout{font-size:.85em}}
+@media(max-height:440px){#inputHUD:not([hidden]){top:22%}}
 #transport{position:absolute;bottom:max(3.5%,env(safe-area-inset-bottom));width:min(94%,69em);left:50%;transform:translateX(-50%);
   box-sizing:border-box;padding:.85em 1.15em 1em;color:#eaf5ff;border:1px solid #90bbde66;border-radius:1.2em;
   background:linear-gradient(150deg,#132c4afa,#071328f7 53%,#0d2039fa);box-shadow:0 .5em 1.8em #01071880,inset 0 1px #ffffff23}

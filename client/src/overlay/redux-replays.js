@@ -187,6 +187,7 @@
       }
       v.host.pendingDraw=false;
       v.host.draw(1);
+      api.ui?.drawInputs?.(v,n);
       if (v.ended) return;
       if (n===v.target) return end(COMPLETE);
       if (!tick || n>=v.nextUpdate) {

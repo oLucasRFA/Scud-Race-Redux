@@ -24,8 +24,18 @@
         <button id="keep">Cancel</button><button id="erase">Delete</button></dialog>
     </section>
     <section id="playback" hidden aria-label="Replay viewer">
+      <div id="inputHUD" hidden>
+        <svg id="steerWheel" viewBox="0 0 48 48" role="img" aria-label="Steering">
+          <circle cx="24" cy="24" r="20" fill="none" stroke="#e5f3ff" stroke-width="5"/>
+          <path fill="#e5f3ff" d="M4 19h40v5l-14 4-3 16h-6l-3-16-14-4z"/>
+          <circle cx="24" cy="24" r="4" fill="#10233e"/>
+          <path stroke="#ffab27" stroke-width="6" d="M24 1v10"/>
+        </svg>
+        <div><div aria-label="Throttle"><i id="replayGas"></i></div>
+          <div aria-label="Brake"><i id="replayBrake"></i></div></div>
+      </div>
       <div id="transport">
-        <div class="readout"><b id="watchState"></b><span id="watchName"></span>
+        <div class="readout"><b id="watchState"></b><button id="showInputs" aria-pressed="false" aria-controls="inputHUD" title="Driver inputs (I / D-pad down)">Inputs</button><span id="watchName"></span>
           <span id="frameCount"></span><time></time></div>
         <input type="range" id="timeline" aria-label="Replay position" step="1">
         <div class="deck">
@@ -227,9 +237,28 @@
   const deck=$('transport'), timeline=$('timeline');
   let manualHide=false,held,repeatTimer,drag,scrubbing=false,wasPaused;
   const keys=new Set();
+  const inputHUD=$('inputHUD'),wheel=$('steerWheel'),gas=$('replayGas'),brake=$('replayBrake');
+  function drawInputs(v,n) {
+    if(inputHUD.hidden || n<v.record.start || n>=v.record.fields) return;
+    const levels=v.inputLevels??=window.ScudReplayFormat.inputLevels(v.record);
+    const offset=n*3;
+    const steer=levels[offset]-128;
+    wheel.style.transform='rotate('+(steer*135/(steer<0?128:127))+'deg)';
+    gas.style.transform='scaleX('+levels[offset+1]/255+')';
+    brake.style.transform='scaleX('+levels[offset+2]/255+')';
+  }
+  $('showInputs').onclick=()=>{
+    const v=api.viewer;
+    if(!v) return;
+    inputHUD.hidden=!inputHUD.hidden;
+    $('showInputs').setAttribute('aria-pressed',String(!inputHUD.hidden));
+    drawInputs(v,v.field-1);
+    reveal(true);
+  };
   function reveal(force=false) {
     if (force) manualHide=false;
     if (manualHide) return;
+    inputHUD.style.visibility='';
     clearTimeout(hideTimer);
     deck.hidden=false;
     if (!api.viewer?.paused && !held && !scrubbing) hideTimer=setTimeout(()=>{ deck.hidden=true; },4800);
@@ -237,6 +266,7 @@
   function hide() {
     clearTimeout(hideTimer);
     deck.hidden=manualHide=true;
+    inputHUD.style.visibility='hidden';
   }
   function watch(v) {
     host.dataset.viewer='';
@@ -402,6 +432,7 @@
       if (action==='up') api.seek(v.record.start);
       if (action==='left' || action==='right') api.seek((v.goal??v.field-1)+(action==='left'?-575:575));
       if (action==='filter') $('freecam').click();
+      if (action==='inputs') $('showInputs').click();
       if (action==='camera') $('camera').click();
       return;
     }
@@ -434,6 +465,10 @@
     if (e.code==='Tab') return;
     e.preventDefault();
     if (shell.phase==='watch') {
+      if (e.code==='KeyI') {
+        if (!e.repeat) key('inputs');
+        return;
+      }
       if (e.code in steps) {
         if (!e.repeat) hold(e.code,steps[e.code]);
         return;
@@ -478,7 +513,7 @@
       const x=free?0:axis(0),y=free?0:axis(1);
       const step=watch && (hit(4)?-1:hit(5)?1:hit(6)?-5:hit(7)?5:0);
       const cmd=hit(1)?'back':hit(0)||hit(9)?'select':hit(3)?'filter':watch && hit(2)?'camera':
-        watch && hit(8)?'hide':step|| (hit(12)||y<-.6?'up':hit(13)||y>.6?'down':
+        watch && hit(8)?'hide':watch && hit(13)?'inputs':step|| (hit(12)||y<-.6?'up':hit(13)||y>.6?'down':
         hit(14)||x<-.6?'left':hit(15)||x>.6?'right':null);
       if (held==='pad' && previous!==cmd) cancelHold();
       if (cmd && (previous===null || (typeof cmd==='number' && cmd!==previous))) {
@@ -491,5 +526,5 @@
     }
     frame=requestAnimationFrame(poll);
   }
-  api.ui={open,watch,update};
+  api.ui={open,watch,update,drawInputs};
 })();
