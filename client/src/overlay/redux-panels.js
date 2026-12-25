@@ -229,7 +229,10 @@
       {id:'online',icon:'globe',label:'Online',tip:'Host a private race or join with a room code or invitation link.',run:()=>connect(false)},
       shell.lan ? {id:'lan',icon:'link',label:'Local Network',tip:'Find or host a race on the same network. No internet required.',run:()=>connect(true)} :
       {...preview,id:'lan',icon:'link',label:'Local Network',tip:'Local rooms are available in the desktop edition.'},
-      {...preview,id:'split',icon:'split',label:'Split Screen',tip:'Planned for two drivers sharing one screen.'}
+      {id:'split',icon:'split',label:'Split Screen',tip:'Race with 2–4 drivers. Press Start on each controller to join.',run:()=>{
+        leave();
+        shell.split.open(device);
+      }}
     ],'Select mode');
     rows[0].node.focus({preventScroll:true});
     hints(device);

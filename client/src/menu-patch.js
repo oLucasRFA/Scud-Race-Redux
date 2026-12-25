@@ -143,7 +143,7 @@ function applyDisplay() {`);
         audio.setVolume(settings.volume);
         return audio;
       },
-      exitSplit: () => restartRedux({view:'redux-return',mode:'local'}),
+      exitSplit: () => restartRedux({view:'redux-profile',mode:'local'}),
       studioRenderer: () => renderer || probed,
       resume: resumeGame,
       canResume: () => started && !outOfRace && sessionKind === 'single',

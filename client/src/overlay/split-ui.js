@@ -1,0 +1,340 @@
+'use strict';
+(() => {
+  const shell=window.ScudRedux,split=window.ScudSplit,profiles=window.ScudReduxProfiles;
+  const host=document.getElementById('redux'),root=host.shadowRoot;
+  const page=document.createElement('section');
+  page.id='split';
+  page.hidden=true;
+  page.innerHTML='<link rel="stylesheet" href="/ap/split.css">'+
+    '<header><b>SPLIT SCREEN</b><span></span></header>'+
+    '<div class="sp-setup"><div class="sp-join"><small>LOCAL MULTIPLAYER</small>'+
+    '<h2>Join the grid</h2><p>Press <kbd>START</kbd> on each controller.<br>Press Enter to join with the keyboard.</p>'+
+    '<div class="sp-list"></div><strong></strong></div>'+
+    '<div class="sp-select"><div class="sp-map"></div><div class="sp-switch">'+
+    '<button aria-label="Previous layout">‹</button><b></b><button aria-label="Next layout">›</button></div>'+
+    '<button class="sp-confirm">Choose profiles ›</button></div></div>'+
+    '<div class="sp-grid"></div><footer><button>BACK</button><span></span></footer>';
+  root.append(page);
+  const $=selector=>page.querySelector(selector);
+  const grid=$('.sp-grid'),setup=$('.sp-setup'),map=$('.sp-map');
+  const colors=['#59cfff','#ff9961','#75edaa','#d7a0ff'];
+  const keys=new Set(),held=new Map(),screens=[];
+  let game,source,frame,displays=[],session,exiting=false,exitAt=0;
+  const name=s=>game.choices(s).find(p=>p.id===s.profile)?.name;
+  const device=s=>s.kind==='keyboard'?'Keyboard':(s.kind==='sony'?'PlayStation ':'Pad ')+(s.device+1);
+  function help(s) {
+    const [accept,back,rotate]=s.kind==='keyboard'?['Enter','Esc','Q E']:s.kind==='sony'?['×','○','L1 R1']:['A','B','LB RB'];
+    return '<kbd>↕</kbd> Move <kbd>‹ ›</kbd> Change <kbd>'+accept+'</kbd> Select '+
+      (s.view==='studio'?'<kbd>'+rotate+'</kbd> Rotate ':'')+'<kbd>'+back+'</kbd> Layout';
+  }
+  function clearPanels() {
+    for(const s of game.seats) {
+      s.editor?.destroy();
+      s.editor=null;
+      s.panel=null;
+    }
+    window.ScudStudioRenderer?.clearCache();
+    grid.replaceChildren();
+    for(const w of screens.splice(0)) if(!w.closed) w.close();
+  }
+  function drawLayout(message='') {
+    const n=game.seats.length,layout=game.layout();
+    page.className='';
+    setup.hidden=false;grid.hidden=true;
+    $('header span').textContent='01 / LAYOUT';
+    $('footer span').textContent='P1   ‹ ›   Layout     •     A / Enter   Continue     •     X / □   Leave';
+    $('.sp-join strong').textContent=message||n+' / 4 joined   •   '+(n<2?'Minimum 2 drivers':'P1 chooses the layout');
+    const list=$('.sp-list');
+    list.replaceChildren();
+    for(let i=0;i<4;i++) {
+      const s=game.seats[i],line=document.createElement('div');
+      line.style.setProperty('--driver',colors[i]);
+      line.innerHTML='<b>P'+(i+1)+'</b><span></span><small></small>';
+      line.children[1].textContent=s?device(s):'Open slot';
+      line.lastChild.textContent=s?'JOINED':'START';
+      line.classList.toggle('empty',!s);
+      list.append(line);
+    }
+    const areas=layout?.areas||'"p0 p1" "p2 p3"';
+    map.style.gridTemplateAreas=areas;
+    map.classList.toggle('multi',!!layout?.multi);
+    map.replaceChildren();
+    for(let i=0;i<4;i++) {
+      const area='p'+i;
+      if(!areas.includes(area)&&!(i===3&&areas.includes('tv'))) continue;
+      const cell=document.createElement('div');
+      cell.style.gridArea=areas.includes(area)?area:'tv';
+      cell.style.setProperty('--driver',colors[i]);
+      cell.classList.toggle('empty',i>=n);
+      cell.textContent=i<n?'P'+(i+1):layout?'LIVE TV':'+';
+      if(layout?.multi) {
+        if(i>=n)continue;
+        const label=document.createElement('small');
+        label.textContent=displays[i].name;
+        cell.append(label);
+      }
+      map.append(cell);
+    }
+    $('.sp-switch b').textContent=layout?.name||'Waiting for drivers';
+    for(const b of page.querySelectorAll('.sp-switch button')) b.disabled=game.options().length<2;
+    $('.sp-confirm').disabled=!layout;
+  }
+  function layout(message) {
+    clearPanels();
+    game.reset();
+    drawLayout(message);
+  }
+  function close() {
+    clearPanels();
+    cancelAnimationFrame(frame);
+    page.hidden=host.hidden=true;
+    game=null;
+    shell.panels.multiplayer(source);
+  }
+  function newPanel(s,i) {
+    const panel=s.panel=document.createElement('section');
+    panel.className='sp-seat';
+    panel.style.gridArea='p'+i;
+    panel.style.setProperty('--driver',colors[i]);
+    panel.innerHTML='<div class="sp-name"><b>P'+(i+1)+'</b><span></span><small></small></div>'+
+      '<div class="sp-body"><div class="sp-rows"></div></div><div class="sp-hints"></div>';
+    panel.querySelector('small').textContent=device(s);
+    if(i&&game.layout().multi) {
+      const w=window.open('about:blank','redux-display-'+displays[i].id);
+      if(!w) throw Error('Display unavailable. Choose another layout.');
+      screens.push(w);
+      const doc=w.document;
+      doc.title='Scud Race Redux • P'+(i+1);
+      const css=doc.createElement('link');
+      css.rel='stylesheet';css.href=location.origin+'/ap/split.css';
+      doc.head.append(css);
+      doc.body.style='background:#04132c;margin:0;color:white';
+      panel.classList.add('sp-external');
+      doc.body.append(panel);
+    } else grid.append(panel);
+    drawSeat(s);
+  }
+  function confirm() {
+    if(!game.confirm()) return;
+    setup.hidden=true;grid.hidden=false;
+    $('header span').textContent='02 / DRIVERS';
+    $('footer span').textContent='Back returns everyone to layout   •   All drivers must be ready';
+    grid.style.gridTemplateAreas=game.layout().areas||'"p0"';
+    try {
+      game.seats.forEach(newPanel);
+      if(game.layout().areas?.includes('tv')) {
+        const tv=document.createElement('div');
+        tv.className='sp-tv';
+        tv.innerHTML='<b>LIVE TV</b><span>Rotating spectator feed</span>';
+        grid.append(tv);
+      }
+    } catch(e) {layout(e.message);}
+  }
+  function drawSeat(s) {
+    const panel=s.panel,body=panel.querySelector('.sp-body'),rows=panel.querySelector('.sp-rows');
+    const editing=s.view==='studio';
+    if(editing&&!s.editor) s.editor=split.studio(s,body);
+    if(!editing&&s.editor){s.editor.destroy();s.editor=null;}
+    panel.classList.toggle('studio',editing);
+    panel.classList.toggle('ready',s.ready);
+    panel.querySelector('.sp-name span').textContent=editing?'GT Studio':s.view==='profile'?'Select profile':name(s);
+    panel.querySelector('.sp-hints').innerHTML=help(s);
+    rows.replaceChildren();
+    if(s.view==='profile') {
+      s.actions=[['Driver',name(s),d=>game.moveProfile(s,d)]];
+      const note=document.createElement('p');
+      note.textContent=s.profile?'Saved profile • Select to confirm':'Guest • Paints last for this session';
+      rows.append(note);
+    } else if(editing) s.actions=s.editor.rows();
+    else s.actions=[
+      [s.ready?'Ready ✓   /   Undo':'Ready',null,()=>{if(game.ready(s)) start();}],
+      ['Use GT Studio?',s.paint?'Yes':'No',()=>{s.paint=!s.paint;}],
+      ['Customize cars',null,()=>{s.view='studio';s.row=0;}]
+    ];
+    for(const [i,[label,value,,swatch]] of s.actions.entries()) {
+      const btn=document.createElement('button');
+      btn.disabled=s.ready&&i!==0;
+      btn.setAttribute('aria-current',i===s.row);
+      const title=document.createElement('span');
+      title.textContent=label;
+      btn.append(title);
+      if(value!=null) {
+        const output=document.createElement('b');
+        output.textContent=value;
+        if(swatch) output.style.setProperty('--chip',swatch);
+        for(const item of [-1,output,1]) {
+          if(item===output) btn.append(item);
+          else {
+            const arrow=document.createElement('i');
+            arrow.dataset.dir=item;
+            arrow.textContent=item===1?'›':'‹';
+            btn.append(arrow);
+          }
+        }
+      }
+      btn.onclick=e=>{
+        s.row=i;
+        driverAction(s,e.target.dataset.dir?(e.target.dataset.dir==='1'?'right':'left'):'accept');
+      };
+      rows.append(btn);
+    }
+  }
+  function driverAction(s,key) {
+    if(key==='back') return layout();
+    if(s.ready&&!['accept','start'].includes(key)) return;
+    const d=['left','up','prev'].includes(key)?-1:1;
+    const [,value,run]=s.actions[s.row];
+    try {
+      if(key==='prev'||key==='next') return s.editor?.rotate(d);
+      if(key==='up'||key==='down') s.row=split.cycle(s.row,d,s.actions.length);
+      else if(key==='left'||key==='right') {if(value!=null) run(d);}
+      else if(key==='accept'||key==='start') {
+        if(s.view==='profile') {
+          split.loadGarage(s);
+          s.view='options';
+        } else run(1);
+      } else return;
+      if(game.stage==='drivers') drawSeat(s);
+    } catch(e) {s.panel.querySelector('.sp-hints').textContent=e.message;}
+  }
+  function status(message) {
+    for(const s of game.seats) {
+      const label=s.panel.querySelector('.sp-status');
+      label.textContent=message;
+      label.hidden=!message;
+    }
+  }
+  function start() {
+    keys.clear();
+    page.className='racing';
+    window.ScudAP.client?.disconnect?.();
+    window.ScudStudioRenderer?.clearCache();
+    for(const s of game.seats) {
+      s.panel.classList.add('racing');
+      s.canvas=document.createElement('canvas');
+      const label=document.createElement('div');
+      label.className='sp-status';
+      const tag=document.createElement('span');
+      tag.className='sp-tag';
+      tag.textContent='P'+(game.seats.indexOf(s)+1)+'   '+name(s);
+      s.panel.replaceChildren(s.canvas,tag,label);
+    }
+    status('Starting • Hold Back / Esc to exit');
+    const tv=$('.sp-tv');
+    let mirror;
+    if(tv) {
+      const canvas=document.createElement('canvas'),label=document.createElement('span');
+      canvas.width=800;canvas.height=450;
+      tv.replaceChildren(canvas,label);
+      const ctx=canvas.getContext('2d',{alpha:false});
+      const since=performance.now();
+      let last=0;
+      mirror=s=>{
+        const now=performance.now(),i=Math.floor((now-since)/7000)%3;
+        if(s!==game.seats[i]||now-last<33) return;
+        last=now;
+        ctx.drawImage(s.canvas,0,0,800,450);
+        label.textContent='LIVE TV   /   P'+(i+1)+'   '+name(s);
+      };
+    }
+    session=split.race.session(game.seats,keys,status,error=>{
+      console.warn('[Split]',error);
+      status('Could not continue • '+error.message+' • Hold Back / Esc to exit');
+    },mirror);
+    void session.start();
+  }
+  function exit() {
+    if(exiting) return;
+    exiting=true;
+    cancelAnimationFrame(frame);
+    session?.stop();
+    clearPanels();
+    shell.loading('Returning to menu…');
+    void shell.arcade.exitSplit();
+  }
+  function input(deviceId,kind,key) {
+    if(!game||game.stage==='race') return;
+    const s=game.seats.find(t=>t.device===deviceId);
+    if(game.stage==='drivers') {
+      if(s) driverAction(s,key);
+      else if(key==='back'&&deviceId==='keys') layout();
+      return;
+    }
+    if(key==='back') return close();
+    if(!s) {
+      if(key==='start'&&game.join(deviceId,kind)) drawLayout();
+      return;
+    }
+    if(key==='leave') {game.leave(deviceId);drawLayout();return;}
+    if(s!==game.seats[0]) return;
+    if(key==='accept'||key==='start') confirm();
+    if(key==='left'||key==='right') {game.move(key==='left'?-1:1);drawLayout();}
+  }
+  function poll(now) {
+    if(!game||exiting) return;
+    frame=requestAnimationFrame(poll);
+    const pads=Array.from(navigator.getGamepads?.()||[]);
+    if(screens.some(w=>w.closed)) {
+      if(game.stage==='race') return exit();
+      return layout('Display disconnected. Select a layout.');
+    }
+    const missing=game.seats.find(s=>s.device!=='keys'&&!pads[s.device]?.connected);
+    if(game.stage==='race') {
+      const back=keys.has('Escape')||game.seats.some(s=>pads[s.device]?.buttons[8]?.pressed);
+      if(!back) exitAt=0;
+      else if(!exitAt) exitAt=now+900;
+      else if(now>=exitAt) exit();
+      if(missing&&!missing.lost) {missing.lost=true;status(device(missing)+' disconnected • Reconnect or hold Esc to exit');}
+      else if(!missing&&game.seats.some(s=>s.lost)) {game.seats.forEach(s=>s.lost=false);status('');}
+      return;
+    }
+    if(missing) {
+      clearPanels();game.leave(missing.device);held.delete(missing.device);
+      drawLayout(device(missing)+' disconnected');
+      return;
+    }
+    for(const pad of pads) {
+      if(!pad?.connected)continue;
+      const b=i=>pad.buttons[i]?.pressed;
+      const key=b(1)||b(8)?'back':b(9)?'start':b(0)?'accept':b(2)?'leave':
+        b(4)?'prev':b(5)?'next':b(12)||pad.axes[1]<-.65?'up':b(13)||pad.axes[1]>.65?'down':
+        b(14)||pad.axes[0]<-.65?'left':b(15)||pad.axes[0]>.65?'right':null;
+      const prev=held.get(pad.index);
+      const repeat=prev?.key===key&&now>=prev.until&&['left','right','up','down','prev','next'].includes(key);
+      if(!prev||key!==prev.key||repeat) {
+        held.set(pad.index,{key,until:now+(repeat?110:380)});
+        if(key&&(prev||key==='start'))input(pad.index,/sony|dualshock|dualsense|playstation|054c/i.test(pad.id)?'sony':'pad',key);
+      }
+      if(!game)return;
+    }
+  }
+  addEventListener('keydown',e=>{
+    if(!game||e.altKey||e.ctrlKey||e.metaKey)return;
+    e.stopImmediatePropagation();e.preventDefault();
+    keys.add(e.code);
+    if(e.repeat&&!e.code.startsWith('Arrow')) return;
+    const key={Enter:'start',NumpadEnter:'start',Space:'accept',Escape:'back',KeyX:'leave',
+      ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',KeyQ:'prev',KeyE:'next'}[e.code];
+    if(key)input('keys','keyboard',key);
+  },true);
+  addEventListener('keyup',e=>{keys.delete(e.code);},true);
+  addEventListener('blur',()=>keys.clear());
+  addEventListener('pagehide',()=>{if(game){session?.stop();clearPanels();}});
+  $('footer button').onclick=()=>game.stage==='layout'?close():layout();
+  $('.sp-confirm').onclick=confirm;
+  for(const [i,b] of page.querySelectorAll('.sp-switch button').entries()) b.onclick=()=>{game.move(i?1:-1);drawLayout();};
+  shell.split={open(deviceType) {
+    source=deviceType;
+    shell.phase='split';
+    page.hidden=host.hidden=false;
+    game=split.lobby(profiles.list(),profiles.id);
+    keys.clear();held.clear();displays=[];
+    drawLayout();
+    frame=requestAnimationFrame(poll);
+    const opened=game;
+    window.scudDisplays?.list().then(list=>{
+      if(game!==opened||game.stage!=='layout')return;
+      displays=list;game.setDisplays(list.length);drawLayout();
+    }).catch(e=>console.warn('[Displays]',e));
+  }};
+})();

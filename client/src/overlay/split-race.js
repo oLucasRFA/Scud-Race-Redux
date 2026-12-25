@@ -101,6 +101,7 @@
           input:controller(seat,keys,root.ScudReduxRace.createLaunch(),error)});
         hosts.push(host);
         host.split=host.studio=true;
+        host.reduxWarmup=true;
         host.onError=(_,reason)=>error(reason);
         await host.load();
         if(closed) return;
@@ -116,6 +117,7 @@
         renderer.splitGarage=seat.garage;
         renderer.device.lost.then(info=>error(Error(info.message||'GPU unavailable.')));
         host.onField=()=>{
+          if(seat.phase===17) host.reduxWarmup=false;
           seat.updated=performance.now();
           recordResult(seat,host.heap());
         };
