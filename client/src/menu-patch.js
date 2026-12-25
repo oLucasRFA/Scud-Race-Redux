@@ -423,7 +423,8 @@ function patchReduxRaceHtml(html) {
   // The original title screen, driver guide and mode picker never mount.
   // Diagnostics still mount in experimentalPanel. Give the wheel its own
   // tab so native settings navigation and live calibration share visibility.
-  html = html.replace("Link your cabinets.", "Online lobby")
+  html = html.replace("<title>Scud Race Plus</title>", "<title>Scud Race Redux</title>")
+    .replace("Link your cabinets.", "Online lobby")
     .replace("Have a private invitation?", "Join a room")
     .replace("Invite only · you approve new drivers. You host the master cabinet.", "Invite friends, approve drivers and set the race rules.")
     .replace("Up to 8 drivers, each on their own cabinet. Private rooms by invitation.", "Private races · 2–8 drivers");
