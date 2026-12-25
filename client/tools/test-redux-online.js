@@ -29,7 +29,11 @@ async function check() {
       ScudRedux.panels.multiplayer('keyboard');
     });
     const item=id=>page.locator('[data-control='+id+']');
-    for (const id of ['lan','split']) assert.equal(await item(id).getAttribute('aria-disabled'),'true');
+    assert.equal(await item('lan').getAttribute('aria-disabled'),'true');
+    assert.equal(await item('split').getAttribute('aria-disabled'),'false');
+    await item('split').click();
+    await page.locator('#split .sp-setup').waitFor();
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Enter');
     await page.locator('#driverName').waitFor();
     await page.locator('#modeBack').click();
