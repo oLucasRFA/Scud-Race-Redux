@@ -466,7 +466,7 @@
   function poll(time) {
     if (panel.hidden) return;
     frame=requestAnimationFrame(poll);
-    const pad=Array.from(navigator.getGamepads?.() || []).find(p=>p?.connected);
+    const pad=shell.menuPad();
     const pressed=n=>pad?.buttons[n]?.pressed;
     const x=pad?.axes[0]||0,y=pad?.axes[1]||0;
     const key=pressed(1)?'back':pressed(9)?'start':pressed(0)?'accept':pressed(4)?'prev':pressed(5)?'next':
@@ -480,7 +480,7 @@
     if (key && (held===null || repeat)) {
       again=time+(repeat?115:380);
       hints(/sony|dualshock|dualsense|playstation|054c/i.test(pad.id)?'sony':'pad');
-      if (root.getElementById('profiles').open) shell.profileAction(key==='accept'?'select':key==='back'?'back':key==='up'?-1:1);
+      if (root.getElementById('profiles').open) shell.profileAction(key==='accept'||key==='start'?'select':key==='up'?-1:key==='down'?1:key);
       else action(key);
     }
     held=key;

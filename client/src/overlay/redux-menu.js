@@ -178,19 +178,150 @@
     else window.close();
   }
 
+  const symbols = {
+    Helmet:'M3 17a10 10 0 1 1 18 0l-2 3H4z M3 11h12l-2 4H3',
+    Star:'M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z',
+    Bolt:'M14 2L4 14h7l-1 8 10-13h-7z',
+    Wheel:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M3 10h18M12 21v-7l-6-4m6 4 6-4',
+    Races:'M5 22V4q4-3 8 0t8 0v10q-4 3-8 0t-8 0',
+    Finished:'M3 12l6 6L21 5',
+    Wins:'M6 3h12v5q0 7-6 7T6 8zM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v6m-5 0h10',
+    Podiums:'M2 20V10h6V5h8v9h6v6zM8 10v10m8-6v6',
+    Laps:'M19 7a9 9 0 1 0 2 8M19 2v6h-6',
+    Overtakes:'M4 5l7 7-7 7m9-14 7 7-7 7'
+  };
+  const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="'+symbols[name]+'"/></svg>';
+  const badges = ['Helmet','Star','Bolt','Wheel','Wins','Races'];
+  const colors = ['#1664ce','#713cc4','#c02268','#be2a28','#b74804','#087856','#047990','#253558'];
+  const avatarKey = 'scudredux.avatar.v1';
+  function avatar(id) {
+    let saved;
+    try { saved = JSON.parse(profiles.storageFor(id).getItem(avatarKey)); } catch {}
+    return {badge:badges.includes(saved?.badge)?saved.badge:badges[0],
+      color:colors.includes(saved?.color)?saved.color:colors[0]};
+  }
+  function headerDriver() {
+    const a = avatar(profiles.id);
+    profileButton.innerHTML = '<span style="background:'+a.color+'">'+icon(a.badge)+'</span>';
+    profileButton.append(profiles.current().name);
+  }
   const profileDialog = document.createElement('dialog');
   profileDialog.id = 'profiles';
-  profileDialog.innerHTML = `<small>LOCAL DRIVER</small><h2>Profiles</h2>
-    <label for="profileList">Saved profiles</label><select id="profileList"></select>
-    <div id="profileStats"></div><div id="profileBests"></div>
-    <label for="profileName">Profile name</label><input id="profileName" maxlength="24" autocomplete="off">
+  profileDialog.setAttribute('aria-label','Driver profiles');
+  profileDialog.innerHTML = `
+    <div class="driverBar"><h2>Profiles</h2><span>↑ ↓ Move　 ← → Adjust　 LB / RB Driver</span></div>
+    <div class="driverGrid">
+      <div class="driverCard">
+        <select hidden id="profileList"></select>
+        <div class="driverPicker"><button id="prevDriver" aria-label="Previous profile">‹</button>
+          <button id="profileDriver" aria-label="Cycle profiles"><span id="avatar"></span><span><small id="driverState"></small><strong id="profileDisplayName"></strong></span></button>
+          <button id="nextDriver" aria-label="Next profile">›</button></div>
+        <div id="profileStats"></div>
+        <small>Driver badge</small>
+        <div class="badgeRow"><button id="badge"></button><div id="colors" role="group" aria-label="Badge background"></div></div>
+        <label for="profileName">Profile name</label>
+        <div class="nameRow"><input id="profileName" maxlength="24" autocomplete="off"><button id="profileRename">Rename</button></div>
+      </div>
+      <div class="showroom">
+        <div class="bay"><canvas id="driverCar"></canvas><span id="loadingCar"></span>
+          <div><small id="carUsage"></small><strong id="carTitle"></strong></div>
+          <button id="spin"></button></div>
+        <small>Personal records</small><div id="profileBests" tabindex="0"></div>
+      </div>
+    </div>
     <p id="profileStatus" role="status" aria-live="polite"></p>
-    <div class="profile-actions"><button id="profileUse">SWITCH</button><button id="profileRename">RENAME</button>
-    <button id="profileCreate">NEW PROFILE</button><button id="profileDelete">DELETE</button><button id="profileBack">BACK</button></div>`;
+    <div class="profile-actions"><button id="profileUse">Switch</button><button id="profileCreate">New profile</button>
+      <button id="profileDelete">Delete</button><button id="profileBack">Back</button></div>`;
   root.append(profileDialog);
   const pid = id => root.getElementById(id);
-  let pending = null;
+  let pending = null, stopPreview, rotating = true;
   const profileMsg = message => { pid('profileStatus').textContent = message; };
+  function preview(id) {
+    stopPreview?.();
+    const canvas = pid('driverCar'), status = pid('loadingCar'), spin = pid('spin');
+    const fav = profiles.favorite(id);
+    pid('carUsage').textContent = fav ? 'Favorite car / '+fav.count+(fav.count===1?' race':' races') : 'Showroom preview';
+    pid('carTitle').textContent = fav?.car || 'Porsche 911 GT2';
+    canvas.style.visibility = 'hidden';
+    spin.disabled = true;
+    status.textContent = 'Loading GT…';
+    let renderer, frame, last = 0, angle = -2.38, dirty = true, failed = false;
+    const resize = new ResizeObserver(()=>{dirty=true;});
+    stopPreview = () => {
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      renderer?.destroy(true);
+    };
+    function fail() {
+      failed = true;
+      spin.disabled = true;
+      status.textContent = '3D preview unavailable';
+    }
+    function spinLabel() { spin.textContent = rotating ? 'Ⅱ Pause' : '▷ Rotate'; }
+    spinLabel();
+    spin.onclick = () => { rotating = !rotating; spinLabel(); };
+    try {
+      const garage = window.ScudAP.createSplitGarage(profiles.storageFor(id),{paint:true});
+      const car = garage.cars.findIndex(c=>c.name===pid('carTitle').textContent);
+      if (car < 0) return fail();
+      const paint = garage.design(car);
+      renderer = window.ScudStudioRenderer(canvas,p=>{ if (p<0) fail(); });
+      resize.observe(canvas);
+      function draw(now) {
+        if (failed) return;
+        if (now-last>=33 && renderer.ready(car)) {
+          if (rotating && last) angle += Math.min(now-last,100)*.00031;
+          last = now;
+          if (dirty || rotating) {
+            try { renderer.draw(car,angle,1,paint); } catch { return fail(); }
+            canvas.style.visibility = 'visible';
+            status.textContent = '';
+            spin.disabled = dirty = false;
+          }
+        }
+        frame = requestAnimationFrame(draw);
+      }
+      frame = requestAnimationFrame(draw);
+    } catch { fail(); }
+  }
+  function paintBadge(a) {
+    pid('avatar').innerHTML = icon(a.badge);
+    pid('avatar').style.background = a.color;
+    pid('badge').textContent = '‹  '+a.badge+'  ›';
+    for (const b of pid('colors').children) b.setAttribute('aria-pressed',b.dataset.color===a.color);
+  }
+  function customize(change) {
+    perform(()=>{
+      const id = pid('profileList').value, a = {...avatar(id),...change};
+      profiles.storageFor(id).setItem(avatarKey,JSON.stringify(a));
+      paintBadge(a);
+      headerDriver();
+      profileMsg('Badge saved');
+    });
+  }
+  colors.forEach((color,i)=>{
+    const b = document.createElement('button');
+    b.dataset.color = color;
+    b.style.background = color;
+    b.setAttribute('aria-label',['Blue','Purple','Pink','Red','Orange','Green','Teal','Slate'][i]);
+    b.onclick = ()=>customize({color});
+    pid('colors').append(b);
+  });
+  function cycleBadge(d) {
+    const i = badges.indexOf(avatar(pid('profileList').value).badge);
+    customize({badge:badges[(i+d+badges.length)%badges.length]});
+  }
+  pid('badge').onclick = ()=>cycleBadge(1);
+  function cycleDriver(d) {
+    const list = pid('profileList');
+    if (list.length>1) {
+      list.selectedIndex = (list.selectedIndex+d+list.length)%list.length;
+      showProfileData();
+    }
+    pid('profileDriver').focus();
+  }
+  pid('prevDriver').onclick = ()=>cycleDriver(-1);
+  pid('profileDriver').onclick = pid('nextDriver').onclick = ()=>cycleDriver(1);
   function showProfileData() {
     pending = null;
     const id = pid('profileList').value;
@@ -201,10 +332,15 @@
     pid('profileUse').disabled = id === profiles.id;
     pid('profileDelete').disabled = id === profiles.id || id === 'default';
     const data = profiles.stats(id);
-    pid('profileStats').textContent = `Races ${data.attempts} · Finished ${data.finishes} · Wins ${data.wins} · Podiums ${data.podiums} · Laps ${data.laps} · Overtakes ${data.overtakes}`;
+    pid('profileDisplayName').textContent = selected.name;
+    pid('driverState').textContent = (id===profiles.id?'Active':'Saved')+' / '+(pid('profileList').selectedIndex+1)+' of '+profiles.list().length;
+    paintBadge(avatar(id));
+    preview(id);
+    pid('profileStats').innerHTML = ['Races','Finished','Wins','Podiums','Laps','Overtakes'].map((label,i)=>
+      '<div>'+icon(label)+'<b>'+Number(data[['attempts','finishes','wins','podiums','laps','overtakes'][i]])+'</b>'+label+'</div>').join('');
     const best = pid('profileBests');
     best.replaceChildren();
-    const heading = document.createElement('b'); heading.textContent = 'Personal records'; best.append(heading);
+    best.scrollTop = 0;
     const split = data.history.find(r => r.mode === 'split');
     if (split) {
       const last = document.createElement('div');
@@ -214,7 +350,7 @@
       best.prepend(last);
     }
     const rows = Object.values(data.best);
-    if (!rows.length) best.append(' · No completed timed races yet.');
+    if (!rows.length) best.append('No completed timed races yet.');
     else {
       const list = document.createElement('ul');
       const format = t => window.ScudAP?.timing?.format(t) || (t / 57).toFixed(2) + 's';
@@ -227,7 +363,7 @@
     }
   }
   function refreshProfiles(selected = profiles.id) {
-    profileButton.textContent = profiles.current().name;
+    headerDriver();
     pid('profileList').replaceChildren(...profiles.list().map(p => {
       const o = document.createElement('option'); o.value = p.id; o.textContent = p.name + (p.id === profiles.id ? ' (active)' : ''); return o;
     }));
@@ -240,18 +376,26 @@
     clearTimeout(idle);
     refreshProfiles();
     profileDialog.showModal();
-    pid('profileList').focus();
+    pid('profileDriver').focus();
   }
   profileButton.onclick = openProfiles;
   pid('profileList').onchange = showProfileData;
-  profileDialog.onclose = () => { pending = null; if (visible()) { resetIdle(); profileButton.focus(); } };
+  profileDialog.onclose = () => { stopPreview?.(); stopPreview = null; pending = null; if (visible()) { resetIdle(); profileButton.focus(); } };
   pid('profileBack').onclick = () => profileDialog.close();
   function perform(fn) {
     try { fn(); } catch (error) { profileMsg(error.message); }
   }
   pid('profileCreate').onclick = () => perform(() => {
-    const created = profiles.create(pid('profileName').value);
+    let name = pid('profileName').value;
+    const names = profiles.list().map(p=>p.name.toLowerCase());
+    if (name === pid('profileDisplayName').textContent) {
+      let n = 2;
+      while (names.includes('driver '+n)) n++;
+      name = 'Driver '+n;
+    }
+    const created = profiles.create(name);
     refreshProfiles(created.id);
+    pid('profileDriver').focus();
     profileMsg('Profile created. Choose Switch to load it.');
   });
   pid('profileRename').onclick = () => perform(() => {
@@ -284,25 +428,41 @@
       await shell.arcade.deleteCabinets(target);
       profiles.remove(target);
       refreshProfiles();
+      pid('profileDriver').focus();
       profileMsg('Profile deleted.');
     } catch (error) { profileMsg(error.message); pid('profileDelete').disabled = false; }
   };
   pid('profileName').oninput = () => { pending = null; };
   shell.profileAction = profileAction;
   function profileAction(key) {
-    if (key === 'back') { profileDialog.close(); return; }
+    if (key === 'back') return profileDialog.close();
+    if (key === 'prev' || key === 'next') return cycleDriver(key==='prev'?-1:1);
     const focus = root.activeElement;
     if (key === 'select') {
-      if (focus === pid('profileList')) {
-        const target = pid('profileList');
-        target.selectedIndex = (target.selectedIndex + 1) % target.options.length;
-        showProfileData();
-      } else if (focus?.tagName === 'BUTTON') focus.click();
+      if (focus === pid('profileName')) focus.select();
+      else if (focus?.tagName === 'BUTTON') focus.click();
       return;
     }
-    const nodes = Array.from(profileDialog.querySelectorAll('select, input, button:not(:disabled)'));
-    const i = nodes.indexOf(focus);
-    nodes[(i + key + nodes.length) % nodes.length]?.focus();
+    const horizontal = key==='left' || key==='right';
+    const d = key==='left' || key===-1 ? -1 : 1;
+    if (horizontal) {
+      if (pid('profileDriver').parentNode.contains(focus)) return cycleDriver(d);
+      if (focus===pid('badge')) return cycleBadge(d);
+      if (pid('colors').contains(focus)) {
+        const buttons = [...pid('colors').children];
+        const target = buttons[(buttons.indexOf(focus)+d+buttons.length)%buttons.length];
+        target.focus();
+        return target.click();
+      }
+      if (focus===pid('profileBests')) {
+        focus.scrollBy(0,d*focus.clientHeight*.85);
+        return;
+      }
+    }
+    const nodes = ['profileDriver' /* driver carousel */,'badge',pid('colors').querySelector('[aria-pressed=true]'),'profileName','profileRename',
+      'spin','profileBests','profileUse','profileCreate','profileDelete','profileBack']
+      .map(n=>typeof n==='string'?pid(n):n).filter(n=>!n.disabled);
+    nodes[(nodes.indexOf(focus)+d+nodes.length)%nodes.length].focus();
   }
   function action(key) {
     if (profileDialog.open) return profileAction(key);
@@ -325,7 +485,12 @@
     if (profileDialog.open) {
       e.stopImmediatePropagation();
       if (e.code === 'Escape') { e.preventDefault(); profileDialog.close(); }
-      return; // Browser-native form and text editing.
+      const dir = {ArrowDown:1,ArrowUp:-1,ArrowLeft:'left',ArrowRight:'right'}[e.code];
+      if (dir && !(root.activeElement===pid('profileName') && typeof dir==='string')) {
+        e.preventDefault();
+        profileAction(dir);
+      }
+      return;
     }
     if (!visible() || e.altKey || e.ctrlKey || e.metaKey) return;
     const key = {ArrowDown:1,ArrowUp:-1,ArrowLeft:-1,ArrowRight:1,Escape:'back',
@@ -340,14 +505,20 @@
     else action(key);
   }, true);
 
+  // Ignore idle controllers plugged in ahead of the one navigating the menu.
+  shell.menuPad = () => Array.from(navigator.getGamepads?.() || []).find(p =>
+    p?.connected && ([0,1,3,4,5,9,12,13,14,15].some(i=>p.buttons[i]?.pressed) ||
+      Math.abs(p.axes[0])>.65 || Math.abs(p.axes[1])>.65));
   function poll() {
     if (!visible()) return;
-    const pad = Array.from(navigator.getGamepads?.() || []).find(p => p?.connected);
+    const pad = shell.menuPad();
     const pressed = i => pad?.buttons[i]?.pressed;
     const axis = pad?.axes[1] || 0;
-    const key = pressed(3) ? 'profiles' : pressed(0) || pressed(9) ? 'select' : pressed(1) ? 'back' :
-      pressed(12) || axis < -.65 ? -1 : pressed(13) || axis > .65 ? 1 : null;
-    if (key && previous === null) {
+    const x = pad?.axes[0] || 0;
+    const side = pressed(14)||x<-.65?'left':pressed(15)||x>.65?'right':null;
+    const key = profileDialog.open && pressed(4) ? 'prev' : profileDialog.open && pressed(5) ? 'next' : pressed(3) ? 'profiles' : pressed(0) || pressed(9) ? 'select' : pressed(1) ? 'back' :
+      pressed(12) || axis < -.65 ? -1 : pressed(13) || axis > .65 ? 1 : profileDialog.open ? side : side==='right' && !dialog.open ? 'profiles' : null;
+    if (key && (previous === null || (previous === undefined && key === 'profiles'))) {
       hints(/sony|dualshock|dualsense|playstation|054c/i.test(pad.id) ? 'sony' : 'pad');
       if (key === 'profiles') { if (!dialog.open && !profileDialog.open) openProfiles(); }
       else action(key);
@@ -362,7 +533,7 @@
     previous = undefined; // Require release of Start before accepting another press.
     hints(source || (matchMedia('(pointer:coarse)').matches ? 'touch' : 'keyboard'));
     change.hidden = pausedRace;
-    if (profiles) profileButton.textContent = profiles.current().name;
+    if (profiles) headerDriver();
     back.textContent = pausedRace ? 'RESUME' : 'BACK';
     select(index);
     frame = requestAnimationFrame(poll);
