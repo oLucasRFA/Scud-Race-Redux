@@ -173,9 +173,8 @@
         renderer.drsEnabled=true;
         renderer.device.lost.then(info=>error(Error(info.message||'GPU unavailable.')));
       }
-      for(const [i,seat] of seats.entries()) {
-        if(closed) return;
-        notify('Preparing cabinet '+(i+1)+' / '+seats.length);
+      async function prepare(i) {
+        const seat=seats[i];
         const host=new EngineHost({link:links[i],
           input:controller(seat,keys,root.ScudReduxRace.createLaunch(),error)});
         hosts.push(host);
@@ -193,6 +192,16 @@
         if(closed) return;
         seat.ram=host.ramPtr;
         host.worker.addEventListener('message',({data})=>{if(data.t==='ram') seat.ram=data.ram;});
+        return host;
+      }
+      // While a cabinet imports the ROM, prepare the next worker and its
+      // GPU pipelines. Register each host immediately so stop() owns it.
+      let pending=prepare(0);
+      for(const [i,seat] of seats.entries()) {
+        notify('Preparing cabinet '+(i+1)+' / '+seats.length);
+        const host=await pending;
+        if(closed) return;
+        if(i+1<seats.length) pending=prepare(i+1).catch(error);
         if(!(await host.importROM(bytes)).ok) throw Error('Could not load the race ROM.');
         if(closed) return;
         await host.writeFile('/save/split.bin',makeBackup(null,{link:i?2:1,car:i+1}));
