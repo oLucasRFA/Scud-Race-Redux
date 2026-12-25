@@ -224,7 +224,10 @@
       notify('Synchronizing cabinets');
       for(const [i,host] of hosts.entries()) {
         seats[i].updated=performance.now();
-        host.start({M3_BACKUP:'/save/split.bin',DAYTO_CENTRAL_FIELD_US:'17385',
+        // P1 owns the only audio output. Do not emulate a sound board or
+        // schedule a mixer thread for each silent cabinet.
+        host.start({...(i?{M3_NO_SOUND:'1',M3_SOUND_THREAD:'0'}:{}),
+          M3_BACKUP:'/save/split.bin',DAYTO_CENTRAL_FIELD_US:'17385',
           DAYTO_CENTRAL_NAME:'web',DAYTO_CENTRAL_NODES:String(seats.length),
           DAYTO_CENTRAL_NODE:String(i),DAYTO_CENTRAL_DELAY:'2',DAYTO_CENTRAL_TIMEOUT_MS:'8000',
           DAYTO_CENTRAL_ASYNC:'0',DAYTO_WEB_INTERP:'0'});
