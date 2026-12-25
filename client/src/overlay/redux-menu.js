@@ -205,6 +205,14 @@
     const best = pid('profileBests');
     best.replaceChildren();
     const heading = document.createElement('b'); heading.textContent = 'Personal records'; best.append(heading);
+    const split = data.history.find(r => r.mode === 'split');
+    if (split) {
+      const last = document.createElement('div');
+      const time = split.raceTicks && window.ScudAP?.timing ? ' · ' + window.ScudAP.timing.format(split.raceTicks) : '';
+      last.textContent = 'Last Split Screen · ' + split.variant + ' · ' + split.car + ' · ' +
+        (split.position ? '#' + split.position : 'DNF') + time + ' · ' + (split.laps ?? '—') + (split.laps === 1 ? ' lap' : ' laps');
+      best.prepend(last);
+    }
     const rows = Object.values(data.best);
     if (!rows.length) best.append(' · No completed timed races yet.');
     else {

@@ -281,6 +281,20 @@
       hints.textContent=gas+' Gas   •   '+brake+' Brake   •   '+shift+' Shift   •   '+
         (s.kind==='keyboard'?'Esc':s.kind==='sony'?'Options':'Start')+' Pause   •   Hold '+quit+' to exit';
       s.panel.replaceChildren(s.canvas,tag,label,hints);
+      s.onResult=(race,saved)=>{
+        if(exiting||!s.panel) return;
+        const bar=document.createElement('div');
+        bar.className='sp-result';
+        bar.setAttribute('role','status');
+        const place=document.createElement('b'),detail=document.createElement('span'),state=document.createElement('small');
+        place.textContent=race.position?'#'+race.position:'DNF';
+        const time=race.raceTicks?window.ScudAP.timing.format(race.raceTicks)+'  •  ':'';
+        detail.textContent=time+race.laps+(race.laps===1?' lap':' laps')+'  •  '+race.overtakes+(race.overtakes===1?' pass':' passes');
+        state.textContent=!s.profile?'GUEST':saved?'SAVED':'SAVE FAILED';
+        if(s.profile&&!saved) state.className='failed';
+        bar.append(place,detail,state);
+        s.panel.insertBefore(bar,label);
+      };
     }
     status('Starting • Hold Back / Esc to exit');
     const tv=$('.sp-tv');

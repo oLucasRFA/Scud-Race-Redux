@@ -82,6 +82,12 @@
 .sp-status[hidden]+.sp-drive {display:none}
 .sp-seat.racing .sp-tag {max-width:30%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sp-seat.sp-external,.sp-external * {box-sizing:border-box}
+.sp-result {position:absolute;bottom:0;left:0;right:0;display:flex;align-items:center;gap:.7em;
+  background:var(--blue);border-top:2px solid var(--driver);font-size:clamp(9px,min(3cqw,5cqh),24px)}
+.sp-result b {font-size:1.1em;padding:.46em .7em;background:var(--gold);color:#061738;font-style:italic;white-space:nowrap}
+.sp-result span {font-variant-numeric:tabular-nums}
+.sp-result small {margin-left:auto;padding-right:.8em;color:var(--driver)}
+.sp-result .failed {color:#ffbe89}
 .sp-pause {position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:3cqh;
   background:linear-gradient(115deg,#051634ec,#092a5cce);font-size:clamp(10px,min(3.8cqw,6cqh),32px)}
 .sp-pause>b {font-size:1.45em;font-style:italic;letter-spacing:.05em;margin-bottom:.2em}
