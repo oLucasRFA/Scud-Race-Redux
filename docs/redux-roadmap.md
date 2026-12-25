@@ -80,7 +80,7 @@ Sinalizar as opções em desenvolvimento e manter todos os caminhos de configura
 | 3. Archipelago | Conexão, preparação de corrida, progressão e retorno ao menu. | Testar com um slot restrito, desconectar, reconectar e confirmar que uma corrida livre não altera o progresso. |
 | 4. Replays | Gravação automática, biblioteca, reprodução, importação, exportação e exclusão implementadas. | Reabrir o aplicativo e reproduzir uma prova completa. Importar em outra instalação compatível e comparar voltas, tempo e resultado. |
 | 5. Ghost Battle | Seleção e importação de Time Lap, fantasma 3D, parciais e revanche implementados. | Comparar o fantasma ao replay de origem em pontos conhecidos e na chegada. Verificar que ele não interfere em posição, física ou checks. |
-| 6. Multi Player | Seletor, lobby privado, LAN no desktop e Split Screen para 2–4 pilotos implementados. | Validar a sessão online antes de testar dois aparelhos na mesma rede e dois controles independentes na mesma máquina. |
+| 6. Multi Player | Seletor, lobby privado, LAN no desktop e Split Screen para 2–4 pilotos implementados. | Dois controles e monitores validados no Windows. Testar quatro controles físicos e a conexão entre aparelhos. |
 | 7. Grand Prix | Vários campeonatos, com calendários próprios, pontuação e classificação. | Completar dois calendários sem misturar progresso e retomar uma etapa sem duplicar pontos. |
 
 ### Corrida, perfil e pintura
@@ -114,7 +114,9 @@ Cada perfil possui garagem, cinco pinturas por GT, estatísticas, configuraçõe
 
 Cada participante confirma um perfil exclusivo ou convidado, configura Use GT Studio e pode editar as quatro pinturas na própria área. Voltar cancela a preparação de todos. Todos em Ready iniciam gabinetes ligados localmente em sincronia, com áudio de P1. Durante a corrida, o Start de qualquer controle ou Esc pausa todos os gabinetes. O menu oferece retomar ou confirmar a saída do grupo. Segurar Back ou Esc encerra a sessão. Gravação de replays simultâneos e remapeamento individual de controles ficam pendentes.
 
-Testes locais com ROM e controles simulados chegaram à corrida com dois, três e quatro gabinetes. No Windows, uma corrida com dois controles físicos e dois monitores estendidos confirmou imagem independente e áudio de P1, com uma breve queda de quadros no início. Testes com controles simulados confirmaram a pausa compartilhada em duas janelas e com quatro pilotos. Ainda faltam validar os resultados completos por perfil, quatro controles físicos e o desempenho sustentado no Windows e no Android. O teste de navegador acelera a simulação e desenha apenas parte dos quadros.
+Testes locais com ROM e controles simulados chegaram à corrida com dois, três e quatro gabinetes. No Windows, uma corrida com dois controles físicos e dois monitores estendidos confirmou imagem independente e áudio de P1, com uma breve queda de quadros no início. Testes com controles simulados confirmaram a pausa compartilhada em duas janelas e com quatro pilotos. Uma corrida no Super Beginner com dois perfis e tempo extra de teste confirmou seis voltas, vitória e melhor tempo para a Ferrari. O Porsche registrou cinco voltas e uma tentativa sem chegada. Os dois históricos permaneceram separados após recarregar. A validação de quatro controles físicos e os testes prolongados de desempenho no Windows e no Android continuam pendentes.
+
+Para repetir a validação, sirva os arquivos Android atualizados em localhost na porta 47811 e execute `node tools/test-split-rom.js CAMINHO_DO_ZIP 2 --results` em `client` com Playwright e Chromium. O teste usa perfis descartáveis, controles simulados e tempo extra no contador regressivo. A ROM calcula as voltas, os tempos e a classificação. O teste de navegador acelera a simulação e desenha apenas parte dos quadros, por isso não mede FPS.
 
 ### Grand Prix
 
