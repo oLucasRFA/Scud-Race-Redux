@@ -291,7 +291,7 @@
       tv.replaceChildren(canvas,label);
       const ctx=canvas.getContext('2d',{alpha:false});
       const since=performance.now();
-      let last=0;
+      let last=0,shown=-1;
       mirror=s=>{
         const now=performance.now(),i=Math.floor((now-since)/7000)%3;
         if(s!==game.seats[i]||now-last<33) return;
@@ -300,7 +300,10 @@
         const h=Math.round(800*height/width);
         if(h>0&&h<4096&&canvas.height!==h) canvas.height=h;
         ctx.drawImage(s.canvas,0,0,canvas.width,canvas.height);
-        label.textContent='LIVE TV   /   P'+(i+1)+'   '+name(s);
+        if(shown!==i) {
+          label.textContent='LIVE TV   /   P'+(i+1)+'   '+name(s);
+          shown=i;
+        }
       };
     }
     session=split.race.session(game.seats,keys,status,error=>{

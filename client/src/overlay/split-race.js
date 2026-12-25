@@ -109,9 +109,20 @@
       ]);
       if(closed) return;
       audio=await shell.arcade.splitAudio();
+      if(closed) return;
       const links=seats.map(()=>new CentralLinkNet());
       connect(links);
-      // Import sequentially to avoid four simultaneous ROM decompressions.
+      // Overlap shader preparation with worker startup. Limit peak memory
+      // by importing just one ROM at a time, sharing its read-only bytes.
+      const bytes=new Uint8Array(zip);
+      async function prepareRenderer(host,seat) {
+        const renderer=await Daytona2Renderer.create(seat.canvas,'/shaders/');
+        if(closed) {renderer.device.destroy();return;}
+        host.renderer=renderer;
+        renderer.splitGarage=seat.garage;
+        renderer.drsEnabled=true;
+        renderer.device.lost.then(info=>error(Error(info.message||'GPU unavailable.')));
+      }
       for(const [i,seat] of seats.entries()) {
         if(closed) return;
         notify('Preparing cabinet '+(i+1)+' / '+seats.length);
@@ -128,23 +139,18 @@
           else release();
         };
         host.onError=(_,reason)=>error(reason);
-        await host.load();
+        await Promise.all([host.load(),prepareRenderer(host,seat)]);
         if(closed) return;
         seat.ram=host.ramPtr;
         host.worker.addEventListener('message',({data})=>{if(data.t==='ram') seat.ram=data.ram;});
-        if(!(await host.importROM(new Uint8Array(zip))).ok) throw Error('Could not load the race ROM.');
+        if(!(await host.importROM(bytes)).ok) throw Error('Could not load the race ROM.');
         if(closed) return;
         await host.writeFile('/save/split.bin',makeBackup(null,{link:i?2:1,car:i+1}));
         if(closed) return;
-        const renderer=await Daytona2Renderer.create(seat.canvas,'/shaders/');
-        if(closed) {renderer.device.destroy();return;}
-        host.renderer=renderer;
-        renderer.splitGarage=seat.garage;
-        renderer.drsEnabled=true;
-        renderer.device.lost.then(info=>error(Error(info.message||'GPU unavailable.')));
+        let ring;
         host.onField=()=>{
           if(host.reduxWarmup&&host.audioPtr) {
-            const ring=new Int32Array(host.memory.buffer,host.audioPtr,2);
+            if(ring?.buffer!==host.memory.buffer) ring=new Int32Array(host.memory.buffer,host.audioPtr,2);
             Atomics.store(ring,1,Atomics.load(ring,0));
           }
           if(host.reduxWarmup&&seat.phase===17) {
@@ -160,7 +166,7 @@
         };
         if(mirror) {
           const draw=host.draw.bind(host);
-          host.draw=t=>{draw(t);mirror(seat);};
+          host.draw=t=>{draw(t);if(!host.reduxWarmup) mirror(seat);};
         }
       }
       if(closed) return;
@@ -170,7 +176,7 @@
         host.start({M3_BACKUP:'/save/split.bin',DAYTO_CENTRAL_FIELD_US:'17385',
           DAYTO_CENTRAL_NAME:'web',DAYTO_CENTRAL_NODES:String(seats.length),
           DAYTO_CENTRAL_NODE:String(i),DAYTO_CENTRAL_DELAY:'2',DAYTO_CENTRAL_TIMEOUT_MS:'8000',
-          DAYTO_CENTRAL_ASYNC:'0',DAYTO_WEB_INTERP:'1'});
+          DAYTO_CENTRAL_ASYNC:'0',DAYTO_WEB_INTERP:'0'});
       }
       watch=setInterval(()=>{
         if(paused) return;
