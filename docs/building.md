@@ -64,9 +64,9 @@ unset for visual checks. The studio test checks all four vehicles, rotation,
 reflection coordinates, paint codes, saved slots and cabinet isolation.
 Keep ROMs and local profile data out of Git and CI.
 
-Pushes to `scud-race-redux` build the APK and portable Windows client.
-A manual **Build** run on that branch or a commit containing
-`[android-smoke]` also installs the APK on a disposable Android emulator.
+In **Actions → Build → Run workflow**, select `scud-race-redux` and start the run.
+This runs validation, builds the APK and portable Windows client, and installs
+the APK on a disposable Android emulator.
 The test checks cold launch and resume with the launcher locked to portrait.
 This native test does not upload a ROM or exercise a physical gyro.
 
@@ -170,10 +170,9 @@ git tag -a v1.6.0 -m "Scud Race Plus × Archipelago v1.6.0"
 git push origin v1.6.0
 \`\`\`
 
-The workflow runs checks on normal pushes to \`main\`, but the **Publish the
-release** job is intentionally skipped for those runs. It runs only when a tag
-matching \`v*\` is pushed. That tag push starts a new workflow run; after the
-APWorld tests, client checks and Windows build all pass, the job creates a
+For revisions with the manual workflow, dispatch the build on the tag using
+`gh workflow run build.yml --ref v1.6.0`. Only a `v*` tag enables the
+**Publish the release** job. After checks and builds pass, it creates a
 GitHub Release **draft** and uploads three assets: \`scudrace.apworld\`, the portable Windows
 \`.exe\` and the Android debug APK. Review the generated notes and all three
 assets in the draft, then publish it from GitHub when you are ready. The APK is
