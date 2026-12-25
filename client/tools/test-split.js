@@ -59,6 +59,32 @@ l.seats.forEach((s,i)=>{s.view='options';assert.equal(l.ready(s),i===2);});
 assert.equal(l.stage,'race');
 assert.equal(l.ready(l.seats[0]),false);
 console.log('Split layouts, device ownership, profiles, global back and ready barrier passed.');
+const {EventEmitter}=require('node:events');
+const {installDisplays}=require('../src/split-displays');
+function fakeWindow() {
+  const win=new EventEmitter();
+  win.webContents=Object.assign(new EventEmitter(),{
+    setWindowOpenHandler(fn){this.open=fn;},getURL:()=> 'http://127.0.0.1:47811/'
+  });
+  return Object.assign(win,{getBounds:()=>({}),setBounds(b){this.bounds=b;},showInactive(){this.shown=true;},
+    isDestroyed(){return this.closed;},destroy(){this.closed=true;this.emit('closed');}});
+}
+const displays=[{id:1,bounds:{x:-1280}},{id:2,bounds:{x:0}}];
+const screens=Object.assign(new EventEmitter(),{getAllDisplays:()=>displays,getDisplayMatching:()=>displays[1]});
+const main=fakeWindow(),aux=fakeWindow();
+const list=installDisplays(main,screens,'http://127.0.0.1:47811',{});
+assert.deepEqual(list().map(d=>d.id),[2,1]);
+const request={url:'about:blank',frameName:'redux-display-1'};
+assert.equal(main.webContents.open({...request,frameName:'redux-display-2'}).action,'deny');
+assert.equal(main.webContents.open(request).action,'allow');
+main.webContents.emit('did-create-window',aux,request);
+assert.ok(aux.shown);
+assert.equal(aux.bounds.x,-1280);
+assert.equal(main.webContents.open(request).action,'deny');
+screens.emit('display-removed',{},displays[0]);
+assert.ok(aux.closed);
+main.destroy();
+assert.equal(screens.listenerCount('display-removed'),0);
 const {connect,controller}=require('../src/overlay/split-race');
 const {createLaunch}=require('../src/overlay/redux-race');
 const h=new Uint8Array(2<<20);

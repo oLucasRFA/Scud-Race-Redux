@@ -482,6 +482,12 @@ function resetMotion() {
   stopMotion = null;
 }
 const lan = require('./lan').createLan();
+let listDisplays;
+require('electron').ipcMain.handle?.('redux-displays',event=>{
+  if (event.sender!==mainWindow?.webContents || event.senderFrame!==event.sender.mainFrame ||
+      new URL(event.senderFrame.url).origin!==ORIGIN) throw Error('Invalid display source.');
+  return listDisplays();
+});
 require('electron').ipcMain.handle?.('redux-lan', (event,op,data) => {
   if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame ||
       new URL(event.senderFrame.url).origin !== ORIGIN) throw Error('Invalid LAN source.');
@@ -543,11 +549,7 @@ function createWindow() {
   });
   configureHidPermissions();
 
-  // External links open in the default browser; everything local stays in the window.
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (!url.startsWith(ORIGIN)) shell.openExternal(url);
-    return { action: 'deny' };
-  });
+  listDisplays = require('./split-displays').installDisplays(mainWindow,require('electron').screen,ORIGIN,shell);
   mainWindow.webContents.on('will-navigate', (e, url) => {
     if (!url.startsWith(ORIGIN)) {
       e.preventDefault();
