@@ -43,25 +43,64 @@
       if(gear) heap[p+2]|=16<<(gear-1);
     }};
   }
-  function recordResult(seat,heap) {
-    if(!seat.profile||!seat.ram||seat.saved) return;
-    const read=offset=>heap[seat.ram+offset];
-    if(seat.phase===21&&!seat.race) {
-      const course=read(0x10faa4),car=read(0x104f47);
-      seat.race={mode:'split',raceMode:'standard',id:crypto.randomUUID(),
-        variant:root.ScudReduxRace.COURSES.find(([id])=>id===course)?.[1],
-        car:root.ScudReduxRace.CARS.find(([id])=>id===car)?.[1],
-        transmission:read(0x104f46)?'Manual':'Automatic'};
+  // Read only this cabinet's RAM at the field boundary, before the worker
+  // is released. A time-out also writes a rank, including during link sync.
+  function results(seat,profiles,rules,timing) {
+    const profile=seat.profile;
+    let race,lastRank,rank,stable=0,done=false;
+    function save(position) {
+      done=true;
+      const result={...race,position,date:Date.now()};
+      let saved=false;
+      if(profile) {
+        try {saved=profiles.record(profile,result);}
+        catch(error) {console.warn('[Split] Result unavailable',error);}
+      }
+      seat.onResult?.(result,saved);
     }
-    if(!seat.race||![22,23,26].includes(seat.phase)) return;
-    const pos=read(1069660)+1;
-    seat.stable=seat.last===pos?seat.stable+1:1;
-    seat.last=pos;
-    if(seat.phase!==26&&seat.stable<8) return;
-    seat.saved=true;
-    const position=seat.phase===26||pos>40?null:pos;
-    try {root.ScudReduxProfiles.record(seat.profile,{...seat.race,date:Date.now(),position});}
-    catch(error){console.warn('[Split] Result unavailable',error);}
+    function field(heap) {
+      const base=seat.ram;
+      if(done||!base||base+0x1812d4>=heap.length) return;
+      const phase=heap[base+0x104004];
+      if(phase===21) {
+        if(!race) {
+          const variant=rules.COURSES.find(([id])=>id===heap[base+0x10faa4])?.[1];
+          const car=rules.CARS.find(([id])=>id===heap[base+0x104f47])?.[1];
+          const transmission=['Automatic','Manual'][heap[base+0x104f46]];
+          if(!variant||!car||!transmission) return;
+          race={mode:'split',raceMode:'standard',id:crypto.randomUUID(),
+            variant,car,transmission,laps:0,overtakes:0};
+        }
+        const live=heap[base+0x1812d4];
+        if(live<40) {
+          if(lastRank>live) race.overtakes+=lastRank-live;
+          lastRank=live;
+        }
+      }
+      if(!race) return;
+      if(phase===21||phase===22||phase===23) {
+        const laps=heap[base+0x181298];
+        if(laps<=6) race.laps=Math.max(race.laps,laps);
+      }
+      if(phase===22||phase===23) {
+        const place=heap[base+0x10525c]+1;
+        stable=place===rank?stable+1:1;
+        rank=place;
+        if(!race.raceTicks) {
+          const view=new DataView(heap.buffer,heap.byteOffset+base);
+          const clock=timing?.readClock((off,type)=>type==='u8'?view.getUint8(off):view.getUint32(off));
+          if(clock) Object.assign(race,clock);
+        }
+        if(rank<=40&&stable>=8&&(race.raceTicks||stable>=90)) save(rank);
+      } else if(stable) flush();
+      else if(phase===26||phase===27) save(null);
+    }
+    function flush() {
+      // A confirmed finish can outlive a short result screen. Never turn
+      // an interrupted race or a time-up rank into a finish.
+      if(!done&&stable&&rank<=40) save(rank);
+    }
+    return {field,flush};
   }
   // Build every cabinet before releasing the first worker. The arcade link
   // owns the countdown, race clock and course selection.
@@ -90,6 +129,7 @@
       if(paused) audio?.setMuted(muted);
       closed=true;
       clearInterval(watch);
+      for(const seat of seats) seat.results?.flush();
       for(const host of hosts) {
         host.link.disconnect();
         if(host.ctl) host.stop(); else host.worker?.terminate();
@@ -147,6 +187,7 @@
         if(closed) return;
         await host.writeFile('/save/split.bin',makeBackup(null,{link:i?2:1,car:i+1}));
         if(closed) return;
+        seat.results=results(seat,root.ScudReduxProfiles,root.ScudReduxRace,root.ScudAP.timing);
         let ring;
         host.onField=()=>{
           if(host.reduxWarmup&&host.audioPtr) {
@@ -162,7 +203,7 @@
             }
           }
           seat.updated=performance.now();
-          recordResult(seat,host.heap());
+          seat.results.field(host.heap());
         };
         if(mirror) {
           const draw=host.draw.bind(host);
@@ -186,7 +227,7 @@
     }
     return {start:()=>start().catch(error),stop,pause,get paused(){return paused;}};
   }
-  const api={connect,controller,session};
+  const api={connect,controller,results,session};
   if(typeof module!=='undefined') module.exports=api;
   else root.ScudSplit.race=api;
 })(globalThis);

@@ -85,7 +85,71 @@ screens.emit('display-removed',{},displays[0]);
 assert.ok(aux.closed);
 main.destroy();
 assert.equal(screens.listenerCount('display-removed'),0);
-const {connect,controller}=require('../src/overlay/split-race');
+const {connect,controller,results}=require('../src/overlay/split-race');
+const rules=require('../src/overlay/redux-race');
+const timing=require('../src/overlay/timing');
+function driver(profile,car,store=profiles) {
+  const ram=256,heap=new Uint8Array(2<<20),view=new DataView(heap.buffer,ram);
+  const reports=[];
+  const tracker=results({ram,profile,onResult:(result,saved)=>reports.push({result,saved})},store,rules,timing);
+  view.setUint8(0x10faa4,4);
+  view.setUint8(0x104f47,car);
+  view.setUint8(0x104f46,Number(car===6));
+  function field(phase,live,lap,rank=0,times=[]) {
+    view.setUint8(0x104004,phase);
+    view.setUint8(0x1812d4,live);
+    view.setUint8(0x181298,lap);
+    view.setUint8(0x10525c,rank);
+    times.forEach((ticks,i)=>view.setUint32(0x105284+4*i,ticks));
+    view.setUint32(0x10400c,times.reduce((sum,t)=>sum+t,0));
+    tracker.field(heap);
+  }
+  return {field,reports,flush:tracker.flush};
+}
+const first=driver(second.id,4), other=driver('default',6), guest=driver(null,4);
+for(const d of [first,other,guest]) d.field(21,39,0);
+first.field(21,36,1);
+first.field(21,38,1);
+first.field(21,37,1);
+other.field(21,38,1);
+first.field(22,37,2,1);
+for(let i=0;i<12;i++) {
+  first.field(23,39,2,0,[2300,2100]);
+  guest.field(22,39,1,1,[4500]);
+}
+other.field(30,39,0);
+other.field(31,39,0);
+assert.equal(other.reports.length,0);
+other.field(27,39,0,0);
+for(const d of [first,other,guest]) {
+  d.field(26,39,0);
+  d.flush();
+  assert.equal(d.reports.length,1);
+}
+assert.equal(guest.reports[0].saved,false);
+const loaded=createProfiles({getItem:k=>data.get(k)??null});
+const win=loaded.stats(second.id),timeout=loaded.stats('default');
+assert.deepEqual([win.attempts,win.finishes,win.wins,win.podiums,win.laps,win.overtakes],[1,1,1,1,2,4]);
+assert.deepEqual([timeout.attempts,timeout.finishes,timeout.wins,timeout.podiums,timeout.laps,timeout.overtakes],[1,0,0,0,1,1]);
+assert.equal(win.history[0].car,'Porsche 911 GT2');
+assert.equal(timeout.history[0].car,'Ferrari F40');
+assert.equal(timeout.history[0].transmission,'Manual');
+assert.equal(timeout.history[0].position,null);
+assert.equal(Object.values(win.best)[0].lap,2100);
+assert.equal(Object.values(win.best)[0].race.raceTicks,4400);
+assert.deepEqual(timeout.best,{});
+assert.notEqual(win.history[0].id,timeout.history[0].id);
+const retired=driver('default',4);
+retired.field(21,2,1);
+retired.flush();
+assert.equal(retired.reports.length,0);
+const short=driver('default',4,{record:()=>false});
+short.field(21,0,0);
+short.field(22,1,1,1,[1200]);
+short.flush();
+assert.equal(short.reports[0].result.position,2);
+assert.equal(short.reports[0].saved,false);
+console.log('Split finish, timing, timeout, profile isolation and guest results passed.');
 const {createLaunch}=require('../src/overlay/redux-race');
 const h=new Uint8Array(2<<20);
 const input=controller({device:'keys',ram:100},new Set(['ArrowLeft','ArrowUp','KeyE']),createLaunch(),assert.fail);
