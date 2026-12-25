@@ -125,3 +125,15 @@ dialog button+button{margin-left:1em;background:#d6e7ff}
 #profiles #profileUse:enabled{background:#ffa426;color:#091933}
 @media(max-width:760px){.driverGrid{grid-template-columns:48% 1fr;gap:1em}#profiles{padding:1em}#colors{gap:3px}}
 @media(max-width:620px){.driverGrid{display:block}.showroom{margin-top:1em}.bay{min-height:19em}.driverBar span{display:none}.profile-actions{flex-wrap:wrap}.profile-actions button{flex-basis:40%}}
+@media(min-width:621px) and (max-height:500px){
+  #profiles{padding:.65em 1.2em}
+  #profiles h2{font-size:1.4em}
+  .driverBar,.badgeRow,.bay{margin-bottom:.55em}
+  #profiles .driverPicker button{height:2.5em}
+  #profileStats{margin:.65em 0}
+  #profileStats div{padding:.45em .7em}
+  .nameRow,.badgeRow{margin-top:.3em}
+  #profileStatus{margin:.55em 0}
+  #profileBests{height:5.7em}
+  .bay{min-height:12em}
+}

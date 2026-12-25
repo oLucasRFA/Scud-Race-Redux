@@ -432,6 +432,12 @@
       profileMsg('Profile deleted.');
     } catch (error) { profileMsg(error.message); pid('profileDelete').disabled = false; }
   };
+  profileDialog.addEventListener('focusin', () => {
+    if (pending) {
+      pending = null;
+      profileMsg('Confirmation canceled');
+    }
+  });
   pid('profileName').oninput = () => { pending = null; };
   shell.profileAction = profileAction;
   function profileAction(key) {
@@ -459,7 +465,7 @@
         return;
       }
     }
-    const nodes = ['profileDriver' /* driver carousel */,'badge',pid('colors').querySelector('[aria-pressed=true]'),'profileName','profileRename',
+    const nodes = ['profileDriver','badge',pid('colors').querySelector('[aria-pressed=true]'),'profileName','profileRename',
       'spin','profileBests','profileUse','profileCreate','profileDelete','profileBack']
       .map(n=>typeof n==='string'?pid(n):n).filter(n=>!n.disabled);
     nodes[(nodes.indexOf(focus)+d+nodes.length)%nodes.length].focus();
