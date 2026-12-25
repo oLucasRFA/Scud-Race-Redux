@@ -1,16 +1,24 @@
 'use strict';
 (function(root){
-  // Local connections have the same identities in both directions. In
-  // particular, the master must relay P2's records to P3 and P4, not P2.
-  function connect(links) {
-    const [master,...clients]=links;
-    master.isHost=true;
-    master.conns=clients.map((peer,i)=>{
-      const toClient={node:i+1,open:true,send:data=>peer.receive(data,peer.hostConn)};
-      peer.hostConn={open:true,send:data=>master.receive(data,toClient)};
-      return toClient;
-    });
-    links.forEach((link,i)=>link.open(links.length,i));
+  // Use the pinned transport's offsets, but a single ring shared by all
+  // local workers. Only status messages need to cross the UI thread.
+  function connect(count,layout) {
+    const shared=new SharedArrayBuffer(layout.bytes);
+    const head=new Int32Array(shared,0,layout.headWords);
+    const pub=new Int32Array(shared,layout.pub,layout.nodes);
+    Atomics.store(head,layout.OPEN,1);
+    function wake() {
+      Atomics.add(head,layout.NOTIFY,1);
+      Atomics.notify(head,layout.NOTIFY);
+    }
+    return Array.from({length:count},(_,node)=>({
+      node,shared,layout:{...layout,splitNode:node},
+      get isLinked(){return Atomics.load(head,layout.LINKED)===1;},
+      get recordCount(){return Array.from(pub,(_,i)=>i===node?0:Atomics.load(pub,i));},
+      // The worker already wrote these flags before notifying EngineHost.
+      open(){},setLinked(){},setJoined:wake,close:wake,
+      disconnect(){Atomics.store(new Int32Array(shared,layout.joined,layout.nodes),node,2);wake();}
+    }));
   }
   function controller(seat,keys,launch,fail) {
     let gear=0,previous=0;
@@ -150,8 +158,7 @@
       if(closed) return;
       audio=await shell.arcade.splitAudio();
       if(closed) return;
-      const links=seats.map(()=>new CentralLinkNet());
-      connect(links);
+      const links=connect(seats.length,new CentralLinkNet().layout);
       // Overlap shader preparation with worker startup. Limit peak memory
       // by importing just one ROM at a time, sharing its read-only bytes.
       const bytes=new Uint8Array(zip);

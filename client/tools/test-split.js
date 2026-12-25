@@ -162,21 +162,39 @@ assert.deepEqual(Array.from(h.slice(0,7)),[0,0,16,0,1,255,0]);
 (async()=>{
   const {CentralLinkNet}=await import('../game/central-link-net.js');
   for(const count of [2,3,4]) {
-    const nodes=Array.from({length:count},()=>new CentralLinkNet());
-    connect(nodes);
-    nodes.forEach((link,i)=>{
+    const {patchEngineWorker}=require('../src/engine-patch');
+    const code=patchEngineWorker(fs.readFileSync(require.resolve('../game/engine-worker.js'),'utf8'));
+    assert.ok(code.includes('if (d.layout.splitNode !== undefined) attachSplitLink(link,d.shared,d.layout);'));
+    const nodes=connect(count,new CentralLinkNet().layout);
+    const packets=[];
+    const build=vm.runInNewContext(code.slice(code.indexOf('function attachSplitLink'),code.indexOf('function attachReplayLink'))+
+      code.slice(code.indexOf('function makeLink('),code.indexOf('const daytonaHost ='))+
+      '(d=>{let link;link = makeLink(d.shared, d.layout);attachSplitLink(link,d.shared,d.layout);return link})',
+      {post:m=>packets.push(m),performance});
+    const workers=nodes.map(build);
+    workers.forEach((link,i)=>{
+      link.open(count,i);
       link.setJoined(1);
-      link.publish(42,new Uint8Array(1024).fill(i+1));
+      assert.equal(link.fetch(i,0),null);
+      link.publish(0,new Uint8Array(1024).fill(i+1));
     });
-    nodes[0].setLinked();
-    for(const link of nodes) {
+    workers[0].setLinked();
+    for(const [j,link] of workers.entries()) {
+      assert.equal(nodes[j].isLinked,true);
       assert.equal(link.linked(),true);
       for(let i=0;i<count;i++) {
         assert.equal(link.joined(i),1);
-        assert.equal(link.fetch(i,42)[0],i+1);
-        assert.equal(link.recordCount[i],i===link.node?0:1);
+        assert.equal(link.wait(i,0,0),0);
+        assert.equal(link.fetch(i,0)[1023],i+1);
+        assert.equal(nodes[j].recordCount[i],i===j?0:1);
       }
     }
+    assert.ok(!packets.some(m=>m.op==='publish'));
+    workers[0].publish(nodes[0].layout.ring,new Uint8Array(1024).fill(9));
+    assert.equal(workers[1].fetch(0,0),null);
+    assert.equal(workers[1].fetch(0,nodes[0].layout.ring)[0],9);
+    nodes[0].disconnect();
+    assert.equal(workers[1].wait(0,200,8000),1);
   }
   console.log('Split controller and 2–4 cabinet local link passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

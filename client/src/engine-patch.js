@@ -10,6 +10,7 @@
  */
 'use strict';
 
+const { attachSplitLink } = require('./split-link');
 const { attachReplayLink } = require('./replay-link');
 const NEEDLE = 'present(packet, field) {';
 
@@ -31,8 +32,11 @@ function patchEngineWorker(src) {
     console.warn('[ScudAP] engine-worker.js: present() not found; RAM pointer fix not applied');
     return src;
   }
-  return RAM_PROBE + attachReplayLink.toString() + '\n' +
-    src.replace(needle, needle + ' __scudRamProbe();').replace("} else if (d.t === 'start') {",
+  return RAM_PROBE + attachSplitLink.toString() + '\n' + attachReplayLink.toString() + '\n' +
+    src.replace(needle, needle + ' __scudRamProbe();')
+      .replace('link = makeLink(d.shared, d.layout);',
+        'link = makeLink(d.shared, d.layout); if (d.layout.splitNode !== undefined) attachSplitLink(link,d.shared,d.layout);')
+      .replace("} else if (d.t === 'start') {",
       "} else if (d.t === 'replayLink') { attachReplayLink(link,d.buffer,d.playback); } else if (d.t === 'start') {");
 }
 
