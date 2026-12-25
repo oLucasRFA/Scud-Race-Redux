@@ -52,7 +52,16 @@ MIME type. Install Playwright separately. Set `SCUDAP_PORT` to the local port
 ```sh
 node tools/test-redux-session-rom.js /path/to/your.zip
 node tools/test-gt-studio-rom.js /path/to/your.zip
+node tools/test-split-rom.js /path/to/your.zip 4
+node tools/test-split-rom.js /path/to/your.zip 2 --monitors
 ```
+
+The split test accepts 2, 3 or 4 controllers. It checks the ready barrier,
+shared Back, local paint isolation and the linked race start. Three drivers
+also exercise Live TV. Use `--monitors` for separate browser windows with
+simulated displays. It disables sound and samples GPU draws. Check physical
+controllers, display placement and full-speed performance separately.
+Run `npm run test:split` without a ROM for the lobby, link and display tests.
 
 The session test uses Android touch emulation, a simulated controller and
 real cabinet fields. It checks invalid ROM recovery, initial demonstration,
