@@ -62,7 +62,7 @@ function patchEngineHost(src) {
     .replace(/this.vsyncDraws\+\+; this.held = 0;\s*this.draw\(\);/,
       'this.held = 0; if (this.displayDue(t)) { this.vsyncDraws++; this.draw(); }')
     .replace('if (this.unpaced) { this.next = now;', 'if (!this.paused && (this.unpaced || this.reduxWarmup)) { this.next = now;')
-    .replace('start(env = {}) {', 'start(env = {}) { if (env.DAYTO_CENTRAL_NODES) window.ScudRedux?.replays?.link(this,env);')
+    .replace('start(env = {}) {', 'start(env = {}) { if (!this.split && env.DAYTO_CENTRAL_NODES) window.ScudRedux?.replays?.link(this,env);')
     // The replay indexer is the only consumer of the audio ring. The live
     // worklet would otherwise play the end of the run over the first frames.
     .replace('this.audio?.attach?.(this.memory, this.audioPtr);',
@@ -73,11 +73,13 @@ function patchEngineHost(src) {
     }`)
     .replace(INPUT_WRITE, `if (this.input) {
       this.input.write(heap, this.inputPtr);
-      window.ScudReduxRace?.filterInput?.(heap, this.inputPtr);
-      window.ScudAP?.game?.filterInput?.(heap, this.inputPtr);
-      window.ScudRedux?.replays?.field(this,heap,this.inputPtr,packet);
-      window.ScudRedux?.ghost?.field(this,heap,this.inputPtr,packet);
-      this.monitorAudio?.(heap);
+      if (!this.split) {
+        window.ScudReduxRace?.filterInput?.(heap, this.inputPtr);
+        window.ScudAP?.game?.filterInput?.(heap, this.inputPtr);
+        window.ScudRedux?.replays?.field(this,heap,this.inputPtr,packet);
+        window.ScudRedux?.ghost?.field(this,heap,this.inputPtr,packet);
+        this.monitorAudio?.(heap);
+      }
     }`);
 }
 

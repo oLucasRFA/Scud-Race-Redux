@@ -59,3 +59,34 @@ l.seats.forEach((s,i)=>{s.view='options';assert.equal(l.ready(s),i===2);});
 assert.equal(l.stage,'race');
 assert.equal(l.ready(l.seats[0]),false);
 console.log('Split layouts, device ownership, profiles, global back and ready barrier passed.');
+const {connect,controller}=require('../src/overlay/split-race');
+const {createLaunch}=require('../src/overlay/redux-race');
+const h=new Uint8Array(2<<20);
+const input=controller({device:'keys',ram:100},new Set(['ArrowLeft','ArrowUp','KeyE']),createLaunch(),assert.fail);
+h[100+0x104004]=17;
+input.write(h,0);
+assert.equal(h[5],0);
+h[100+0x104004]=21;
+input.write(h,0);
+assert.deepEqual(Array.from(h.slice(0,7)),[0,0,16,0,1,255,0]);
+(async()=>{
+  const {CentralLinkNet}=await import('../game/central-link-net.js');
+  for(const count of [2,3,4]) {
+    const nodes=Array.from({length:count},()=>new CentralLinkNet());
+    connect(nodes);
+    nodes.forEach((link,i)=>{
+      link.setJoined(1);
+      link.publish(42,new Uint8Array(1024).fill(i+1));
+    });
+    nodes[0].setLinked();
+    for(const link of nodes) {
+      assert.equal(link.linked(),true);
+      for(let i=0;i<count;i++) {
+        assert.equal(link.joined(i),1);
+        assert.equal(link.fetch(i,42)[0],i+1);
+        assert.equal(link.recordCount[i],i===link.node?0:1);
+      }
+    }
+  }
+  console.log('Split controller and 2–4 cabinet local link passed.');
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -135,6 +135,15 @@ function applyDisplay() {`);
       finishWarmup: () => { host.reduxWarmup=false; audio.setVolume(settings.volume); },
       sound: () => audio.setVolume(settings.volume),
       error: e => showError('Could not start the arcade', 'Reload to retry.', errorText(e)),
+      splitAudio: async () => {
+        host.setPaused(true);
+        controls.enabled=false;
+        await window.ScudRedux.replays?.flush();
+        try { await audio.start(); } catch {}
+        audio.setVolume(settings.volume);
+        return audio;
+      },
+      exitSplit: () => restartRedux({view:'redux-return',mode:'local'}),
       studioRenderer: () => renderer || probed,
       resume: resumeGame,
       canResume: () => started && !outOfRace && sessionKind === 'single',

@@ -1,0 +1,147 @@
+'use strict';
+(function(root){
+  // Local connections have the same identities in both directions. In
+  // particular, the master must relay P2's records to P3 and P4, not P2.
+  function connect(links) {
+    const [master,...clients]=links;
+    master.isHost=true;
+    master.conns=clients.map((peer,i)=>{
+      const toClient={node:i+1,open:true,send:data=>peer.receive(data,peer.hostConn)};
+      peer.hostConn={open:true,send:data=>master.receive(data,toClient)};
+      return toClient;
+    });
+    links.forEach((link,i)=>link.open(links.length,i));
+  }
+  function controller(seat,keys,launch,fail) {
+    let gear=0,previous=0;
+    return {write(heap,p) {
+      heap.fill(0,p,p+12);
+      heap[p+4]=128;
+      const phase=seat.ram?heap[seat.ram+0x104004]:0;
+      seat.phase=phase;
+      if(!launch.result().done) {
+        heap[p]=launch.tick({phase}).buttons;
+        if(launch.result().failed) fail(Error(launch.result().failed));
+        return;
+      }
+      const keyboard=seat.device==='keys';
+      const pad=keyboard?null:navigator.getGamepads()[seat.device];
+      if(!keyboard&&!pad?.connected) return;
+      const down=(button,key)=>keyboard?keys.has(key):!!pad.buttons[button]?.pressed;
+      const trigger=(button,key)=>keyboard?Number(keys.has(key)):pad.buttons[button]?.value||0;
+      const axis=pad?.axes[0]||0;
+      const steer=down(14,'ArrowLeft')?-1:down(15,'ArrowRight')?1:
+        Math.sign(axis)*Math.max(0,Math.abs(axis)-.14)/.86;
+      heap[p+4]=Math.round(128+127*steer);
+      heap[p+5]=Math.round(255*Math.max(trigger(7,'ArrowUp'),Number(down(0,'Space'))));
+      heap[p+6]=Math.round(255*Math.max(trigger(6,'ArrowDown'),Number(down(1,'KeyB'))));
+      const shift=Number(down(5,'KeyE'))-Number(down(4,'KeyQ'));
+      if(shift&&shift!==previous&&phase===21) gear=Math.max(1,Math.min(4,gear+shift));
+      previous=shift;
+      if(down(9,'Enter')) heap[p]|=16;
+      for(let i=0;i<4;i++) if(down([2,3,12,13][i],'Digit'+(i+1))) heap[p+2]|=1<<i;
+      if(gear) heap[p+2]|=16<<(gear-1);
+    }};
+  }
+  function recordResult(seat,heap) {
+    if(!seat.profile||!seat.ram||seat.saved) return;
+    const read=offset=>heap[seat.ram+offset];
+    if(seat.phase===21&&!seat.race) {
+      const course=read(0x10faa4),car=read(0x104f47);
+      seat.race={mode:'split',raceMode:'standard',id:crypto.randomUUID(),
+        variant:root.ScudReduxRace.COURSES.find(([id])=>id===course)?.[1],
+        car:root.ScudReduxRace.CARS.find(([id])=>id===car)?.[1],
+        transmission:read(0x104f46)?'Manual':'Automatic'};
+    }
+    if(!seat.race||![22,23,26].includes(seat.phase)) return;
+    const pos=read(1069660)+1;
+    seat.stable=seat.last===pos?seat.stable+1:1;
+    seat.last=pos;
+    if(seat.phase!==26&&seat.stable<8) return;
+    seat.saved=true;
+    const position=seat.phase===26||pos>40?null:pos;
+    try {root.ScudReduxProfiles.record(seat.profile,{...seat.race,date:Date.now(),position});}
+    catch(error){console.warn('[Split] Result unavailable',error);}
+  }
+  // Build every cabinet before releasing the first worker. The arcade link
+  // owns the countdown, race clock and course selection.
+  function session(seats,keys,notify,fail,mirror) {
+    let closed=false,watch;
+    const hosts=[];
+    function stop() {
+      if(closed) return;
+      closed=true;
+      clearInterval(watch);
+      for(const host of hosts) {
+        host.link.disconnect();
+        if(host.ctl) host.stop(); else host.worker?.terminate();
+        host.renderer?.device.destroy();
+      }
+    }
+    function error(reason) {
+      if(closed) return;
+      stop();
+      fail(reason instanceof Error?reason:Error(String(reason)));
+    }
+    async function start() {
+      const shell=root.ScudRedux;
+      const [{EngineHost},{CentralLinkNet},{Daytona2Renderer},{makeBackup},zip]=await Promise.all([
+        import('/engine-host.js'),import('/central-link-net.js'),import('/webgpu-renderer.js'),
+        import('/nvram.js'),shell.studioROM.arrayBuffer()
+      ]);
+      if(closed) return;
+      const audio=await shell.arcade.splitAudio();
+      const links=seats.map(()=>new CentralLinkNet());
+      connect(links);
+      // Import sequentially to avoid four simultaneous ROM decompressions.
+      for(const [i,seat] of seats.entries()) {
+        if(closed) return;
+        notify('Preparing cabinet '+(i+1)+' / '+seats.length);
+        const host=new EngineHost({link:links[i],audio:i===0?audio:null,
+          input:controller(seat,keys,root.ScudReduxRace.createLaunch(),error)});
+        hosts.push(host);
+        host.split=host.studio=true;
+        host.onError=(_,reason)=>error(reason);
+        await host.load();
+        if(closed) return;
+        seat.ram=host.ramPtr;
+        host.worker.addEventListener('message',({data})=>{if(data.t==='ram') seat.ram=data.ram;});
+        if(!(await host.importROM(new Uint8Array(zip))).ok) throw Error('Could not load the race ROM.');
+        if(closed) return;
+        await host.writeFile('/save/split.bin',makeBackup(null,{link:i?2:1,car:i+1}));
+        if(closed) return;
+        const renderer=await Daytona2Renderer.create(seat.canvas,'/shaders/');
+        if(closed) {renderer.device.destroy();return;}
+        host.renderer=renderer;
+        renderer.splitGarage=seat.garage;
+        renderer.device.lost.then(info=>error(Error(info.message||'GPU unavailable.')));
+        host.onField=()=>{
+          seat.updated=performance.now();
+          recordResult(seat,host.heap());
+        };
+        if(mirror) {
+          const draw=host.draw.bind(host);
+          host.draw=t=>{draw(t);mirror(seat);};
+        }
+      }
+      if(closed) return;
+      notify('Synchronizing cabinets');
+      for(const [i,host] of hosts.entries()) {
+        seats[i].updated=performance.now();
+        host.start({M3_BACKUP:'/save/split.bin',DAYTO_CENTRAL_FIELD_US:'17385',
+          DAYTO_CENTRAL_NAME:'web',DAYTO_CENTRAL_NODES:String(seats.length),
+          DAYTO_CENTRAL_NODE:String(i),DAYTO_CENTRAL_DELAY:'2',DAYTO_CENTRAL_TIMEOUT_MS:'8000',
+          DAYTO_CENTRAL_ASYNC:'0',DAYTO_WEB_INTERP:'1'});
+      }
+      let playing=false;
+      watch=setInterval(()=>{
+        if(!playing&&seats.every(s=>s.phase>=17)) {playing=true;notify('');}
+        if(!document.hidden&&seats.some(s=>performance.now()-s.updated>30000)) error(Error('A cabinet stopped responding.'));
+      },250);
+    }
+    return {start:()=>start().catch(error),stop};
+  }
+  const api={connect,controller,session};
+  if(typeof module!=='undefined') module.exports=api;
+  else root.ScudSplit.race=api;
+})(globalThis);
