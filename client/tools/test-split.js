@@ -85,7 +85,9 @@ screens.emit('display-removed',{},displays[0]);
 assert.ok(aux.closed);
 main.destroy();
 assert.equal(screens.listenerCount('display-removed'),0);
-const {connect,controller,results}=require('../src/overlay/split-race');
+const {connect,controller,results,sceneOptions}=require('../src/overlay/split-race');
+assert.deepEqual(sceneOptions(4,12),{DAYTO_ASYNC_SCENE:'0'});
+for(const [n,threads] of [[4,16],[2,12],[3,8],[4,undefined]]) assert.deepEqual(sceneOptions(n,threads),{});
 const rules=require('../src/overlay/redux-race');
 const timing=require('../src/overlay/timing');
 function driver(profile,car,store=profiles) {

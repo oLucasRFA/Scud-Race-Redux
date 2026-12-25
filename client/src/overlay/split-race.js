@@ -20,6 +20,11 @@
       disconnect(){Atomics.store(new Int32Array(shared,layout.joined,layout.nodes),node,2);wake();}
     }));
   }
+  // Four engines already share the CPU with their sound boards. On
+  // smaller CPUs, avoid four more concurrent scene builders at the start.
+  function sceneOptions(count,threads) {
+    return count===4&&threads>0&&threads<=12?{DAYTO_ASYNC_SCENE:'0'}:{};
+  }
   function controller(seat,keys,launch,fail) {
     let gear=0,previous=0;
     return {write(heap,p) {
@@ -236,7 +241,7 @@
         // Keep identical sound-board timing during credit/selection. Disabling
         // sound emulation on clients can leave them in phase 17 after P1 starts.
         // Only the first cabinet's ring is connected to the audio output.
-        host.start({M3_BACKUP:'/save/split.bin',DAYTO_CENTRAL_FIELD_US:'17385',
+        host.start({...sceneOptions(seats.length,navigator.hardwareConcurrency),M3_BACKUP:'/save/split.bin',DAYTO_CENTRAL_FIELD_US:'17385',
           DAYTO_CENTRAL_NAME:'web',DAYTO_CENTRAL_NODES:String(seats.length),
           DAYTO_CENTRAL_NODE:String(i),DAYTO_CENTRAL_DELAY:'2',DAYTO_CENTRAL_TIMEOUT_MS:'8000',
           DAYTO_CENTRAL_ASYNC:'0',DAYTO_WEB_INTERP:'0'});
@@ -249,7 +254,7 @@
     }
     return {start:()=>start().catch(error),stop,pause,get paused(){return paused;}};
   }
-  const api={connect,controller,results,session};
+  const api={connect,controller,results,sceneOptions,session};
   if(typeof module!=='undefined') module.exports=api;
   else root.ScudSplit.race=api;
 })(globalThis);
