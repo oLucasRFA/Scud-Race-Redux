@@ -206,6 +206,61 @@
       label.hidden=!message;
     }
   }
+  let choice=0,confirmExit=false;
+  function renderPause() {
+    for(const s of game.seats) {
+      s.panel.querySelector('.sp-pause')?.remove();
+      if(!session.paused) continue;
+      const menu=document.createElement('div');
+      menu.className='sp-pause';
+      const title=document.createElement('b');
+      title.textContent=confirmExit?'EXIT FOR ALL DRIVERS?':'RACE PAUSED';
+      menu.append(title);
+      const actions=confirmExit?['Cancel','End race']:['Resume','Exit to menu'];
+      actions.forEach((label,i)=>{
+        const button=document.createElement('button');
+        button.textContent=label;
+        button.setAttribute('aria-current',i===choice);
+        button.onclick=()=>{choice=i;pauseAction('accept');};
+        menu.append(button);
+      });
+      const hints=document.createElement('small');
+      hints.textContent=s.kind==='keyboard'?'↑ ↓ Move   •   Enter Select   •   Esc Back':
+        s.kind==='sony'?'D-pad Move   •   × Select   •   ○ Back':'D-pad Move   •   A Select   •   B Back';
+      menu.append(hints);
+      s.panel.append(menu);
+    }
+  }
+  function pauseAction(key) {
+    if(!session||exiting)return;
+    if(key==='start'||key==='back'&&!confirmExit) {
+      if(!session.pause(!session.paused)) return;
+      keys.clear();
+      choice=0;confirmExit=false;exitAt=0;
+    } else if(!session.paused) return;
+    else if(key==='back') {confirmExit=false;choice=0;}
+    else if(key==='up'||key==='down') choice=1-choice;
+    else if(key==='accept') {
+      if(choice&&confirmExit) return exit();
+      if(!choice&&!confirmExit) return pauseAction('start');
+      confirmExit=!!choice;choice=0;
+    } else return;
+    renderPause();
+  }
+  function racePad(pads) {
+    let action;
+    for(const s of game.seats) {
+      const p=pads[s.device];
+      if(!p)continue;
+      const b=i=>p.buttons[i]?.pressed;
+      const key=b(9)?'start':b(1)?'back':b(0)?'accept':
+        b(12)||p.axes[1]<-.65?'up':b(13)||p.axes[1]>.65?'down':null;
+      if(key==='start'&&s.lastKey!=='start'&&(session?.paused||s.phase>=18)) action='start';
+      else if(key&&!s.lastKey&&session?.paused) action??=key;
+      s.lastKey=key;
+    }
+    if(action)pauseAction(action);
+  }
   function start() {
     keys.clear();
     page.className='racing';
@@ -223,7 +278,8 @@
       hints.className='sp-drive';
       const [gas,brake,shift,quit]=s.kind==='keyboard'?['↑','↓','Q / E','Esc']:
         s.kind==='sony'?['R2','L2','L1 / R1','Create']:['RT','LT','LB / RB','Back'];
-      hints.textContent=gas+' Gas   •   '+brake+' Brake   •   '+shift+' Shift   •   Hold '+quit+' to exit';
+      hints.textContent=gas+' Gas   •   '+brake+' Brake   •   '+shift+' Shift   •   '+
+        (s.kind==='keyboard'?'Esc':s.kind==='sony'?'Options':'Start')+' Pause   •   Hold '+quit+' to exit';
       s.panel.replaceChildren(s.canvas,tag,label,hints);
     }
     status('Starting • Hold Back / Esc to exit');
@@ -248,6 +304,7 @@
       };
     }
     session=split.race.session(game.seats,keys,status,error=>{
+      for(const s of game.seats) s.panel.querySelector('.sp-pause')?.remove();
       console.warn('[Split]',error);
       status('Could not continue • '+error.message+' • Hold Back / Esc to exit');
     },mirror);
@@ -290,11 +347,13 @@
     }
     const missing=game.seats.find(s=>s.device!=='keys'&&!pads[s.device]?.connected);
     if(game.stage==='race') {
+      racePad(pads);
+      if(exiting)return;
       const back=keys.has('Escape')||keys.has('BrowserBack')||game.seats.some(s=>pads[s.device]?.buttons[8]?.pressed);
       if(!back) exitAt=0;
       else if(!exitAt) exitAt=now+900;
       else if(now>=exitAt) exit();
-      if(missing&&!missing.lost) {missing.lost=true;status(device(missing)+' disconnected • Reconnect or hold Esc to exit');}
+      if(missing&&!missing.lost) {missing.lost=true;if(!session.paused)pauseAction('start');status(device(missing)+' disconnected • Reconnect or hold Esc to exit');}
       else if(!missing&&game.seats.some(s=>s.lost)) {game.seats.forEach(s=>s.lost=false);status('');}
       return;
     }
@@ -321,7 +380,17 @@
   addEventListener('keydown',e=>{
     if(!game||e.altKey||e.ctrlKey||e.metaKey)return;
     e.stopImmediatePropagation();e.preventDefault();
-    if(game.stage==='race'&&e.code==='Escape'&&!e.isTrusted) return exit();
+    if(game.stage==='race') {
+      if(e.code==='Escape'||e.code==='BrowserBack') {
+        if(!e.repeat) pauseAction('back');
+        if(e.isTrusted) keys.add(e.code);
+        return;
+      }
+      if(session?.paused) {
+        if(!e.repeat)pauseAction({ArrowUp:'up',ArrowDown:'down',Enter:'accept',NumpadEnter:'accept',Space:'accept'}[e.code]);
+        return;
+      }
+    }
     keys.add(e.code);
     if(e.repeat&&!e.code.startsWith('Arrow')) return;
     const key={Enter:'start',NumpadEnter:'start',Space:'accept',Escape:'back',KeyX:'leave',

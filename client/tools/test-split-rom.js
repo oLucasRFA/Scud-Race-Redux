@@ -84,7 +84,29 @@ async function exercise(page,file,count,monitors=false) {
   assert.equal(results[1].red,null);
   if(count===3&&!monitors) await page.waitForFunction(()=>document.getElementById('redux').shadowRoot
     .querySelector('.sp-tv span')?.textContent.startsWith('LIVE TV'));
-  console.log('Linked split race started',results);
+  // A guest can pause the whole grid, including secondary windows.
+  for(const p of page.context().pages()) assert.equal(await p.locator('.sp-pause').count(),0);
+  await tap(1,9);
+  await page.waitForFunction(()=>cabinets.every(h=>h.paused));
+  for(const p of page.context().pages()) {
+    assert.equal(await p.locator('.sp-pause').count(),monitors?1:count);
+  }
+  const fields=()=>page.evaluate(()=>cabinets.map(h=>h.fields));
+  await page.waitForTimeout(400);
+  const frozen=await fields();
+  await page.waitForTimeout(1200);
+  assert.deepEqual(await fields(),frozen);
+  await tap(0,9);
+  await page.waitForFunction(before=>cabinets.every((h,i)=>!h.paused&&h.fields>before[i]+30&&h.link.isLinked),frozen);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>cabinets.every(h=>h.paused));
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await lobby.getByText('EXIT FOR ALL DRIVERS?').first().waitFor();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>cabinets.every(h=>!h.paused));
+  console.log('Linked race, shared pause, resume and exit cancellation passed',results);
 }
 module.exports=exercise;
 if(require.main===module) (async()=>{

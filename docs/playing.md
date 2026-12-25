@@ -48,7 +48,13 @@ layout, independent of single-player remapping.
 | Accelerate / brake | RT / LT or R2 / L2 | Up/down arrows |
 | Shift down / up | LB / RB or L1 / R1 | Q / E |
 | Camera | X, Y, D-pad up/down | 1–4 |
+| Pause / resume during a race | Start / Options on any controller | Esc |
 | Exit for all drivers | Hold Back / Select | Hold Esc |
+
+The shared pause menu freezes all cabinets and silences the race. Any driver
+can resume or choose **Exit to menu** and confirm **End race**. During
+arcade selection, Start retains its normal function. If a controller disconnects
+during a race, reconnect it and select **Resume**.
 
 Each cabinet runs a separate simulation and WebGPU renderer. More players
 require more memory and graphics capacity. Split races do not create replays.

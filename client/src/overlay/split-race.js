@@ -66,10 +66,28 @@
   // Build every cabinet before releasing the first worker. The arcade link
   // owns the countdown, race clock and course selection.
   function session(seats,keys,notify,fail,mirror) {
-    let closed=false,watch;
+    let closed=false,watch,playing=false,paused=false,audio,muted;
+    function pause(value) {
+      if(closed||!playing||paused===value) return false;
+      paused=value;
+      for(const h of hosts) {
+        h.setPaused(value);
+        if(!value) h.ideal=undefined;
+      }
+      if(value) {
+        muted=audio?.muted;
+        audio?.setMuted(true);
+      } else {
+        for(const s of seats) s.updated=performance.now();
+        audio?.setMuted(muted);
+        for(const h of hosts) h.resumeSplit?.();
+      }
+      return true;
+    }
     const hosts=[];
     function stop() {
       if(closed) return;
+      if(paused) audio?.setMuted(muted);
       closed=true;
       clearInterval(watch);
       for(const host of hosts) {
@@ -90,18 +108,25 @@
         import('/nvram.js'),shell.studioROM.arrayBuffer()
       ]);
       if(closed) return;
-      const audio=await shell.arcade.splitAudio();
+      audio=await shell.arcade.splitAudio();
       const links=seats.map(()=>new CentralLinkNet());
       connect(links);
       // Import sequentially to avoid four simultaneous ROM decompressions.
       for(const [i,seat] of seats.entries()) {
         if(closed) return;
         notify('Preparing cabinet '+(i+1)+' / '+seats.length);
-        const host=new EngineHost({link:links[i],audio:i===0?audio:null,
+        const host=new EngineHost({link:links[i],
           input:controller(seat,keys,root.ScudReduxRace.createLaunch(),error)});
         hosts.push(host);
         host.split=host.studio=true;
         host.reduxWarmup=true;
+        // A wake-up can already be queued when Start is pressed. Hold it
+        // at the same packet boundary even for unpaced developer builds.
+        const release=host.release.bind(host);
+        host.release=()=>{
+          if(paused) host.resumeSplit=()=>{host.resumeSplit=null;release();};
+          else release();
+        };
         host.onError=(_,reason)=>error(reason);
         await host.load();
         if(closed) return;
@@ -115,9 +140,21 @@
         if(closed) {renderer.device.destroy();return;}
         host.renderer=renderer;
         renderer.splitGarage=seat.garage;
+        renderer.drsEnabled=true;
         renderer.device.lost.then(info=>error(Error(info.message||'GPU unavailable.')));
         host.onField=()=>{
-          if(seat.phase===17) host.reduxWarmup=false;
+          if(host.reduxWarmup&&host.audioPtr) {
+            const ring=new Int32Array(host.memory.buffer,host.audioPtr,2);
+            Atomics.store(ring,1,Atomics.load(ring,0));
+          }
+          if(host.reduxWarmup&&seat.phase===17) {
+            host.reduxWarmup=false;
+            // Discard accelerated self-test audio before connecting P1.
+            if(i===0&&audio) {
+              host.audio=audio;
+              audio.attach(host.memory,host.audioPtr);
+            }
+          }
           seat.updated=performance.now();
           recordResult(seat,host.heap());
         };
@@ -135,13 +172,13 @@
           DAYTO_CENTRAL_NODE:String(i),DAYTO_CENTRAL_DELAY:'2',DAYTO_CENTRAL_TIMEOUT_MS:'8000',
           DAYTO_CENTRAL_ASYNC:'0',DAYTO_WEB_INTERP:'1'});
       }
-      let playing=false;
       watch=setInterval(()=>{
+        if(paused) return;
         if(!playing&&seats.every(s=>s.phase>=17)) {playing=true;notify('');}
         if(!document.hidden&&seats.some(s=>performance.now()-s.updated>30000)) error(Error('A cabinet stopped responding.'));
       },250);
     }
-    return {start:()=>start().catch(error),stop};
+    return {start:()=>start().catch(error),stop,pause,get paused(){return paused;}};
   }
   const api={connect,controller,session};
   if(typeof module!=='undefined') module.exports=api;
