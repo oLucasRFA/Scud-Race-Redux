@@ -143,6 +143,15 @@ const retired=driver('default',4);
 retired.field(21,2,1);
 retired.flush();
 assert.equal(retired.reports.length,0);
+// Linked end observed on Super Beginner. The second cabinet took the
+// flag while the first synchronized at five laps with a provisional rank.
+const waiting=driver(null,4);
+waiting.field(21,29,5);
+waiting.field(30,29,5,1);
+waiting.field(31,32,5,1);
+waiting.flush();
+assert.equal(waiting.reports[0].result.position,null);
+assert.equal(waiting.reports[0].result.laps,5);
 const short=driver('default',4,{record:()=>false});
 short.field(21,0,0);
 short.field(22,1,1,1,[1200]);

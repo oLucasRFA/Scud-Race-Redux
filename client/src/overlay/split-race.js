@@ -55,7 +55,7 @@
   // is released. A time-out also writes a rank, including during link sync.
   function results(seat,profiles,rules,timing) {
     const profile=seat.profile;
-    let race,lastRank,rank,stable=0,done=false;
+    let race,lastRank,rank,stable=0,done=false,syncing=false;
     function save(position) {
       done=true;
       const result={...race,position,date:Date.now()};
@@ -86,6 +86,7 @@
         }
       }
       if(!race) return;
+      syncing=phase===30||phase===31;
       if(phase===21||phase===22||phase===23) {
         const laps=heap[base+0x181298];
         if(laps<=6) race.laps=Math.max(race.laps,laps);
@@ -106,7 +107,9 @@
     function flush() {
       // A confirmed finish can outlive a short result screen. Never turn
       // an interrupted race or a time-up rank into a finish.
-      if(!done&&stable&&rank<=40) save(rank);
+      if(done) return;
+      if(stable&&rank<=40) save(rank);
+      else if(syncing&&!stable) save(null);
     }
     return {field,flush};
   }
