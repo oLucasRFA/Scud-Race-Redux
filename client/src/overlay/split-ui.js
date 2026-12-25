@@ -42,7 +42,9 @@
     page.className='';
     setup.hidden=false;grid.hidden=true;
     $('header span').textContent='01 / LAYOUT';
-    $('footer span').textContent='P1   ‹ ›   Layout     •     A / Enter   Continue     •     X / □   Leave';
+    const primary=game.seats[0]?.kind;
+    const [accept,leave]=primary==='keyboard'?['Enter','X']:primary==='sony'?['×','□']:['A','X'];
+    $('footer span').textContent=n?'P1   ‹ ›   Layout     •     '+accept+'   Continue     •     '+leave+'   Leave':'2–4 drivers   •   Start to join';
     $('.sp-join strong').textContent=message||n+' / 4 joined   •   '+(n<2?'Minimum 2 drivers':'P1 chooses the layout');
     const list=$('.sp-list');
     list.replaceChildren();
@@ -217,7 +219,12 @@
       const tag=document.createElement('span');
       tag.className='sp-tag';
       tag.textContent='P'+(game.seats.indexOf(s)+1)+'   '+name(s);
-      s.panel.replaceChildren(s.canvas,tag,label);
+      const hints=document.createElement('div');
+      hints.className='sp-drive';
+      const [gas,brake,shift,quit]=s.kind==='keyboard'?['↑','↓','Q / E','Esc']:
+        s.kind==='sony'?['R2','L2','L1 / R1','Create']:['RT','LT','LB / RB','Back'];
+      hints.textContent=gas+' Gas   •   '+brake+' Brake   •   '+shift+' Shift   •   Hold '+quit+' to exit';
+      s.panel.replaceChildren(s.canvas,tag,label,hints);
     }
     status('Starting • Hold Back / Esc to exit');
     const tv=$('.sp-tv');
@@ -233,7 +240,10 @@
         const now=performance.now(),i=Math.floor((now-since)/7000)%3;
         if(s!==game.seats[i]||now-last<33) return;
         last=now;
-        ctx.drawImage(s.canvas,0,0,800,450);
+        const width=Math.max(1,s.canvas.width),height=Math.max(1,s.canvas.height);
+        const h=Math.round(800*height/width);
+        if(h>0&&h<4096&&canvas.height!==h) canvas.height=h;
+        ctx.drawImage(s.canvas,0,0,canvas.width,canvas.height);
         label.textContent='LIVE TV   /   P'+(i+1)+'   '+name(s);
       };
     }
@@ -280,7 +290,7 @@
     }
     const missing=game.seats.find(s=>s.device!=='keys'&&!pads[s.device]?.connected);
     if(game.stage==='race') {
-      const back=keys.has('Escape')||game.seats.some(s=>pads[s.device]?.buttons[8]?.pressed);
+      const back=keys.has('Escape')||keys.has('BrowserBack')||game.seats.some(s=>pads[s.device]?.buttons[8]?.pressed);
       if(!back) exitAt=0;
       else if(!exitAt) exitAt=now+900;
       else if(now>=exitAt) exit();
@@ -311,6 +321,7 @@
   addEventListener('keydown',e=>{
     if(!game||e.altKey||e.ctrlKey||e.metaKey)return;
     e.stopImmediatePropagation();e.preventDefault();
+    if(game.stage==='race'&&e.code==='Escape'&&!e.isTrusted) return exit();
     keys.add(e.code);
     if(e.repeat&&!e.code.startsWith('Arrow')) return;
     const key={Enter:'start',NumpadEnter:'start',Space:'accept',Escape:'back',KeyX:'leave',

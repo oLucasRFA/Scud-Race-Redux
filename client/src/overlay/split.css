@@ -78,3 +78,7 @@
   .sp-list small {display:none}
   #split footer {font-size:2vw}
 }
+.sp-drive {position:absolute;bottom:0;left:0;right:0;background:#061735e6;padding:.55em .3em;color:white;text-align:center;font-size:clamp(9px,2.15cqw,21px)}
+.sp-status[hidden]+.sp-drive {display:none}
+.sp-seat.racing .sp-tag {max-width:30%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-seat.sp-external,.sp-external * {box-sizing:border-box}
