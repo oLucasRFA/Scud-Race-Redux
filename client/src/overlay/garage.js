@@ -1,7 +1,6 @@
 'use strict';
 // Shared by the Real3D renderer, GT Studio and the Archipelago team garage.
-(() => {
-  const profileStorage = window.ScudReduxProfiles?.storage || window.localStorage;
+(function createGarage(profileStorage, cabinet) {
   const ScudAP = window.ScudAP || {};
   // Factory swatches only. Stock models always use the original ROM textures.
   const cars = [
@@ -15,6 +14,8 @@
     console.error('[ScudAP] Paint utilities did not load; GT paint studio was skipped.');
     return;
   }
+  const ramAddress = () => cabinet ? cabinet.ram : ScudAP.engine?.ram;
+  const paintEnabled = () => cabinet ? cabinet.paint : window.ScudReduxRace?.paintEnabled() !== false;
   const key = (id, channel) => 'scudap.paint.' + id + '.' + channel;
   const legacyKey = id => 'scudap.paint.' + id;
   const valid = Paint.validHex;
@@ -49,7 +50,7 @@
   let activeModel = -1;
   function styleInstances(heap, u, queue, buffer) {
     const paint = paintColors[activeModel];
-    if (window.ScudReduxRace?.paintEnabled() === false || !paint || (!paint.rims && !paint.number) || u[32] < 8) return;
+    if (!paintEnabled() || !paint || (!paint.rims && !paint.number) || u[32] < 8) return;
     const words = new Uint32Array(heap.buffer, u[33], u[32]*20);
     const base = Paint.vehicleBase(words, activeModel);
     if (base < 0) return;
@@ -73,7 +74,7 @@
     const showroom = u[32] === 8 || u[32] === 9;
     let model = -1;
     if (!showroom) {
-      const ram = ScudAP.engine?.ram;
+      const ram = ramAddress();
       if ((!ram && !heap.replay) || u[32] < 20) return;
       const stage = heap.replay?.phase ?? heap[ram + 0x104004];
       model = (heap.replay?.car ?? heap[ram + 0x104f47]) - 4;
@@ -93,7 +94,7 @@
     }
 
     activeModel = model;
-    if (window.ScudReduxRace?.paintEnabled() === false) return;
+    if (!paintEnabled()) return;
     return tint(scene, model, showroom, targets[model], paintColors[model].finish);
   }
   function tint(scene, model, showroom, {primary, secondary}, finish) {
@@ -125,7 +126,7 @@
   // RAM phase 17 spans all three menus. Only substates 3 and 4 show
   // the four GT cards (including the blinking confirmation).
   function carSelect(heap) {
-    const ram = ScudAP.engine?.ram;
+    const ram = ramAddress();
     if (!ram || heap[ram + 0x104004] !== 17) return false;
     const step = heap[ram + 0x180337];
     return step === 3 || step === 4;
@@ -156,7 +157,7 @@
   }
   updatePaint();
   function cardPaint(data, offset) {
-    if (window.ScudReduxRace?.paintEnabled() === false) return false;
+    if (!paintEnabled()) return false;
     data.set(cardColors, offset);
     return hasOverrides;
   }
@@ -200,10 +201,13 @@
     cars.forEach((_,id)=>{paintColors[id]=replay?.id===id?replay:{finish:'standard'};});
     updatePaint();
   }
-  ScudAP.garage = {previewReplay, panels, styleInstances, carSelect, cardPaint, applyCode, currentCode,
+  const garage = {previewReplay, panels, styleInstances, carSelect, cardPaint, applyCode, currentCode,
     cars, design, select, commit, preset, style, tint, get current() { return current; }};
+  if (cabinet) return garage;
+  ScudAP.createSplitGarage = (storage, seat) => createGarage(storage, seat);
+  ScudAP.garage = garage;
   ScudAP.refreshGarage = () => {
     cars.forEach((_, id) => { paintColors[id] = storedDesign(id); });
     updatePaint();
   };
-})();
+})(window.ScudReduxProfiles?.storage || window.localStorage);

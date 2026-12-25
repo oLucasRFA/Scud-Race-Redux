@@ -28,11 +28,15 @@
     const id = registry.active;
     const keyFor = (profile, key) => profile === DEFAULT ? key : PREFIX + profile + '.' + key;
     const shared = key => key === 'scudap.lastConnection' || key === 'scudap.user.addresses.v1';
-    const storage = Object.freeze({
-      getItem: key => raw.getItem(shared(key) ? key : keyFor(id, key)),
-      setItem: (key, value) => raw.setItem(shared(key) ? key : keyFor(id, key), value),
-      removeItem: key => raw.removeItem(shared(key) ? key : keyFor(id, key)),
-    });
+    function storageFor(id) {
+      if (!registry.profiles.some(p => p.id === id)) throw Error('Profile not found.');
+      return Object.freeze({
+        getItem: key => raw.getItem(shared(key) ? key : keyFor(id, key)),
+        setItem: (key, value) => raw.setItem(shared(key) ? key : keyFor(id, key), value),
+        removeItem: key => raw.removeItem(shared(key) ? key : keyFor(id, key)),
+      });
+    }
+    const storage = storageFor(id);
     const current = () => ({ ...registry.profiles.find(p => p.id === id) });
     const list = () => registry.profiles.map(p => ({ ...p }));
     function commit(next) {
@@ -118,7 +122,7 @@
       if (!/^[a-z0-9-]{1,40}$/.test(mode)) throw Error('Invalid local mode.');
       storage.setItem('scudredux.progress.' + mode, JSON.stringify(value));
     }
-    return Object.freeze({ id, storage, current, list, create, rename, select, remove, cabinetName, stats, record, progress, saveProgress });
+    return Object.freeze({ id, storage, storageFor, current, list, create, rename, select, remove, cabinetName, stats, record, progress, saveProgress });
   }
   if (typeof module !== 'undefined' && module.exports) module.exports = { createProfiles };
   else root.ScudReduxProfiles = createProfiles(root.localStorage);

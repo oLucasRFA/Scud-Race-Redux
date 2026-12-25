@@ -366,18 +366,18 @@ async function launchRedux(options) {
     replace('{ binding: 5, resource: { buffer: this.composeUniform } }',
       '{ binding: 5, resource: { buffer: this.composeUniform } }, { binding: 6, resource: this.cardMaskView }');
     replace('this.composeData = new Float32Array(40)', `this.composeData = new Float32Array(${composeFloats})`);
-    replace('this.flags = { clipHud:', `this.carSelect = window.ScudAP?.garage?.carSelect(heap);
+    replace('this.flags = { clipHud:', `this.carSelect = (this.splitGarage || window.ScudAP?.garage)?.carSelect(heap);
     this.reduxCoin = window.ScudRedux?.demo && (${hasCoinPrompt.toString()})(heap, u32, this.gpuTilegen);
     this.flags = { clipHud:`);
-    replace('device.queue.writeBuffer(this.composeUniform, 0, cu);', `cu[9] = this.carSelect && window.ScudAP?.garage?.cardPaint(cu, ${cardOffset}) ? 1 : 0;
+    replace('device.queue.writeBuffer(this.composeUniform, 0, cu);', `cu[9] = this.carSelect && (this.splitGarage || window.ScudAP?.garage)?.cardPaint(cu, ${cardOffset}) ? 1 : 0;
     cu[10] = window.ScudRedux?.demo && this.reduxCoin ? 1 : 0;
     device.queue.writeBuffer(this.composeUniform, 0, cu);`);
-    replace("put('cpu', u32[2], u32[1] * VERTEX_BYTES);", `const painted = window.ScudAP?.garage?.panels(heap, u32);
+    replace("put('cpu', u32[2], u32[1] * VERTEX_BYTES);", `const painted = (this.splitGarage || window.ScudAP?.garage)?.panels(heap, u32);
     if (painted) {
       this.ensurePull('cpu', painted.byteLength);
       queue.writeBuffer(P.cpu, 0, painted);
     } else put('cpu', u32[2], u32[1] * VERTEX_BYTES);
-    window.ScudAP?.garage?.styleInstances?.(heap, u32, queue, P.instances);`);
+    (this.splitGarage || window.ScudAP?.garage)?.styleInstances?.(heap, u32, queue, P.instances);`);
   }
   return source;
 }

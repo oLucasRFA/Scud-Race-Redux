@@ -7,6 +7,18 @@ const profiles=createProfiles({
   getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)
 },()=> 'a'.repeat(36));
 const second=profiles.create('Second');
+const vm=require('node:vm'),fs=require('node:fs');
+const scope={ScudAP:{},ScudAPPaint:require('../src/overlay/paint-utils'),ScudReduxProfiles:profiles};
+vm.runInNewContext(fs.readFileSync(require.resolve('../src/overlay/garage'),'utf8'),{window:scope});
+const seat={paint:true,ram:16};
+const garage=scope.ScudAP.createSplitGarage(profiles.storageFor(second.id),seat);
+assert.ok(garage.commit(0,{primary:'#0088ff'}));
+assert.equal(scope.ScudAP.garage.design(0).primary,null);
+assert.equal(profiles.storageFor(second.id).getItem('scudap.paint.0.primary'),'#0088ff');
+assert.throws(()=>profiles.storageFor('invalid'));
+assert.ok(garage.cardPaint(new Float32Array(32),0));
+seat.paint=false;
+assert.ok(!garage.cardPaint(new Float32Array(32),0));
 const l=lobby(profiles.list(),second.id);
 assert.equal(l.join(2,'pad'),true);
 assert.equal(l.join(2,'pad'),false);
