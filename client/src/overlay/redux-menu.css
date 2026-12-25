@@ -11,10 +11,7 @@ header b{font-size:1.4em;font-style:italic}
 header b:before{content:'///';letter-spacing:.05em;color:#ff9b29;margin-right:1em}
 footer{bottom:0;border-top:3px solid #49b8ff;background:linear-gradient(100deg,#f96b16,#903319 12%,#081939 42%,#10357e);letter-spacing:.05em}
 
-h1{position:absolute;left:6%;top:12%;font-size:min(6.6vw,11vh);font-weight:1000;margin:0;line-height:.92;letter-spacing:-.08em;transform:skew(-14deg) rotate(-4deg);color:#fff;-webkit-text-stroke:.085em #002260;paint-order:stroke fill;filter:drop-shadow(.045em .06em 0 #040a1d)}
-
-h1 span{display:block;margin-left:18%;text-align:center;color:#ff911d;letter-spacing:.16em;font-size:.66em;-webkit-text-stroke:.095em #fff;paint-order:stroke fill;text-shadow:.035em .055em #8e2300}
-h1:after{content:'';display:block;height:.045em;background:linear-gradient(90deg,transparent,#ff9100 35%,white);margin-top:.13em}
+#menu h1{position:absolute;left:4.5%;top:13%;width:min(44vw,77vh);margin:0}
 
 nav{display:flex;flex-direction:column;justify-content:center;position:absolute;right:5vw;top:9vh;bottom:9vh;width:min(38vw,65vh);gap:.66vh}
 
@@ -48,7 +45,7 @@ article{font-size:clamp(15px,2.3vh,22px);font-weight:500;line-height:1.5;white-s
 dialog button{border:0;cursor:pointer;font:inherit;background:#ffa426;color:#101d35;margin-top:1.2em;padding:.6em 2em;font-style:italic}
 small{letter-spacing:.15em;color:#ffc266}
 
-@media(max-aspect-ratio:1/1){h1{top:10%;left:8%;font-size:min(11vw,7vh)}
+@media(max-aspect-ratio:1/1){#menu h1{top:8.5%;left:50%;transform:translateX(-50%);width:min(74vw,40vh)}
 nav{top:26%;width:78vw;right:7vw;gap:.4vh}
 .row{height:5.8vh;font-size:min(5.6vw,3vh)}
 .row[aria-current=true]+.desc{min-height:6vh;font-size:min(3.8vw,2vh)}

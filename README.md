@@ -1,6 +1,6 @@
 <a name="top"></a>
 <p align="center">
-<img src="readme/ScudRacePlusArchipelagoLogo.png" width="400" height="400">
+<img src="client/src/overlay/scudraceredux.png" width="580" alt="Scud Race Redux">
 </p>
 <img src="readme/divider.svg" width="100%" alt>
 

@@ -22,6 +22,7 @@
       @keyframes credit { 0%,100% {opacity:0} 20%,78% {opacity:1} }
     }`;
   root.append(style);
+  const logo='<img class="redux-logo" src="/ap/scudraceredux.png" width="728" height="302" alt="Scud Race Redux" fetchpriority="high">';
   const cards = [
     ['ORIGINAL ARCADE GAME', 'SCUD RACE PLUS', '© SEGA. Original game and trademarks belong to SEGA.'],
     ['WEB PORT', 'Johann Ruiz', 'Daytona USA 2 Power Edition Recomp by Johann Ruiz'],
@@ -32,6 +33,7 @@
   const restart = !!intent;
   let phase = 'rom';
   const shell = window.ScudRedux = {
+    logo,
     get phase() { return phase; },
     set phase(next) {
       phase = next;
@@ -125,7 +127,7 @@
   };
   const load = document.createElement('section');
   load.id = 'load';
-  load.innerHTML = `<div><h1>SCUD RACE<span>REDUX</span></h1>
+  load.innerHTML = `<div><h1>${logo}</h1>
     <button id="choose" hidden>CHOOSE ROM ZIP</button>
     <p role="status" aria-live="polite">Loading…</p>
     <button id="restore" hidden>USE SAVED ROM</button></div>`;
@@ -147,7 +149,9 @@
     #load { position:absolute; inset:0; display:grid; place-items:center; text-align:center;
       background:linear-gradient(120deg,#031230fa 8%,#091c43b5 65%,#b3411470),url('/ap/redux.webp') center/cover }
     #load div { display:grid; justify-items:center; gap:3vh; width:min(88vw,640px) }
-    #load h1 { position:static; font-size:min(11vw,13vh,88px); margin-bottom:2vh }
+    .redux-logo { display:block; width:100%; height:auto; filter:drop-shadow(0 .6vh .7vh #020719b3) }
+    #load h1 { position:static; width:min(82vw,91vh,728px); margin:0 0 2vh }
+    #credits .redux-logo { width:min(76vw,80vh,660px); margin:0 auto 2vh }
     #load p { margin:0; color:#e1edff; text-shadow:0 2px 4px black; font-size:clamp(13px,2.2vh,22px) }
     #load button { padding:.8em 2em; background:#0b305d; border:2px solid #77bdff;
       font:italic 900 clamp(14px,2.8vh,34px) Arial; color:white; cursor:pointer; transform:skew(-10deg) }
@@ -326,6 +330,7 @@
     const [label, name, note] = cards[step++];
     const card = document.createElement('div');
     card.innerHTML = '<span>' + label + '</span><strong>' + name + '</strong><small>' + note + '</small>';
+    if(step===cards.length) card.querySelector('span').outerHTML=logo;
     credits.querySelector('div').replaceWith(card);
     timer = setTimeout(advance, 2500);
   }

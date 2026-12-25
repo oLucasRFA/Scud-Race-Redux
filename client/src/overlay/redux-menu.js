@@ -6,7 +6,7 @@
   const root = host.shadowRoot;
   const template = document.createElement('template');
   template.innerHTML = `<link rel="stylesheet" href="/ap/redux-menu.css">
-<main id="menu" hidden><header><b>MAIN MENU</b><span><button id="change">CHANGE ROM</button><button id="profileButton" aria-label="Manage local profiles" title="Manage local profiles (P / Y)">PLAYER 1</button></span></header><h1>SCUD RACE<span>REDUX</span></h1><nav aria-label="Main menu"></nav><footer><button id="return">BACK</button><div id=help></div></footer></main>
+<main id="menu" hidden><header><b>MAIN MENU</b><span><button id="change">CHANGE ROM</button><button id="profileButton" aria-label="Manage local profiles" title="Manage local profiles (P / Y)">PLAYER 1</button></span></header><h1>${shell.logo}</h1><nav aria-label="Main menu"></nav><footer><button id="return">BACK</button><div id=help></div></footer></main>
 <dialog><small>MODE PREVIEW</small><h2></h2><article></article><button id="cancel">BACK</button><button id="confirm" hidden>EXIT</button></dialog>`;
   root.append(template.content);
   const modes = [
