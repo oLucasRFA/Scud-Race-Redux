@@ -112,9 +112,9 @@ Cada perfil possui garagem, cinco pinturas por GT, estatísticas, configuraçõe
 
 **Multi Player → Split Screen** aceita de dois a quatro participantes. Cada controle entra com Start. Um teclado também pode entrar com Enter. P1 define a divisão vertical ou horizontal para dois, o destaque de qualquer piloto ou a grade com Live TV para três, ou a grade igual para quatro. Live TV alterna as câmeras dos três participantes. No desktop, a opção de uma janela por piloto aparece quando há monitores estendidos suficientes.
 
-Cada participante confirma um perfil exclusivo ou convidado, configura Use GT Studio e pode editar as quatro pinturas na própria área. Voltar cancela a preparação de todos. Todos em Ready iniciam gabinetes ligados localmente em sincronia, com áudio de P1. Segurar Back ou Esc encerra a sessão. Gravação de replays simultâneos e remapeamento individual de controles ficam pendentes.
+Cada participante confirma um perfil exclusivo ou convidado, configura Use GT Studio e pode editar as quatro pinturas na própria área. Voltar cancela a preparação de todos. Todos em Ready iniciam gabinetes ligados localmente em sincronia, com áudio de P1. Durante a corrida, o Start de qualquer controle ou Esc pausa todos os gabinetes. O menu oferece retomar ou confirmar a saída do grupo. Segurar Back ou Esc encerra a sessão. Gravação de replays simultâneos e remapeamento individual de controles ficam pendentes.
 
-Testes locais com ROM e controles simulados chegaram à corrida com dois, três e quatro gabinetes. Validar controles físicos, monitores estendidos, áudio, resultados completos por perfil e desempenho sustentado no Windows e no Android. O teste de navegador acelera a simulação e desenha apenas parte dos quadros.
+Testes locais com ROM e controles simulados chegaram à corrida com dois, três e quatro gabinetes. No Windows, uma corrida com dois controles físicos e dois monitores estendidos confirmou imagem independente e áudio de P1, com uma breve queda de quadros no início. Testes com controles simulados confirmaram a pausa compartilhada em duas janelas e com quatro pilotos. Ainda faltam validar os resultados completos por perfil, quatro controles físicos e o desempenho sustentado no Windows e no Android. O teste de navegador acelera a simulação e desenha apenas parte dos quadros.
 
 ### Grand Prix
 
