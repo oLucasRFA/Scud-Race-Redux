@@ -87,6 +87,22 @@
         return value && Array.isArray(value.history) && value.best ? { ...emptyStats(), ...value } : emptyStats();
       } catch { return emptyStats(); }
     }
+    // Most recent first, so equal totals favor the last car driven.
+    function usage(data) {
+      if (Array.isArray(data.carUses)) return new Map(data.carUses);
+      const counts = new Map();
+      for (const {car} of data.history) {
+        if (car) counts.set(car, (counts.get(car) || 0) + 1);
+      }
+      return counts;
+    }
+    function favorite(profile = id) {
+      let best = null;
+      for (const [car, count] of usage(stats(profile))) {
+        if (!best || count > best.count) best = {car, count};
+      }
+      return best;
+    }
     function record(profile, race) {
       if (!registry.profiles.some(p => p.id === profile)) return false;
       const data = stats(profile);
@@ -94,6 +110,12 @@
       const pos = Number(race.position);
       const finished = Number.isInteger(pos) && pos >= 1 && pos <= 40;
       const result = { ...race, position: finished ? pos : null };
+      if (race.car) {
+        const counts = usage(data);
+        const total = (counts.get(race.car) || 0) + 1;
+        counts.delete(race.car);
+        data.carUses = [[race.car, total], ...counts];
+      }
       data.attempts++;
       data.finishes += Number(finished);
       data.wins += Number(finished && race.raceMode !== 'time-lap' && pos === 1);
@@ -122,7 +144,7 @@
       if (!/^[a-z0-9-]{1,40}$/.test(mode)) throw Error('Invalid local mode.');
       storage.setItem('scudredux.progress.' + mode, JSON.stringify(value));
     }
-    return Object.freeze({ id, storage, storageFor, current, list, create, rename, select, remove, cabinetName, stats, record, progress, saveProgress });
+    return Object.freeze({ id, storage, storageFor, current, list, create, rename, select, remove, cabinetName, stats, favorite, record, progress, saveProgress });
   }
   if (typeof module !== 'undefined' && module.exports) module.exports = { createProfiles };
   else root.ScudReduxProfiles = createProfiles(root.localStorage);
