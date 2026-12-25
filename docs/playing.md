@@ -56,6 +56,18 @@ can resume or choose **Exit to menu** and confirm **End race**. During
 arcade selection, Start retains its normal function. If a controller disconnects
 during a race, reconnect it and select **Resume**.
 
+At the finish, each driver's panel shows the result, completed laps, passes
+and save status. **DNF** means the driver did not cross the finish line.
+This can happen when another driver wins. A DNF counts as an attempt and
+keeps completed laps and passes. Only a confirmed finish can earn a win,
+podium or personal best. Exiting an ongoing race does not create a result.
+Guest results are temporary. If **SAVE FAILED** appears, the result was
+not written to that driver's profile.
+
+Open **Profiles** and select a driver to review their last split result
+and personal records. Race times use the arcade clock. A time qualifies
+for a record only if the sum of the lap times matches the total.
+
 Each cabinet runs a separate simulation and WebGPU renderer. More players
 require more memory and graphics capacity. Split races do not create replays.
 
