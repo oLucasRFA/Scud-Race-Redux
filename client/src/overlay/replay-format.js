@@ -61,6 +61,19 @@
       remaining--;
     };
   }
+  // A separate cursor keeps seeking independent of background indexing.
+  function inputLevels(record) {
+    const next=reader(record);
+    const sample=new Uint8Array(7);
+    const levels=new Uint8Array(record.fields*3);
+    for(let i=0;i<levels.length;i+=3) {
+      next(sample,0);
+      levels[i]=sample[4];
+      levels[i+1]=sample[5];
+      levels[i+2]=sample[6];
+    }
+    return levels;
+  }
   function validate(r) {
     verify(r && typeof r==='object' && !Array.isArray(r));
     if (r.version!==1 || r.engine!==ENGINE) throw Error('Incompatible replay version or engine.');
@@ -152,7 +165,7 @@
     const track=title(COURSES,record.course)+(record.rules.reverse && record.course!==4?' Reverse':'');
     return [track,title(CARS,record.car),driver,date+' '+time,text.slice(5,17)].join(' - ')+'.srr';
   }
-  const api={filename,Tape,pack,unpack,MAX_BYTES,MAX_FIELDS,ENGINE,LINK_LIMIT,compressLink,expandLink};
+  const api={filename,Tape,inputLevels,pack,unpack,MAX_BYTES,MAX_FIELDS,ENGINE,LINK_LIMIT,compressLink,expandLink};
   if (node) module.exports=api;
   else root.ScudReplayFormat=api;
 })(globalThis);

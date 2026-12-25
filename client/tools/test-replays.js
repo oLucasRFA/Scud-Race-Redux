@@ -5,6 +5,10 @@ const format=require('../src/overlay/replay-format');
 const race=require('../src/overlay/redux-race');
 const store=require('../src/replay-store');
 
+const commands=new format.Tape();
+for(const steer of [128,128,255,0]) commands.push([0,0,0,0,steer,255-steer,steer],0);
+assert.deepEqual([...format.inputLevels(commands.snapshot())],[128,127,128,128,127,128,255,0,255,0,255,0]);
+
 async function finishAndIsolation() {
   const vm=require('node:vm'), saved=[];
   const shell={phase:'attract',mode:'local'};
