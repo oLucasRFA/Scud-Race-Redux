@@ -130,7 +130,7 @@
   }
   function start(v) {
     if (v.buffering || v.paused || v.held || v.ended || v.goal!=null || v.clock || shell.phase!=='watch') return;
-    if (v.head<v.target && v.head-v.field<20) {
+    if (v.head<v.target && v.head-v.field<20 && !(v.field===v.record.start+1 && v.prefix>v.field)) {
       v.buffering=true;
       api.ui?.update(v);
       return;
@@ -214,6 +214,7 @@
     stop(v);
     v.ended=null;
     v.goal=Math.round(Math.max(v.record.start,Math.min(v.target,target)));
+    v.buffering=false;
     v.waiting=v.goal>v.head;
     v.paused=paused;
     api.ui?.update(v);
@@ -269,13 +270,14 @@
       v.head=n;
       v.output.growing=n<v.target;
     }
-    if (v.waiting && v.goal<=v.head) {
+    if (v.waiting && v.goal<=v.head &&
+        (shell.phase!=='replay-load' || v.head===v.target || v.head-v.goal>=60)) {
       v.waiting=false;
       void restore(v,v.goal,v.request);
     }
     // Keep enough lead for decoding and for the audio scheduler. A slower
     // cabinet buffers at a field boundary rather than skipping ahead.
-    if (v.buffering && (v.head===v.target || (n>=v.record.start && v.head-v.field>=180))) {
+    if (v.buffering && (v.head===v.target || (n>=v.record.start && v.head-v.field>=60))) {
       v.buffering=false;
       start(v);
     }
@@ -356,7 +358,7 @@
           if (n===v.target) {
             if (v.head!==n) throw Error('Missing replay audio');
             cache.finish();
-            write=cache.writer.save(v.hash,r,cache.sound);
+            write=cache.writer.save(v.hash,r,cache.sound,v.fileBytes);
             cancelBuild(v);
           }
         } catch (e) { fail(e); }
@@ -409,26 +411,31 @@
       const {record,next}=await format.unpack(text);
       hash=text.slice(5,69);
       const data=await disk?.load(hash,record,shell.arcade.studioRenderer());
-      if (data) {
+      if (data || (disk && shell.studioROM && shell.arcade.cachedReplay)) {
         shell.phase='replay-load';
         const v=viewer=createViewer(record,ref,hash);
         v.cached=true;
         v.host=await shell.arcade.cachedReplay(record);
-        v.host.fieldMs=data.ms;
+        if (data) v.host.fieldMs=data.ms;
         v.host.renderer.replayCamera=v.camera;
         v.cache=new window.ScudReplayFrames(v.host);
-        v.cache.hydrate(data,record.start);
-        v.head=data.end-1;
+        if (data) v.cache.hydrate(data,record.start);
+        else v.fileBytes=new Blob([text]).size;
+        v.head=(data?.end??record.start)-1;
         if (v.head<v.target) {
           v.next=next;
-          v.prefix=data.end;
+          v.prefix=v.head+1;
           v.output=v.cache.sound;
-          v.buffering=true;
+          v.output.growing=true;
           if (record.network) linkBuffer=await format.expandLink(record.network);
-          void rebuild(v,data.seed);
+          void rebuild(v,data?.seed);
         }
         v.goal=record.start;
         api.ui?.watch(v);
+        if (!data) {
+          v.waiting=true;
+          return;
+        }
         return restore(v,record.start,v.request);
       }
     } catch (error) {

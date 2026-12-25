@@ -94,6 +94,51 @@ async function linkedRoundTrip() {
   assert.throws(()=>replay.open(2,0));
 }
 
+// Drive the viewer independently from the speed of a real arcade worker.
+async function progressivePlayback(saved) {
+  const vm=require('node:vm');
+  const record={start:10,fields:300,checks:[],deaths:[]};
+  let worker,starts=0;
+  class EngineHost {
+    constructor(){ worker=this; this.ctl={}; this.worker={addEventListener(){}}; }
+    load(){} importROM(){return {ok:true};} writeFile(){} start(){} stop(){}
+    heap(){return new Uint8Array(256);}
+  }
+  class Frames {
+    constructor(){this.sound={length:0,start(){starts++;return false;},stop(){}};}
+    hydrate(){this.sound.length=saved;}
+    resume(){} retire(){} finish(){}
+    capture(n){this.sound.length=n+1-record.start;}
+    prepare(){return ()=>{};}
+  }
+  const shell={loading(){},dismissLoader(){},checkVisibility(){},studioROM:{arrayBuffer(){}},
+    arcade:{studioRenderer(){},cachedReplay:()=>({renderer:{},fieldMs:17,draw(){}}),
+      replaySetup:()=>({}),finishWarmup(){}}};
+  const window={ScudRedux:shell,ScudReplayStorage:{read:()=>''},ScudReplayCamera:class {},
+    ScudReplayFormat:{Tape:class {},unpack:()=>({record,next(){}})},ScudReplayFrames:Frames,
+    ScudReplayCache:{Models:class {observe(){}},load:()=>saved?{end:record.start+saved,ms:17}:null}};
+  const source=await fs.readFile(path.join(__dirname,'../src/overlay/redux-replays.js'),'utf8');
+  vm.runInNewContext(source.replace("import('/engine-host.js')",'({EngineHost:globalThis.EngineHost})'),
+    {window,EngineHost,Blob,console,performance,setTimeout,clearTimeout});
+  const api=shell.replays;
+  try {
+    await api.open({});
+    await new Promise(setImmediate);
+    assert.equal(starts,saved?1:0);
+    for(let i=0;i<=record.start+60;i++) worker.present(0);
+    await new Promise(setImmediate);
+    assert.equal(shell.phase,'watch');
+    assert.equal(starts,1);
+    assert.ok(api.viewer.head<api.viewer.target);
+    api.seek(200,true);
+    assert.equal(api.viewer.waiting,true);
+    api.seek(20,true);
+    await new Promise(setImmediate);
+    assert.equal(api.viewer.field,21);
+    assert.equal(api.viewer.waiting,false);
+  } finally {await api.close();}
+}
+
 async function transport() {
   const vm=require('node:vm');
   require('../src/overlay/replay-camera');
@@ -409,6 +454,8 @@ async function run() {
   backgroundModels();
   await monitorRing();
   await transport();
+  await progressivePlayback(0);
+  await progressivePlayback(64);
   soundTimeline();
   await finishAndIsolation();
   await linkedRoundTrip();
