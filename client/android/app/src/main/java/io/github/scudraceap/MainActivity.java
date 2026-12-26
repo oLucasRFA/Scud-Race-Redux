@@ -153,6 +153,20 @@ public final class MainActivity extends Activity {
                 Collections.singleton("https://" + ASSET_HOST), (view, message, origin, mainFrame, reply) -> {
                     if (mainFrame && view == webView && "exit".equals(message.getData())) finish();
                 });
+            WebViewCompat.addWebMessageListener(webView, "ScudYamlExport",
+                Collections.singleton("https://" + ASSET_HOST), (view, message, origin, mainFrame, reply) -> {
+                    if (!mainFrame || view != webView) return;
+                    try {
+                        JSONObject data = new JSONObject(message.getData());
+                        String name = data.getString("name");
+                        String yaml = data.getString("yaml");
+                        if (!name.matches("[A-Za-z0-9_-]{1,16}-scudrace[.]yaml") || yaml.length() > 65536
+                                || !yaml.startsWith("name: ")) throw new IllegalArgumentException();
+                        exportDocument(name, "application/yaml", yaml, reply);
+                    } catch (Exception error) {
+                        reportResult(reply, "Invalid player file.");
+                    }
+                });
             WebViewCompat.addWebMessageListener(webView, "ScudDiagnostics",
                 Collections.singleton("https://" + ASSET_HOST), (view, message, origin, mainFrame, reply) -> {
                     if (mainFrame && view == webView) diagnostics(message.getData(), reply);
@@ -460,12 +474,20 @@ public final class MainActivity extends Activity {
             reportResult(reply, "Report is too large or another export is in progress.");
             return;
         }
+        exportDocument("scudrace-benchmark.json", "application/json", message, reply);
+    }
+
+    private void exportDocument(String name, String mime, String message, JavaScriptReplyProxy reply) {
+        if (pendingReport != null) {
+            reportResult(reply, "Another export is in progress.");
+            return;
+        }
         pendingReply = reply;
         pendingReport = message;
         try {
             startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
-                .addCategory(Intent.CATEGORY_OPENABLE).setType("application/json")
-                .putExtra(Intent.EXTRA_TITLE, "scudrace-benchmark.json"), DIAGNOSTIC_REQUEST);
+                .addCategory(Intent.CATEGORY_OPENABLE).setType(mime)
+                .putExtra(Intent.EXTRA_TITLE, name), DIAGNOSTIC_REQUEST);
         } catch (Exception error) {
             pendingReport = null;
             pendingReply = null;

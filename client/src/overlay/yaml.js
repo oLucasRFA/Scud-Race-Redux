@@ -123,7 +123,14 @@ window.ScudAP.mountYaml = form => {
   for (const [heading, options] of Object.entries(groups)) {
     const section = document.createElement('fieldset');
     section.innerHTML = '<legend>' + heading + '</legend>';
-    form.querySelector('button').before(section);
+    if (heading==='Victory') form.querySelector('button').before(section);
+    else {
+      const group=document.createElement('details');
+      const summary=document.createElement('summary');
+      summary.textContent=heading;
+      group.append(summary,section);
+      form.querySelector('button').before(group);
+    }
     for (const [name, spec] of Object.entries(options)) {
       const row = document.createElement('label');
       const toggle = typeof spec === 'boolean';
@@ -141,19 +148,36 @@ window.ScudAP.mountYaml = form => {
       controls.push(field);
     }
   }
+  const dependencies = {
+    starting_transmission:'randomize_transmission',
+    super_beginner_can_start:'include_super_beginner', hidden_vehicles:'include_super_beginner',
+    finish_race_limit:'finish_race_checks', finish_race_interval:'finish_race_checks',
+    lap_limit:'lap_checks', lap_interval:'lap_checks',
+    overtake_limit:'overtake_checks', overtake_interval:'overtake_checks'
+  };
   function filter() {
     const selectedGoal = form.elements.namedItem('goal')?.value || 'win_all_courses';
     for (const field of controls) {
+      const requires=dependencies[field.name];
+      if (requires) {
+        field.parentElement.hidden=!form.elements.namedItem(requires).checked;
+        continue;
+      }
       if (!field.dataset.goal) continue;
       field.disabled = field.dataset.goal !== selectedGoal;
       field.parentElement.hidden = field.disabled;
     }
   }
+  form.addEventListener('invalid',event=>{
+    const group=event.target.closest('details');
+    if (group) group.open=true;
+  },true);
   form.onchange = filter;
   filter();
-  form.onsubmit = event => {
+  form.onsubmit = async event => {
     event.preventDefault();
     const slot = form.elements.namedItem('player').value.trim();
+    if (!slot) return;
     const values = {};
     for (const f of controls) {
       if (f.disabled) continue;
@@ -164,10 +188,36 @@ window.ScudAP.mountYaml = form => {
       values.podium_position = Number(form.elements.namedItem('podium_position')?.value) || 3;
     }
     const yaml = window.ScudAP.serializeYaml(slot, values);
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([yaml], {type:'application/yaml'}));
-    a.download = slot.replace(/[^\w-]/g,'_') + '.yaml';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    const name=slot.replace(/[^a-zA-Z0-9_-]/g,'_')+'-scudrace.yaml';
+    const button=form.querySelector('button[type=submit]');
+    const notify=(msg,kind)=>window.ScudAP.ui?.toast(msg,kind);
+    button.disabled=true;
+    try {
+      if (window.scudYaml) {
+        if (!await window.scudYaml.save(name,yaml)) return;
+      } else if (window.ScudYamlExport) {
+        const status=await new Promise(resolve=>{
+          window.ScudYamlExport.onmessage=e=>resolve(JSON.parse(e.data).status);
+          window.ScudYamlExport.postMessage(JSON.stringify({name,yaml}));
+        });
+        if (status==='Export cancelled.') return;
+        if (status!=='Report saved.') throw Error(status);
+      } else if (window.showSaveFilePicker) {
+        const handle=await window.showSaveFilePicker({suggestedName:name,types:[{description:'Player YAML',accept:{'application/yaml':['.yaml']}}]});
+        const stream=await handle.createWritable();
+        await stream.write(yaml);
+        await stream.close();
+      } else {
+        const a=document.createElement('a');
+        a.href=URL.createObjectURL(new Blob([yaml],{type:'application/yaml'}));
+        a.download=name;
+        a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+        return;
+      }
+      notify('Player YAML saved.','success');
+    } catch (error) {
+      if (error.name!=='AbortError') notify('Could not save player YAML.','warn');
+    } finally { button.disabled=false; }
   };
 };

@@ -266,6 +266,7 @@
   }
 
   .panel[data-setup]{inset:0;margin:auto;width:min(580px,94vw);height:min(610px,94vh);resize:none;box-shadow:0 0 0 100vmax #01091dcf;outline:1px solid #4770a0}
+  .panel[data-setup=conn]{height:min(490px,94vh)}
   .panel[data-setup] nav,.panel[data-setup=hud] .tab.active>:not(.scud-hud-settings){display:none!important}
 
   .panel{background:linear-gradient(125deg,#142849,#0c182e 64%);border:1px solid #46628c;border-radius:10px}
@@ -283,11 +284,11 @@
   .panel input::placeholder{color:#9fb5d5}
   .panel .info-card,.panel #yamlForm fieldset,.panel nav button,.panel .btn.sec{background:#152c50;border-color:#355880;color:#d9eeff;border-radius:6px}
   .panel nav button.active{background:#504576;border-color:#ca9fd3;box-shadow:inset 0 -3px #efad86;color:white}
-  .panel .btn:not(.sec){background:linear-gradient(112deg,#ffd06c,#ff8a24);color:#071531;border:1px solid #ffcb83;box-shadow:none}
+  .panel[data-setup] .action-row button.btn:not(.sec),#yamlForm > button.btn{background:linear-gradient(112deg,#ffd06c,#ff8a24);color:#071531;border:1px solid #ffcb83;box-shadow:none}
   .panel .btn:hover:not(:disabled),.panel nav button:hover{filter:brightness(1.18)}
   .panel .btn[hidden],.panel .toggle-row[hidden]{display:none}
   .panel .action-row{margin-top:18px}
-  .panel .action-row .btn,#yamlForm .btn{min-height:42px;font:bold 14px Arial}
+  .panel .action-row .btn,#yamlForm > .btn{min-height:42px;font:bold 14px Arial}
   #linkResult{display:flex;gap:8px;align-items:center;min-height:24px;font-weight:700;color:#9fd6ff}
   #linkResult[data-state=ok]{color:#77efaa}
   #linkResult[data-state=error]{color:#ff848f}
@@ -303,6 +304,15 @@
     .panel .action-row{margin:10px 0 4px}
   }
   @media(max-width:440px){.panel .brand-mark,.panel .connection-state small{display:none}}
+  #yamlForm details{padding:11px 12px;margin:8px 0;background:#152c50;border:1px solid #355880;border-radius:5px}
+  #yamlForm summary{cursor:pointer;color:#b9deff;font-weight:bold}
+  #yamlForm details fieldset{border:0;padding:0;margin-bottom:0}
+  #yamlForm details legend{display:none}
+  #yamlForm fieldset label[hidden]{display:none}
+  #yamlForm fieldset legend{color:#8cd7ff;text-transform:uppercase;letter-spacing:.1em;font-size:11px}
+  #yamlForm fieldset label:not([hidden]){min-height:30px}
+  #yamlForm > label select{width:100%;margin-top:6px}
+  #yamlForm fieldset input[type=checkbox]{width:18px;height:18px}
 </style>
 <div class="toasts" aria-live="polite"></div>
 <div id="cardLocks" hidden></div>
@@ -383,7 +393,7 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
     <form id="yamlForm">
       <p class="muted">Create a new player file for generation. Your current seed stays unchanged.</p>
       <label>Player name<input name="player" required maxlength="16" pattern=".*\\S.*" placeholder="Racer"></label>
-      <button class="btn" type="submit">Save player YAML</button>
+      <button class="btn" type="submit">Export YAML</button>
     </form>
   </div>
   <div class="tab" data-tab="log" aria-label="Archipelago chat">
@@ -569,6 +579,8 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
     setup(tab,label) {
       document.getElementById('redux').inert=true;
       panel.dataset.setup=tab;
+      if (tab==='yaml') $('yamlForm').elements.namedItem('player').value ||= $('slot').value.trim().slice(0,16);
+      panel.querySelector('.tab[data-tab="'+(tab==='hud'?'stats':tab)+'"]').scrollTop=0;
       panel.querySelector('.brand-copy b').textContent=label;
       root.querySelector('nav button[data-tab="'+(tab==='hud'?'stats':tab)+'"]').click();
       ui.toggle(true);
@@ -783,7 +795,7 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
     renderHeader();
     if (activeTab === 'conn' && panel.classList.contains('open')) renderConn();
   });
-  client.on('connected', () => { ui.refresh(); ui.toast('Connected to Archipelago', 'success'); });
+  client.on('connected', () => { ui.refresh(); if (panel.dataset.setup!=='conn') ui.toast('Connected to Archipelago', 'success'); });
   client.on('items', ({ fresh }) => {
     document.dispatchEvent(new Event('reduxapchange'));
     if (fresh && fresh.length) {
@@ -841,7 +853,7 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
   });
   // Release checks are user-initiated so opening the game does not trigger an
   // unsolicited network request or compete with the first menu render.
-  client.on('refused', (errs) => { ui.toast(`Connection refused: ${errs.join(', ')}`, 'warn'); ui.log(`Refused: ${errs.join(', ')}`); });
+  client.on('refused', (errs) => { if (panel.dataset.setup!=='conn') ui.toast(`Connection refused: ${errs.join(', ')}`, 'warn'); ui.log(`Refused: ${errs.join(', ')}`); });
   client.on('print', ({ text, data, parts, type }) => {
     ui.log(text, { data, parts, type });
     // Notify when YOU sent an item to another player.

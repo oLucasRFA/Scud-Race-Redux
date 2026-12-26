@@ -497,6 +497,19 @@ require('electron').ipcMain.handle?.('redux-lan', (event,op,data) => {
       new URL(event.senderFrame.url).origin !== ORIGIN) throw Error('Invalid LAN source.');
   return lan.request(op,data);
 });
+require('electron').ipcMain.handle?.('redux-save-yaml', async (event,name,yaml) => {
+  if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame ||
+      new URL(event.senderFrame.url).origin !== ORIGIN) throw Error('Invalid export source.');
+  if (typeof name!=='string' || !/^[a-zA-Z0-9_-]{1,16}-scudrace[.]yaml$/.test(name) ||
+      typeof yaml!=='string' || yaml.length>65536 || !yaml.startsWith('name: ')) throw Error('Invalid YAML.');
+  const result=await dialog.showSaveDialog(mainWindow,{
+    defaultPath:name,filters:[{name:'Archipelago player',extensions:['yaml']}]
+  });
+  if (result.canceled || !result.filePath) return false;
+  if (!result.filePath.toLowerCase().endsWith('.yaml')) throw Error('Choose a .yaml file.');
+  await fs.promises.writeFile(result.filePath,yaml,'utf8');
+  return true;
+});
 const replayStore = require('./replay-store');
 require('electron').ipcMain.handle?.('redux-replays', async (event,op,name,data) => {
   if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame ||

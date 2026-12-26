@@ -7,9 +7,9 @@
   form.dataset.customPresets='1';
   const LS=(window.ScudReduxProfiles?.storage || window.localStorage),KEY='scudap.customPresets.v1';
 
-  const panel=document.createElement('section');
+  const panel=document.createElement('details');
   panel.className='info-card';
-  panel.innerHTML='<div class="card-heading"><h4>Saved presets</h4><span>THIS COMPUTER</span></div>' +
+  panel.innerHTML='<summary>Saved presets</summary>' +
     '<label>Preset name<input id="customPresetName" maxlength="40" placeholder="My Scud Race setup"></label>' +
     '<label>Saved presets<select id="customPresetSelect"><option value="">Choose a preset</option></select></label>' +
     '<div class="row"><button class="btn" id="customPresetSave" type="button">Save current</button>' +
