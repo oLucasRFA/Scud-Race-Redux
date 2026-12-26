@@ -1,6 +1,6 @@
 # Scud Race Redux
 
-Acompanhamento das entregas • Branch `scud-race-redux` • Base inicial `a938839`
+Acompanhamento das entregas • Branch `main` • Base inicial `a938839`
 
 ## Última revisão
 

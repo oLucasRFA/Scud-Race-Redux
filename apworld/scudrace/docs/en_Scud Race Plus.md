@@ -70,7 +70,7 @@ The client also includes a GT paint studio for the Porsche 911 GT2, Ferrari
 F40, Dodge Viper GTS-R and McLaren F1 GTR. Body colors, finishes, rim colors
 and race numbers are cosmetic client preferences, not Archipelago items.
 They do not unlock cars, change item logic or create location checks. See the
-project's [GT paint guide](https://github.com/oLucasRFA/Scud-Race-Plus-Archipelago/blob/main/docs/paint-customization.md)
+project's [GT paint guide](https://github.com/oLucasRFA/Scud-Race-Redux/blob/main/docs/paint-customization.md)
 for presets, codes and optional team sharing.
 
 ## What is the goal?

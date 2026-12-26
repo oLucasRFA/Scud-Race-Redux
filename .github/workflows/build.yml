@@ -219,7 +219,7 @@ jobs:
           if-no-files-found: error
 
       - name: Check cold launch and resume on a portrait Android emulator
-        if: github.ref == 'refs/heads/scud-race-redux'
+        if: github.ref == 'refs/heads/main'
         working-directory: client
         timeout-minutes: 12
         run: bash tools/test-android-launch.sh

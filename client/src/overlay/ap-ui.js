@@ -740,7 +740,7 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
     button.disabled = true;
     status.textContent = 'Checking GitHub Releases…';
     try {
-      const response = await fetch('https://api.github.com/repos/oLucasRFA/Scud-Race-Plus-Archipelago/releases/latest', {
+      const response = await fetch('https://api.github.com/repos/oLucasRFA/Scud-Race-Redux/releases/latest', {
         headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store',
       });
       if (response.status === 404) throw new Error('No published release is available yet.');

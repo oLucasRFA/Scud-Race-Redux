@@ -73,7 +73,7 @@ unset for visual checks. The studio test checks all four vehicles, rotation,
 reflection coordinates, paint codes, saved slots and cabinet isolation.
 Keep ROMs and local profile data out of Git and CI.
 
-In **Actions → Build → Run workflow**, select `scud-race-redux` and start the run.
+In **Actions → Build → Run workflow**, select `main` and start the run.
 This runs validation, builds the APK and portable Windows client, and installs
 the APK on a disposable Android emulator.
 The test checks cold launch and resume with the launcher locked to portrait.
