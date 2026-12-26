@@ -9,7 +9,7 @@ Acompanhamento das entregas • Branch `scud-race-redux` • Base inicial `a9388
 | Implementado | Menu | Quebras fixas nos títulos, confirmação com dois flashes, logo e anel centralizados em conjunto. O reflexo azul do REDUX é aplicado na interface. |
 | Implementado | GT Studio | Giro lento ao abrir, pausa pelo botão, espaço ou X no Xbox e quadrado no PlayStation. Rotação manual contínua. Estilos da vitrine de perfis isolados. |
 | Em revisão | Pintura | Resumo da escolha e resultado por tempo esgotado conferidos com o Porsche na ROM. Testes automatizados cobrem os quatro modelos. Conferir a chegada por voltas na ROM. |
-| Aguardando arquivos | Áudio | Eventos de movimento, confirmação e volta ligados ao volume da interface. Associar os três arquivos em `ScudRedux.menuClips` e conferir volume, silêncio e repetição. |
+| Implementado | Áudio | MoveMenu, ConfirmMenu e BackMenu usam o volume da interface e respeitam o modo mudo. Teste no Electron com ROM confirmou um disparo por ação no menu principal e áudio do gabinete em zero. Os três WAV foram verificados no pacote WebView do Android. |
 | Pendente | Identidade | Incorporar o reflexo azul ao PNG compartilhado com o README. |
 | Em revisão | Multiplayer | Repetir a validação com três e quatro pilotos, inclusive espectador e resultados individuais. Conferir Online e LAN entre duas máquinas. |
 | Pendente | Android | Testar em aparelho físico com ROM, toque, áudio e replays. |
