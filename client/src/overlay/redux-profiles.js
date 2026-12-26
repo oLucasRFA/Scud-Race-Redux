@@ -144,7 +144,73 @@
       if (!/^[a-z0-9-]{1,40}$/.test(mode)) throw Error('Invalid local mode.');
       storage.setItem('scudredux.progress.' + mode, JSON.stringify(value));
     }
-    return Object.freeze({ id, storage, storageFor, current, list, create, rename, select, remove, cabinetName, stats, favorite, record, progress, saveProgress });
+    // Only transfer driver-owned data. The default driver shares a namespace
+    // with the connection, device identifiers and the registry itself.
+    const portable = new Set([statsKey,'scudredux.avatar.v1','scud-race-options-v1',
+      'scud-display-v1','daytona-web-player-settings-v1','daytona-keyboard-bindings-v1',
+      'daytona-controller-profiles-v1','daytona-web-wheel-profiles-v1']);
+    function transferable(key) {
+      return portable.has(key) || /^scudredux[.]progress[.][a-z0-9-]{1,40}$/.test(key) ||
+        /^scudap[.](paint[.][0-3]([.](primary|secondary|rims|number|finish))?|gtPreset[.][0-3][.][1-5])$/.test(key);
+    }
+    function exportDriver() {
+      if (registryError) throw Error('Profile registry unavailable.');
+      const values = {};
+      const prefix = keyFor(id,'');
+      for (let i=0;i<raw.length;i++) {
+        const full=raw.key(i);
+        if (!full.startsWith(prefix)) continue;
+        const key=full.slice(prefix.length);
+        if (transferable(key)) values[key]=raw.getItem(full);
+      }
+      return {format:'scud-redux-driver',version:1,name:current().name,values};
+    }
+    function validateValue(key,value) {
+      if (!transferable(key) || typeof value!=='string') return false;
+      if (key.startsWith('scudap.')) return value.length<=256;
+      const data=JSON.parse(value);
+      if (key.startsWith('scudredux.progress.')) return true;
+      if (!data || typeof data!=='object') return false;
+      if (key!==statsKey) return true;
+      const count=n=>Number.isSafeInteger(n) && n>=0;
+      const race=r=>r && typeof r==='object' && (!r.car || typeof r.car==='string');
+      return ['attempts','finishes','wins','podiums','laps','overtakes'].every(k=>count(data[k])) &&
+        Array.isArray(data.history) && data.history.length<=100 && data.history.every(race) &&
+        (!data.carUses || (Array.isArray(data.carUses) && data.carUses.every(pair=>
+          Array.isArray(pair) && typeof pair[0]==='string' && count(pair[1])))) &&
+        data.best && typeof data.best==='object' && !Array.isArray(data.best) &&
+        Object.values(data.best).every(b=>b && count(b.lap) && race(b.race) &&
+          count(b.race.raceTicks) && Array.isArray(b.race.lapTicks) && b.race.lapTicks.every(count));
+    }
+    function importDriver(file) {
+      if (file?.format!=='scud-redux-driver' || file.version!==1 || typeof file.name!=='string' ||
+          !file.values || typeof file.values!=='object' || Array.isArray(file.values) ||
+          !Object.entries(file.values).every(([k,v])=>validateValue(k,v))) throw Error('Invalid driver file.');
+      const base=nameOf(file.name);
+      let name=base;
+      for (let i=2;registry.profiles.some(p=>p.name.toLowerCase()===name.toLowerCase());i++) {
+        const suffix=' ('+i+')';
+        name=base.slice(0,24-suffix.length).trimEnd()+suffix;
+      }
+      const target=uuid();
+      if (!validId(target) || target===DEFAULT || registry.profiles.some(p=>p.id===target)) throw Error('Invalid new driver ID.');
+      const driver={id:target,name};
+      const written=[];
+      try {
+        for (const [key,value] of Object.entries(file.values)) {
+          const full=keyFor(target,key);
+          if (raw.getItem(full)!==null) throw Error('Driver ID in use.');
+          raw.setItem(full,value);
+          written.push(full);
+        }
+        commit({...registry,profiles:[...registry.profiles,driver]});
+      } catch (error) {
+        for (const full of written) raw.removeItem(full);
+        throw error;
+      }
+      return {...driver};
+    }
+    return Object.freeze({ exportDriver, importDriver, id, storage, storageFor, current, list, create, rename, select, remove, cabinetName, stats, favorite, record, progress, saveProgress });
   }
   if (typeof module !== 'undefined' && module.exports) module.exports = { createProfiles };
   else root.ScudReduxProfiles = createProfiles(root.localStorage);
