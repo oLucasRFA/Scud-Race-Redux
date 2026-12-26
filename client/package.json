@@ -1,7 +1,7 @@
 {
   "name": "scudrace-ap",
   "productName": "ScudRaceAP",
-  "version": "1.6.0",
+  "version": "1.0.0",
   "description": "Scud Race Plus clients for Windows and Android, integrated with Archipelago Multiworld",
   "main": "src/main.js",
   "license": "MIT",
@@ -71,7 +71,7 @@
       "icon": "build/icon.ico"
     },
     "portable": {
-      "artifactName": "ScudRaceAP-${version}-portable.exe"
+      "artifactName": "ScudRaceRedux-${version}-portable.exe"
     }
   },
   "dependencies": {

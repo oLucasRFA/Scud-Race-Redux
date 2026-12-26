@@ -98,7 +98,7 @@ adds the APContainer metadata required by Archipelago 0.6.4. Use the container
 version supported by the Archipelago release you target. Build the portable
 client on Windows. The window uses \`client/src/icon.png\`. Keep the transparent
 padding when regenerating the Windows icon. Electron Builder uses
-\`client/build/icon.ico\` for \`client/dist/ScudRaceAP-<version>-portable.exe\`.
+\`client/build/icon.ico\` for \`client/dist/ScudRaceRedux-<version>-portable.exe\`.
 
 ## Build the Android APK
 
@@ -117,7 +117,7 @@ npm run fetch-game
 npm run build:android
 npm run test:android
 cd android
-gradle --no-daemon -PscudapVersion=1.6.0 assembleDebug
+gradle --no-daemon -PscudapVersion=1.0.0 assembleDebug
 ```
 
 The APK is generated at
@@ -175,12 +175,12 @@ version. For example:
 \`\`\`sh
 git switch main
 git pull --ff-only origin main
-git tag -a v1.6.0 -m "Scud Race Plus × Archipelago v1.6.0"
-git push origin v1.6.0
+git tag -a v1.0.0 -m "Scud Race Redux v1.0.0"
+git push origin v1.0.0
 \`\`\`
 
 For revisions with the manual workflow, dispatch the build on the tag using
-`gh workflow run build.yml --ref v1.6.0`. Only a `v*` tag enables the
+`gh workflow run build.yml --ref v1.0.0`. Only a `v*` tag enables the
 **Publish the release** job. After checks and builds pass, it creates a
 GitHub Release **draft** and uploads three assets: \`scudrace.apworld\`, the portable Windows
 \`.exe\` and the Android debug APK. Review the generated notes and all three

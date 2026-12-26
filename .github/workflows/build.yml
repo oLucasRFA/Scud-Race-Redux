@@ -210,8 +210,8 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "package: name='io.github.scudraceap.debug'"
           mkdir -p dist
-          cp "$APK" "dist/ScudRaceAP-$VERSION-android-debug.apk"
-          sha256sum "dist/ScudRaceAP-$VERSION-android-debug.apk"
+          cp "$APK" "dist/ScudRaceRedux-$VERSION-android-debug.apk"
+          sha256sum "dist/ScudRaceRedux-$VERSION-android-debug.apk"
       - uses: actions/upload-artifact@v6
         with:
           name: android-apk
@@ -237,34 +237,37 @@ jobs:
           path: artifacts
       - uses: softprops/action-gh-release@v2
         with:
-          name: Scud Race Plus × Archipelago ${{ github.ref_name }}
-          body: |
-            Download the portable Windows client or Android APK and install scudrace.apworld in Archipelago 0.6.4 or later. CI tests the APWorld against Archipelago 0.6.4 and the current development branch. The Android APK is debug-signed for direct installation, not Google Play distribution.
-            Bring your own Scud Race Plus ROM. No installer is needed.
-
-            Create a player file under F9 → YAML when generating a new world. The YAML screen includes Balanced, Casual, Challenge and goal-specific presets. Existing seeds remain compatible with client-side history, statistics and diagnostics.
-
-            Highlights of ${{ github.ref_name }}
-            - Track race status, overtakes, goal progress and upcoming milestones in a floating HUD. Transparent windows wrap long labels and expand to show all five checks when space permits.
-            - HUD windows follow their screen edges when the window is maximized or restored.
-            - Fixed Windows startup when shader files use CRLF line endings.
-            - Added shared multiworld championships with configurable points and standings stored in Archipelago DataStorage.
-            - Added CSV and JSON export for available race history, including car, transmission, position, laps, overtakes and client-observed session duration.
-            - Added multiworld race comparisons for Scud Race slots in the same team.
-            - Customize both body colors, finish, wheel color and race number of each GT car in Settings → Experimental → GT paint studio. The selection thumbnails and in-race models show your local colors.
-            - Added three deterministic UTC daily challenges and a local achievement collection independent from Archipelago progression.
-            - Added Scud Race, Night Circuit, Retro Arcade and High Contrast themes for the Archipelago panel.
-            - Added local YAML preset management with save, load, delete, import and export.
-            - Added exportable memory diagnostics, up to 20 named memory-map profiles per exact game revision, and stricter validation and atomic persistence for custom memory maps.
-            - Improved WebSocket reconnection during handshakes and kept location checks queued until server acknowledgement.
-            - Added per-installation synchronized history and mergeable cumulative counters with a bounded history.
-            - Added pinned game source caching, shallow fetching and automated release version consistency checks.
-
-            Session duration is measured by the client wall clock and is not the game's official timer. The HUD and Stats features are client-side.
-
-            See the guide for goals, checks, YAML settings, HUD and statistics. Start Single Player after connecting with F9. Enable DeathLink in Connection or set `death_link: true` in your YAML.
-            [Setup](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/README.md) · [Player guide and YAML](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/docs/playing.md)
+          name: Scud Race Redux ${{ github.ref_name }}
           draft: true
+          fail_on_unmatched_files: true
+          body: |
+            ## Welcome to Scud Race Redux
+
+            Race solo, share a screen with up to three friends, or join an Archipelago multiworld. Redux builds on the Scud Race Plus web port with controller-friendly menus and individual driver profiles.
+
+            ### On the grid
+
+            - **Single Player** — Choose Standard, Endurance or Time Lap.
+            - **Split Screen** — Race with 2–4 drivers, choose a layout and use separate monitors on Windows.
+            - **GT Studio** — Save and share paint designs, wheels, finishes and custom race numbers inside the original decals.
+            - **Replays and Ghost Battle** — Review steering and pedal inputs or race a saved Time Lap ghost.
+            - **Archipelago** — Connect to a multiworld to unlock cars, courses and transmissions. Local racing works independently.
+
+            ### Download and play
+
+            | File | How to use it |
+            | --- | --- |
+            | Windows portable EXE | Run the file directly. No installer is required. |
+            | Android APK | Install directly on a compatible device. This build uses a debug signature. |
+            | scudrace.apworld | Install in Archipelago 0.6.4 or later for multiworld generation. Optional for local play. |
+
+            **Bring your own complete Scud Race Plus ROM ZIP.** Select it on first launch. No ROM is included.
+
+            Online and LAN play still need testing between physical devices. Grand Prix is planned for a future update.
+
+            [Player guide](https://github.com/oLucasRFA/Scud-Race-Redux/blob/main/docs/playing.md) · [Android requirements](https://github.com/oLucasRFA/Scud-Race-Redux/blob/main/client/android/README.md) · [Credits and notices](https://github.com/oLucasRFA/Scud-Race-Redux/blob/main/THIRD_PARTY_NOTICES.md)
+
+            Unofficial fan project, unaffiliated with Sega. Scud Race belongs to Sega.
           files: |
             artifacts/apworld/scudrace.apworld
             artifacts/windows-client/*-portable.exe
