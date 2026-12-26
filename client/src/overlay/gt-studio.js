@@ -82,7 +82,7 @@
   function toolbar() {
     page.classList.toggle('inspect',inspecting);
     $('[data-act=inspect]').textContent=inspecting?'Editor':'Inspect';
-    $('[data-act=spin]').textContent=spin?'Pause spin':'Auto spin';
+    $('[data-act=spin]').textContent=spin?'Pause rotation':'Auto rotate';
     $('[data-act=compare]').textContent=compare?'Show edit':'Compare';
     for (const key of ['spin','compare']) $('[data-act='+key+']').setAttribute('aria-pressed',key==='spin'?spin:compare);
     for (const key of ['undo','redo']) $('[data-act='+key+']').disabled=mode!=='main'||!history[id][key].length;
@@ -363,9 +363,12 @@
     }
     if (key==='accept') actions[index]();
   }
+  let turnKey, pendingTurn=0;
+  addEventListener('keyup',e=>{ if (turnKey===e.code) turnKey=null; });
+  addEventListener('blur',()=>{ turnKey=null; });
   function rotate(amount) {
     if (spin) {spin=false; toolbar();}
-    angle+=amount; dirty=true;
+    pendingTurn+=amount;
   }
   function key(e) {
     if (device!=='keyboard') hints('keyboard');
@@ -393,7 +396,13 @@
       Tab:e.shiftKey?'up':'down'}[e.code];
     if (!action) return;
     e.preventDefault();
-    if (action==='rotate') return rotate(e.code==='KeyJ'?-.09:.09);
+    if (action==='rotate'||(inspecting && ['left','right'].includes(action))) {
+      if (!e.repeat) {
+        turnKey=e.code;
+        rotate(['KeyJ','ArrowLeft'].includes(turnKey)?-.05:.05);
+      }
+      return;
+    }
     if (!e.repeat || ['left','right','up','down'].includes(action)) act(action,e.shiftKey);
   }
   function padInput(t,dt) {
@@ -414,6 +423,10 @@
     }
     if (!action) {held=null;return;}
     if (held===undefined) return; // Require release after entering from the menu.
+    if (inspecting && (action==='left'||action==='right')) {
+      rotate((action==='left'?-1:1)*dt*.002);
+      return;
+    }
     if (held!==action) {
       since=t; repeatAt=t+330; held=action; act(action);
     } else if (t>=repeatAt && ['left','right','up','down'].includes(action)) {
@@ -470,7 +483,12 @@
       padInput(t,dt);
       if (page.hidden) return;
       const ready=!!view?.ready(id);
-      if (ready && spin) {angle+=dt*.00046;dirty=true;}
+      if (turnKey) rotate((['KeyJ','ArrowLeft'].includes(turnKey)?-1:1)*dt*.002);
+      if (ready && Math.abs(pendingTurn)>.0001) {
+        const step=pendingTurn*(1-Math.exp(-dt/55));
+        angle+=step; pendingTurn-=step; dirty=true;
+      }
+      if (ready && spin) {angle+=dt*.00030;dirty=true;}
       if (dirty) {
         dirty=false; loader.hidden=ready;
         canvas.style.visibility=ready?'visible':'hidden';
@@ -493,7 +511,7 @@
     leave=onLeave; device=source||'keyboard';
     $('#driver').textContent=window.ScudReduxProfiles.current().name;
     id=garage.current; page.hidden=false; angle=-2.38;
-    held=undefined; last=performance.now(); spin=false; inspecting=false;
+    held=undefined; last=performance.now(); turnKey=null; pendingTurn=0; spin=true; inspecting=false;
     canvas.style.visibility='hidden'; page.classList.remove('ready');
     main(0); prepare(); frame=requestAnimationFrame(tick);
   }

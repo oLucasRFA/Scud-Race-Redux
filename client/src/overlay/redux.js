@@ -22,7 +22,7 @@
       @keyframes credit { 0%,100% {opacity:0} 20%,78% {opacity:1} }
     }`;
   root.append(style);
-  const logo='<img class="redux-logo" src="/ap/scudraceredux.png" width="728" height="302" alt="Scud Race Redux" fetchpriority="high">';
+  const logo='<picture class="redux-logo"><img src="/ap/scudraceredux.png" width="728" height="302" alt="Scud Race Redux" fetchpriority="high"></picture>';
   const cards = [
     ['ORIGINAL ARCADE GAME', 'SCUD RACE PLUS', '© SEGA. Original game and trademarks belong to SEGA.'],
     ['WEB PORT', 'Johann Ruiz', 'Daytona USA 2 Power Edition Recomp by Johann Ruiz'],
@@ -155,10 +155,14 @@
     #load { position:absolute; inset:0; display:grid; place-items:center; text-align:center;
       background:linear-gradient(120deg,#031230fa 8%,#091c43b5 65%,#b3411470),url('/ap/redux.webp') center/cover }
     #load div { display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; gap:3vh; width:min(88vw,728px) }
-    #load div:has(p:empty) { position:relative; display:block }
-    #load div:has(p:empty) h1 { margin:0 auto }
-    #load p:empty { position:absolute; top:calc(100% + 5vh); left:50%; translate:-50% 0 }
-    .redux-logo { display:block; width:100%; height:auto; filter:drop-shadow(0 .6vh .7vh #020719b3) }
+    .redux-logo img { display:block; width:100%; height:auto }
+    .redux-logo::after { content:""; position:absolute; inset:0; pointer-events:none;
+      mask:url('/ap/scudraceredux.png') center/100% 100% no-repeat; mix-blend-mode:screen;
+      background:radial-gradient(ellipse 3% 1.4% at 32% 72%,#ffffffac,transparent),
+        radial-gradient(ellipse 3% 1.4% at 53% 72%,#ffffffac,transparent),
+        radial-gradient(ellipse 3% 1.4% at 73% 72%,#ffffffac,transparent),
+        linear-gradient(transparent 67%,#276aff80 70%,#81bcffce 72%,#3678ff70 74%,transparent 77%) }
+    .redux-logo { position:relative; display:block; width:100%; height:auto; filter:drop-shadow(0 .6vh .7vh #020719b3) }
     #load h1 { position:static; width:min(82vw,91vh,728px); margin:0 0 2vh }
     #credits .redux-logo { width:min(76vw,80vh,660px); margin:0 auto 2vh }
     #load p { margin:0; color:#e1edff; text-shadow:0 2px 4px black; font-size:clamp(13px,2.2vh,22px) }

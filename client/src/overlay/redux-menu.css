@@ -45,7 +45,7 @@ svg{width:1.18em;height:1.18em;fill:none;stroke:currentColor;stroke-width:1.9;st
 #menu .row[aria-current=true] svg{top:9%}
 #menu .row:is([data-layer="2"],[data-layer="3"]) svg{top:36%}
 #menu .row:is([data-layer="2"],[data-layer="3"]) strong{opacity:0}
-#menu .row strong{display:grid;overflow-wrap:normal;place-items:center;position:absolute;top:54%;height:27%;left:calc(17% + var(--offset));right:calc(17% - var(--offset));font:900 .78em/1 Arial;transition:top .36s,left .36s,right .36s,opacity .18s;letter-spacing:-.025em;text-wrap:balance}
+#menu .row strong{display:flex;white-space:nowrap;align-items:center;justify-content:center;position:absolute;top:54%;height:27%;left:calc(17% + var(--offset));right:calc(17% - var(--offset));font:900 .78em/1 Arial;transition:top .36s,left .36s,right .36s,opacity .18s;letter-spacing:-.025em}
 #menu .row[aria-current=true] strong{top:39%;left:6%;right:6%;font-style:italic;font-size:1.08em}
 #menu .desc{position:absolute;inset:auto 0 6%;display:flex;align-items:center;justify-content:space-between;gap:.3em;
  background:linear-gradient(90deg,#192032ed,#3a251fdd);text-align:left;padding:.45em .7em;color:white;min-height:22%;

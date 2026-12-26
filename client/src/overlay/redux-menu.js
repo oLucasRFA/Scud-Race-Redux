@@ -142,7 +142,7 @@
           <use href="#apLobes" transform="translate(28 0) scale(-1 1)"/>
           <circle cx="14" cy="23.5" r="5.25"/>
         </svg>`;
-    button.innerHTML = symbol+'<strong>'+label.replace('Archipelago','Archi&shy;pelago')+'</strong>';
+    button.innerHTML = symbol+'<strong><span>'+label.replace('Archipelago','Archi pelago').replace(' ','<br>')+'</span></strong>';
     const text = document.createElement('span');
     text.className = 'desc';
     text.id = 'mode-'+n;
@@ -227,7 +227,11 @@
     if (choosing || !visible()) return;
     choosing = menu.inert = true;
     if (!motion.matches) {
-      const pulse = buttons[index].animate([{scale:1},{scale:.94,offset:.32},{scale:1.1,filter:'brightness(1.38)'}],{duration:225,easing:'ease-out'});
+      const flash = 'invert(1) hue-rotate(180deg) brightness(1.25)';
+      const pulse = buttons[index].animate([
+        {scale:1,filter:'none'}, {scale:.96,filter:flash}, {scale:1,filter:'none'},
+        {scale:1.03,filter:flash}, {scale:1.06,filter:'none'}
+      ],{duration:360,easing:'steps(4, end)'});
       await pulse.finished.catch(()=>{});
     }
     choosing = menu.inert = false;
