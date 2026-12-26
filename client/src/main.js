@@ -21,6 +21,7 @@
 
 const { app, BrowserWindow, Menu, shell, dialog } = require('electron');
 const http = require('http');
+const { createHash } = require('node:crypto');
 const fs = require('fs');
 const path = require('path');
 const { patchEngineWorker, patchEngineHost } = require('./engine-patch');
@@ -156,19 +157,21 @@ function send(res, status, body, type = 'text/plain; charset=utf-8') {
   res.end(body);
 }
 
-// Transformed game assets are deterministic for a given file revision.
-// Reusing them avoids repeated disk reads and patch work after reloads.
+// The pinned game may stay identical across Redux updates. Only reuse the
+// source stat inside this process. HTTP caches must validate the patched bytes.
 const preparedFileCache = new Map();
 function readPreparedFile(filePath, st, transform, cacheNamespace = '') {
   const key = `${cacheNamespace}:${filePath}`;
   const cached = preparedFileCache.get(key);
-  if (cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size) return cached.value;
+  if (cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size) return cached;
   const value = transform(fs.readFileSync(filePath, 'utf8'));
-  preparedFileCache.set(key, { mtimeMs: st.mtimeMs, size: st.size, value });
-  return value;
+  const etag = '"redux-' + createHash('sha256').update(value).digest('hex') + '"';
+  const prepared = { mtimeMs: st.mtimeMs, size: st.size, value, etag };
+  preparedFileCache.set(key, prepared);
+  return prepared;
 }
 
-function assetCacheHeaders(filePath, st, req, res) {
+function assetCacheHeaders(filePath, st, req, res, preparedTag) {
   let headers = {};
   if (filePath.startsWith(USER_DIR)) {
     headers['Cache-Control'] = 'no-store';
@@ -179,7 +182,7 @@ function assetCacheHeaders(filePath, st, req, res) {
   }
   const ext = path.extname(filePath).toLowerCase();
   if (ext !== '.html' && !filePath.startsWith(USER_DIR)) {
-    const etag = `"${app.getVersion()}-${st.size}-${st.mtimeMs}"`;
+    const etag = preparedTag || `"${app.getVersion()}-${st.size}-${st.mtimeMs}"`;
     headers.ETag = etag;
     const validators = (req.headers['if-none-match'] || '').split(',').map(value => value.trim());
     if (validators.includes(etag) || validators.includes('*')) {
@@ -196,28 +199,29 @@ function serveFile(req, res, filePath) {
     if (err || !st.isFile()) return send(res, 404, 'Not found');
     const ext = path.extname(filePath).toLowerCase();
     const type = MIME[ext] || 'application/octet-stream';
-    const cacheHeaders = assetCacheHeaders(filePath, st, req, res);
-    if (cacheHeaders === false) return;
+    function sendPrepared({ value, etag }) {
+      const headers = assetCacheHeaders(filePath, st, req, res, etag);
+      if (headers === false) return;
+      res.writeHead(200, securityHeaders({ ...headers, 'Content-Type': type, 'Content-Length': Buffer.byteLength(value) }));
+      return req.method === 'HEAD' ? res.end() : res.end(value);
+    }
 
     // Use this desktop release number for the embedded game's version and room compatibility.
     if (filePath.startsWith(GAME_DIR) && path.basename(filePath) === 'version.js') {
       const { patchVersion } = require('./menu-patch');
       const src = readPreparedFile(filePath, st, value => patchVersion(value, app.getVersion()), app.getVersion());
-      res.writeHead(200, securityHeaders({ ...cacheHeaders, 'Content-Type': type, 'Content-Length': Buffer.byteLength(src) }));
-      return req.method === 'HEAD' ? res.end() : res.end(src);
+      return sendPrepared(src);
     }
 
     if (filePath.startsWith(GAME_DIR) && path.basename(filePath) === 'engine-host.js') {
       const src = readPreparedFile(filePath, st, patchEngineHost);
-      res.writeHead(200, securityHeaders({ ...cacheHeaders, 'Content-Type': type, 'Content-Length': Buffer.byteLength(src) }));
-      return req.method === 'HEAD' ? res.end() : res.end(src);
+      return sendPrepared(src);
     }
 
     if (filePath.startsWith(GAME_DIR) && ['main.js', 'central-link-net.js', 'nvram.js', 'input.js', 'webgpu-renderer.js', 'controller-tilt.js', 'touch-tilt.js', 'room-ui.js', 'ffb-helper.js'].includes(path.basename(filePath))) {
       const name = path.basename(filePath);
       const src = readPreparedFile(filePath, st, value => require('./menu-patch').patch(name, value), app.getVersion());
-      res.writeHead(200, securityHeaders({ ...cacheHeaders, 'Content-Type': type, 'Content-Length': Buffer.byteLength(src) }));
-      return req.method === 'HEAD' ? res.end() : res.end(src);
+      return sendPrepared(src);
     }
 
     if (filePath === path.join(GAME_DIR, 'shaders', 'compose.wgsl') ||
@@ -231,16 +235,14 @@ function serveFile(req, res, filePath) {
         console.error('[ScudAP] Failed to prepare ' + name, error);
         return send(res, 500, 'Failed to prepare ' + name);
       }
-      res.writeHead(200, securityHeaders({ ...cacheHeaders, 'Content-Type': type, 'Content-Length': Buffer.byteLength(shader) }));
-      return req.method === 'HEAD' ? res.end() : res.end(shader);
+      return sendPrepared(shader);
     }
 
     // Game engine-worker.js: re-report the arcade RAM pointer once main() has set it up
     // (the stock worker only sends it in 'ready', before main(), when it is still 0).
     if (filePath.startsWith(GAME_DIR) && path.basename(filePath) === 'engine-worker.js') {
       const src = readPreparedFile(filePath, st, patchEngineWorker);
-      res.writeHead(200, securityHeaders({ ...cacheHeaders, 'Content-Type': type, 'Content-Length': Buffer.byteLength(src) }));
-      return req.method === 'HEAD' ? res.end() : res.end(src);
+      return sendPrepared(src);
     }
 
     // Game index.html: inject the Archipelago layer at the top of <head>.
@@ -263,10 +265,11 @@ function serveFile(req, res, filePath) {
               Archipelago mod by LucasRFA and DesertCoach.</p>
           </aside>`);
       }, app.getVersion());
-      res.writeHead(200, securityHeaders({ ...cacheHeaders, 'Content-Type': type, 'Content-Length': Buffer.byteLength(html) }));
-      return req.method === 'HEAD' ? res.end() : res.end(html);
+      return sendPrepared(html);
     }
 
+    const cacheHeaders = assetCacheHeaders(filePath, st, req, res);
+    if (cacheHeaders === false) return;
     res.writeHead(200, securityHeaders({ ...cacheHeaders, 'Content-Type': type, 'Content-Length': st.size }));
     if (req.method === 'HEAD') return res.end();
     fs.createReadStream(filePath).pipe(res);
@@ -663,7 +666,21 @@ app.whenReady().then(async () => {
     app.quit();
     return;
   }
-  if (SMOKE_TEST) smokePhase = 'building the application menu';
+  if (SMOKE_TEST) {
+    // Simulate an upgrade with the same app version and unchanged game checkout.
+    smokePhase = 'checking patched game cache after upgrade';
+    const st = fs.statSync(path.join(GAME_DIR, 'main.js'));
+    const oldTag = '"' + app.getVersion() + '-' + st.size + '-' + st.mtimeMs + '"';
+    const request = tag => fetch(ORIGIN + '/main.js', { headers: { 'If-None-Match': tag } });
+    const fresh = await request(oldTag);
+    if (fresh.status !== 200) throw Error('Pinned source incorrectly validated stale game code');
+    const body = await fresh.text();
+    const tag = fresh.headers.get('etag');
+    if (tag !== '"redux-' + createHash('sha256').update(body).digest('hex') + '"')
+      throw Error('Expected cache validator for patched main.js');
+    if ((await request(tag)).status !== 304) throw Error('Unchanged game code did not revalidate');
+    smokePhase = 'building the application menu';
+  }
   buildMenu();
   if (SMOKE_TEST) smokePhase = 'creating the hidden smoke-test BrowserWindow';
   createWindow();
