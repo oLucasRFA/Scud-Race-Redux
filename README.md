@@ -59,6 +59,10 @@ Redux runs the arcade game through [johannruiz’s web port](https://github.com/
 
 ## Archipelago Multiworld
 
+<p align="center">
+  <img src="readme/archipelago-redux.png" width="400" alt="Archipelago × Scud Race Redux">
+</p>
+
 Race to unlock courses, cars and transmissions across games in [Archipelago](https://archipelago.gg). Install the **apworld** package, prepare your [player YAML](docs/playing.md#yaml-reference) and choose **Archipelago → Connection**. Use **F9** or the Android **AP** button to check inventory, progress and hints. Optional **DeathLink** shares timeouts with linked players.
 
 <img src="readme/divider.svg" width="100%" alt="">
