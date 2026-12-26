@@ -1,6 +1,19 @@
 # Scud Race Redux
 
-Direção aprovada para planejamento • Branch `scud-race-redux` • Base inicial `a938839`
+Acompanhamento das entregas • Branch `scud-race-redux` • Base inicial `a938839`
+
+## Última revisão
+
+| Estado | Área | Resultado ou próximo teste |
+| --- | --- | --- |
+| Implementado | Menu | Quebras fixas nos títulos, confirmação com dois flashes, logo e anel centralizados em conjunto. O reflexo azul do REDUX é aplicado na interface. |
+| Implementado | GT Studio | Giro lento ao abrir, pausa pelo botão, espaço ou X no Xbox e quadrado no PlayStation. Rotação manual contínua. Estilos da vitrine de perfis isolados. |
+| Em revisão | Pintura | Resumo da escolha e resultado por tempo esgotado conferidos com o Porsche na ROM. Testes automatizados cobrem os quatro modelos. Conferir a chegada por voltas na ROM. |
+| Aguardando arquivos | Áudio | Eventos de movimento, confirmação e volta ligados ao volume da interface. Associar os três arquivos em `ScudRedux.menuClips` e conferir volume, silêncio e repetição. |
+| Pendente | Identidade | Incorporar o reflexo azul ao PNG compartilhado com o README. |
+| Em revisão | Multiplayer | Repetir a validação com três e quatro pilotos, inclusive espectador e resultados individuais. Conferir Online e LAN entre duas máquinas. |
+| Pendente | Android | Testar em aparelho físico com ROM, toque, áudio e replays. |
+| Planejado | Grand Prix | Definir catálogo, regulamento, pontuação e progresso salvo. Novas pistas dependem de colisão e IA. |
 
 O objetivo é abrir o jogo como um título de corrida de console, com o arcade rodando por trás e o Archipelago como uma das formas de jogar. A primeira entrega deve permitir sair da abertura, iniciar uma corrida e voltar ao menu usando apenas o controle. O nome será **Scud Race Redux**. O catálogo deve permitir novos carros e pistas sem invalidar campeonatos salvos, pinturas ou replays antigos. Usar identificadores estáveis para veículos e pistas.
 
