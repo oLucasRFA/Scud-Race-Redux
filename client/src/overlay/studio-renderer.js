@@ -192,8 +192,8 @@
   // different: a transparent surface instead of the cabinet's 2D tile layers.
   function createView(canvas, r) {
     const device = r.device, q = device.queue;
-    const ctx = canvas.getContext('webgpu'), format = navigator.gpu.getPreferredCanvasFormat();
-    ctx.configure({device, format, alphaMode:'premultiplied'});
+    const ctx = canvas?.getContext('webgpu'), format = ctx ? navigator.gpu.getPreferredCanvasFormat() : 'rgba8unorm';
+    ctx?.configure({device, format, alphaMode:'premultiplied'});
     const module = device.createShaderModule({code:`
       @group(0) @binding(0) var car: texture_2d<f32>;
       struct Ground { projection:vec4f, body:vec4f, axles:vec4f }
@@ -239,6 +239,7 @@
     const floorData = new Float32Array(12);
     const floorUniform = device.createBuffer({size:48,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
     let color, depth, output, lastModel, lastPose;
+    if (!canvas) canvas={clientWidth:110,clientHeight:110};
     function resize() {
       const density = Math.min(2,1600/Math.max(canvas.clientWidth,canvas.clientHeight));
       const w = Math.max(1,Math.round(canvas.clientWidth*density)), h = Math.max(1,Math.round(canvas.clientHeight*density));
@@ -250,7 +251,7 @@
       depth=device.createTexture({size:[w,h],format:'depth32float',usage});
       output=group(blit.getBindGroupLayout(0),[color.createView(),{buffer:floorUniform}]);
     }
-    function draw(model, id, angle, zoom, design) {
+    function draw(model, id, angle, zoom, design, target) {
       resize();
       const pose = model.poses[bin(angle)];
       if (lastModel !== model) {
@@ -331,13 +332,13 @@
         else pass.draw(pose.refs.length/2-pose.opaque,1,pose.opaque);
       }
       pass.end();
-      const composite=encoder.beginRenderPass({colorAttachments:[attachment(ctx.getCurrentTexture().createView())]});
+      const composite=encoder.beginRenderPass({colorAttachments:[attachment(target || ctx.getCurrentTexture().createView())]});
       composite.setPipeline(blit); composite.setBindGroup(0,output); composite.draw(3); composite.end();
       q.submit([encoder.finish()]);
     }
     function destroy() {
       for (const item of [color,depth,texture,uniforms,floorUniform,refs,statics,instances,cpu,colours]) item?.destroy();
-      ctx.unconfigure();
+      ctx?.unconfigure();
     }
     return {draw,destroy};
   }
@@ -451,6 +452,49 @@
         else expiry=setTimeout(clearCache,45000);
       }
     };
+  };
+  // Render only changed designs. Each cabinet owns its own four layers.
+  // Never wait for the showroom on the render thread. The original masks
+  // remain available while the local ROM cache warms up.
+  const previews=new WeakMap();
+  function warmCards(rom) {
+    acquire(rom);
+    clearTimeout(expiry);
+    expiry=setTimeout(()=>{if (!pending?.reports.size) clearCache();},45000);
+  }
+  window.ScudStudioRenderer.warmCards = () => {
+    const rom=window.ScudRedux?.studioROM;
+    if (rom && garage.hasCustomCards()) warmCards(rom);
+  };
+  window.ScudStudioRenderer.cards = (r,designs) => {
+    const rom=window.ScudRedux?.studioROM;
+    if (!rom || !r.gtCards) return 0;
+    let state=previews.get(r);
+    if (state?.designs!==designs || state.rom!==rom) {
+      warmCards(rom);
+      state={rom,designs,bits:0,done:false};
+      previews.set(r,state);
+    }
+    if (state.done || pending?.rom!==rom || pending.failed) return state.bits;
+    const job=pending;
+    let view;
+    try {
+      for (let i=0;i<4;i++) {
+        const card=designs[i];
+        if (!card || (state.bits & (1<<i))) continue;
+        const model=job.models[card.id];
+        if (model.count!==STEPS) continue;
+        view??=createView(null,r);
+        const layer=r.gtCards.createView({dimension:'2d',baseArrayLayer:i,arrayLayerCount:1});
+        view.draw(model,card.id,-2.38,1.09,card.design,layer);
+        state.bits |= 1<<i;
+      }
+      if (designs.every((d,i)=>!d || (state.bits & (1<<i)))) state.done=true;
+    } catch (error) {
+      state.done=true;
+      console.warn('[GT Studio] Card preview unavailable',error);
+    } finally { view?.destroy(); }
+    return state.bits;
   };
   window.ScudStudioRenderer.focus = selected => {
     clearTimeout(warm);

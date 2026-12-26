@@ -287,6 +287,7 @@
     hints(device);
   }
   function race(device,error='') {
+    if (shell.mode==='ap' || shell.arcade.raceRules().customPaint) window.ScudStudioRenderer?.warmCards?.();
     if (shell.mode==='ap') return multiworld(device,error);
     const rules=shell.arcade.raceRules();
     device=open('race','Single Player',device,()=>{leave();shell.openMenu();});
