@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="client/src/overlay/scudraceredux.png" width="540" alt="Scud Race Redux">
+  <img src="readme/menu-logo.png" width="540" alt="Scud Race Redux">
 </p>
 
 <p align="center"><strong>WINDOWS &nbsp; / &nbsp; ANDROID &nbsp; • &nbsp; 1–4 LOCAL DRIVERS</strong></p>

@@ -12,7 +12,7 @@ Scud Race Redux aims to make the arcade game feel at home on a console. The cabi
 | Implemented | GT Studio | The car rotates slowly by default. Pause with the on-screen button, Space, Xbox X or PlayStation Square. Manual rotation is continuous. Profile showroom styles are isolated. |
 | Under review | Paint | The Porsche kept its paint on the selection summary and timeout results screen in ROM tests. Automated tests cover all four models. Verify a normal finish after the final lap. |
 | Implemented | Audio | MoveMenu, ConfirmMenu and BackMenu follow the interface volume and mute setting. An Electron test with the ROM confirmed one sound per main menu action with cabinet volume at zero. All three WAV files were verified in the Android WebView bundle. |
-| Pending | Branding | Add the blue highlight to the PNG shared with the README. |
+| Implemented | Branding | Both README logos use the menu lettering and its blue highlight. Refresh both captures when the menu logo changes. |
 | Under review | Multiplayer | Repeat the three- and four-driver tests, including the spectator view and individual results. Test Online and LAN between two machines. |
 | Pending | Android | Test the ROM, touch controls, audio and replays on a physical device. |
 | Planned | Grand Prix | Define the course list, rules, scoring and saved progress. New courses require collision and AI support. |
