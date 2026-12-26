@@ -230,7 +230,7 @@
     shell.arcade?.menuSound?.('confirm');
     choosing = menu.inert = true;
     if (!motion.matches) {
-      const flash = 'invert(1) hue-rotate(180deg) brightness(1.25)';
+      const flash = 'invert(1) saturate(1.3)';
       const pulse = buttons[index].animate([
         {scale:1,filter:'none'}, {scale:.96,filter:flash}, {scale:1,filter:'none'},
         {scale:1.03,filter:flash}, {scale:1.06,filter:'none'}
