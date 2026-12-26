@@ -429,6 +429,8 @@
       return;
     }
     if (busy) return;
+    if (action==='back') shell.arcade?.menuSound?.('back');
+    else if (action!=='select' && action!=='filter') shell.arcade?.menuSound?.('move');
     const el=root.activeElement;
     if (dialog.open) {
       if (action==='back') dialog.close();

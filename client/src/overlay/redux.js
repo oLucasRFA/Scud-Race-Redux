@@ -33,6 +33,7 @@
   const restart = !!intent;
   let phase = 'rom';
   const shell = window.ScudRedux = {
+    menuClips: {move:'/ap/MoveMenu.wav', confirm:'/ap/ConfirmMenu.wav', back:'/ap/BackMenu.wav'},
     logo,
     get phase() { return phase; },
     set phase(next) {
@@ -73,6 +74,7 @@
     },
     ready(arcade, resuming) {
       this.arcade = arcade;
+      arcade.preloadMenuSounds?.();
       if (resuming === 'redux-ghost') {
         void this.ghost.begin(intent.ref,intent.hash);
         return;

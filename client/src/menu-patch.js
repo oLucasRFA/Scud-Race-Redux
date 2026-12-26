@@ -145,22 +145,39 @@ function applyDisplay() {`);
       launch: launchRedux,
       finishWarmup: () => { host.reduxWarmup=false; },
       syncCabinetVolume,
-      menuSound: (() => {
-        // Optional overlay URLs keyed by move, back and confirm.
+      ...(() => {
         const clips = new Map();
-        return async key => {
+        function load(key, ctx) {
           const url = window.ScudRedux.menuClips?.[key];
-          const ctx = audio.context;
-          if (!url || !ctx || audio.muted || !settings.uiVolume) return;
-          try {
-            if (!clips.has(url)) clips.set(url, fetch(url).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)));
-            const buffer = await clips.get(url);
-            if (ctx !== audio.context || audio.muted || ctx.state !== 'running') return;
+          if (!url || !ctx) return;
+          if (!clips.has(url)) {
+            clips.set(url, fetch(url).then(r => {
+              if (!r.ok) throw Error('Missing menu sound ' + key);
+              return r.arrayBuffer();
+            }).then(bytes => ctx.decodeAudioData(bytes)).catch(error => {
+              console.warn('Menu sound unavailable', key, error);
+              clips.delete(url);
+            }));
+          }
+          return clips.get(url);
+        }
+        let last = '', at = -Infinity;
+        return {
+          preloadMenuSounds() {
+            for (const key of Object.keys(window.ScudRedux.menuClips || {})) load(key, audio.context);
+          },
+          async menuSound(key) {
+            const ctx = audio.context, now = performance.now();
+            if (!ctx || audio.muted || !settings.uiVolume || (key === last && now - at < 40)) return;
+            last = key;
+            at = now;
+            const buffer = await load(key, ctx);
+            if (!buffer || ctx !== audio.context || audio.muted || !settings.uiVolume || ctx.state !== 'running') return;
             const sound = ctx.createBufferSource();
             sound.buffer = buffer;
             sound.connect(uiOutput());
             sound.start();
-          } catch { clips.delete(url); }
+          }
         };
       })(),
       silence: () => audio.setVolume(0),

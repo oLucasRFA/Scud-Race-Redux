@@ -112,6 +112,7 @@
       btn.onclick=e=>{
         hints(e.pointerType==='touch'?'touch':'keyboard');
         focus(i);
+        if (!row.disabled?.()) shell.arcade?.menuSound?.(row.adjust?'move':'confirm');
         activate(row,Number(e.target.dataset.step)||1);
       };
       list.append(btn);
@@ -128,7 +129,7 @@
     $('#pitTabs').replaceChildren();
     $('header b').textContent=title;
     $('header span').textContent=window.ScudReduxProfiles.current().name;
-    $('#pitBack').onclick=goBack;
+    $('#pitBack').onclick=()=>{shell.arcade?.menuSound?.('back');goBack();};
     frame=requestAnimationFrame(poll);
     return device || (matchMedia('(pointer:coarse)').matches?'touch':'keyboard');
   }
@@ -403,7 +404,7 @@
         settings('mute','Mute sound','Silence all audio without changing your mix.',sound,
           ()=>sound.getAttribute('aria-pressed')==='true'?'On':'Off',()=>sound.click()),
         slider('volumeIntensity','Game volume','Arcade music, engines and effects.'),
-        slider('uiVolumeIntensity','Interface volume','Lobby chat, join requests and ready signals.'),
+        slider('uiVolumeIntensity','Interface volume','Menu effects, lobby chat and ready signals.'),
         {id:'preview',label:'Test sound',icon:'play',tip:'Play a sample at the current interface volume.',run:()=>element('previewUISound').click()}
       ]],
       ['Controls','pad',[
@@ -436,7 +437,7 @@
       const b=document.createElement('button');
       b.innerHTML=icon(name)+title;
       b.dataset.category=name;
-      b.onclick=e=>{hints(e.pointerType==='touch'?'touch':'keyboard');show(i);};
+      b.onclick=e=>{hints(e.pointerType==='touch'?'touch':'keyboard');shell.arcade?.menuSound?.('move');show(i);};
       $('#pitTabs').append(b);
     }
     tabStep=d=>show(cycle(tab,d,pages.length));

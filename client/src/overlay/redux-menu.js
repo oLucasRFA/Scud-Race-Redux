@@ -9,6 +9,13 @@
 <main id="menu" hidden><header><b>MAIN MENU</b><span><button id="change">CHANGE ROM</button><button id="profileButton" aria-label="Manage local profiles" title="Manage local profiles (P / Y)">PLAYER 1</button></span></header><h1>${shell.logo}</h1><button id="titlePrompt" hidden>Press any button</button><nav aria-label="Main menu"></nav><footer><button id="return">BACK</button><div id=help></div></footer></main>
 <dialog><small>MODE PREVIEW</small><h2></h2><article></article><button id="cancel">BACK</button><button id="confirm" hidden>EXIT</button></dialog>`;
   root.append(template.content);
+  root.addEventListener('click',e=>{
+    const button=e.target.closest('button');
+    if (!button?.closest('dialog,#library')) return;
+    const back=['profileBack','cancel','libBack','keep'].includes(button.id);
+    const move=button.closest('#colors') || ['badge','profileDriver','prevDriver','nextDriver'].includes(button.id);
+    shell.arcade?.menuSound?.(back?'back':move?'move':'confirm');
+  },true);
   const modes = [
     ["Single Player", "Choose the rules and start the arcade.", "M3 17V12a9 9 0 0 1 18 0v6H6z M21 11H10l2 4h9"],
     ["Grand Prix", "Choose a championship and race for the title.", "M7 3h10v6a5 5 0 0 1-10 0z M7 5H3q0 7 5 7 M17 5h4q0 7-5 7 M12 14v6M7 21h10", "Choose a championship and a car. Earn points on each circuit and follow the standings between rounds."],
@@ -58,6 +65,7 @@
   shell.showTitle = showTitle;
   function startMenu(device) {
     if (shell.phase!=='title') return;
+    shell.arcade?.menuSound?.('confirm');
     index = 0;
     hints(device);
     shell.openMenu();
@@ -485,6 +493,7 @@
   }
   shell.openProfiles = openProfiles;
   function openProfiles() {
+    shell.arcade?.menuSound?.('confirm');
     if (choosing || !profiles || profileDialog.open) return;
     clearTimeout(idle);
     refreshProfiles();
@@ -585,6 +594,10 @@
   }
   function action(key) {
     if (choosing) return;
+    if (profileDialog.open || dialog.open) {
+      if (key==='back') shell.arcade?.menuSound?.('back');
+      else if (key!=='select') shell.arcade?.menuSound?.('move');
+    }
     if (profileDialog.open) return profileAction(key);
     if (dialog.open) {
       if (key === 'back') dialog.close();

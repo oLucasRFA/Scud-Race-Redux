@@ -326,7 +326,7 @@
     return true;
   }
   function back() {
-    if (inspecting) return act('inspect');
+    if (inspecting) { inspecting=false; toolbar(); hints(); return; }
     if (mode==='confirm') return prompt();
     if (mode==='slot') return slots(preset);
     if (mode!=='main') return main();
@@ -449,6 +449,7 @@
     const target=e.target.closest('[data-act],[data-row],[data-id],[data-chip],[data-delta]');
     if (!target) return;
     const d=target.dataset;
+    if (d.id!=null || d.delta || d.chip) shell.arcade?.menuSound?.('move');
     if (d.act) act(d.act);
     else if (d.id!=null) switchCar(+d.id);
     else if (d.delta) actions[0].adjust(+d.delta);

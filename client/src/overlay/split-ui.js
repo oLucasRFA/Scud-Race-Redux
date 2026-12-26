@@ -234,6 +234,7 @@
   }
   function pauseAction(key) {
     if(!session||exiting)return;
+    if (session.paused && key) shell.arcade?.menuSound?.(key==='back'?'back':key==='up'||key==='down'?'move':'confirm');
     if(key==='start'||key==='back'&&!confirmExit) {
       if(!session.pause(!session.paused)) return;
       keys.clear();
@@ -339,6 +340,9 @@
   }
   function input(deviceId,kind,key) {
     if(!game||game.stage==='race') return;
+    if (key==='back'||key==='leave') shell.arcade?.menuSound?.('back');
+    else if (key==='start'||key==='accept') shell.arcade?.menuSound?.('confirm');
+    else if (game.seats.some(t=>t.device===deviceId)) shell.arcade?.menuSound?.('move');
     const s=game.seats.find(t=>t.device===deviceId);
     if(game.stage==='drivers') {
       if(s) driverAction(s,key);

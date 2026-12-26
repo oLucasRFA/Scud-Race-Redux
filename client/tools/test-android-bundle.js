@@ -19,6 +19,13 @@ assert.ok(fs.existsSync(path.join(www, 'ap', 'theme-utils.js')), 'Android bundle
 assert.ok(fs.existsSync(path.join(www, 'ap', 'addresses.json')), 'Android bundle must contain the bundled RAM map');
 assert.ok(fs.existsSync(path.join(www, 'ap', 'arcade-wheel.png')), 'Android bundle must contain the app icon asset');
 
+for (const file of ['BackMenu.wav','ConfirmMenu.wav','MoveMenu.wav']) {
+  const clip = fs.readFileSync(path.join(www, 'ap', file));
+  assert.equal(clip.toString('ascii', 8, 12), 'WAVE');
+  assert.deepEqual(clip, fs.readFileSync(path.join(clientDir, 'src', 'overlay', file)));
+  assert.ok(read('ap/redux.js').includes('/ap/' + file));
+}
+
 const html = read('index.html');
 assert.ok(html.includes('<title>Scud Race Redux</title>'));
 assert.ok(read('ap/redux.js').includes('/ap/scudraceredux.png'));
