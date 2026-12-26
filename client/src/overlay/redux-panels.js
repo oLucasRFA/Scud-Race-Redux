@@ -438,7 +438,7 @@
         slider('volumeIntensity','Game volume','Arcade music, engines and effects.'),
         {id:'remasteredMusic',icon:'sound',label:'Remastered Music',
           value:()=>shell.music.enabled?'On':'Off',adjust:()=>shell.music.toggle(),
-          tip:'Use the local MP3 soundtrack. Engine sounds and arcade effects stay active.'},
+          tip:'Play numbered tracks from Music or imported MP3s. Missing tracks use arcade audio.'},
         {id:'importMusic',icon:'sound',label:'Import MP3s',
           tip:'Select local tracks numbered 01 to 10. Missing tracks use arcade audio.',
           run:()=>shell.music.importMusic(message=>{

@@ -377,6 +377,19 @@ function startServer() {
           return serveFile(req, res, path.join(__dirname, 'icon.png'));
         }
 
+        if (p.startsWith('/ap/music/')) {
+          const name = decodeURIComponent(p.slice('/ap/music/'.length));
+          if (!/^(0[1-9]|10)[.] [a-z ]+[.]mp3$/i.test(name)) return send(res,404,'Unknown track');
+          const portable = process.env.PORTABLE_EXECUTABLE_DIR;
+          const folders = [portable && path.join(portable,'Music'), dataReady && localData.at('Music')];
+          for (const dir of folders) {
+            if (!dir) continue;
+            const track = path.join(dir,name);
+            const info = fs.lstatSync(track,{throwIfNoEntry:false});
+            if (info?.isFile() && info.size) return serveFile(req,res,track);
+          }
+        }
+
         if (p.startsWith('/ap/')) {
           const f = safeJoin(OVERLAY_DIR, p.slice(4));
           return f ? serveFile(req, res, f) : send(res, 403, 'Forbidden');

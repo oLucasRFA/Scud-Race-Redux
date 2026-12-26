@@ -31,6 +31,7 @@ function copyTree(source, destination) {
   fs.mkdirSync(destination, { recursive: true });
   for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
     if (entry.name === '.git' || entry.name.endsWith('.zip')) continue;
+    if (source === OVERLAY_DIR && entry.name === 'music') continue;
     const from = path.join(source, entry.name);
     const to = path.join(destination, entry.name);
     if (entry.isDirectory()) copyTree(from, to);
