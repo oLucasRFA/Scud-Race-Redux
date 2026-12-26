@@ -15,16 +15,16 @@
 
   // Static texture IDs are local to the car, before the cabinet atlas offset.
   // Keep slot order stable: SRP1 and driver profiles store these indices.
-  const banner = ['Le Mans',0xf70300];
+  const banner = ['Windshield',0xf70300];
   const decals = [
-    [banner,['Elf',0x707403c0],['Chereau',0x70f50300],['Crest',0x26a0180],
-      ['Chopard',0x72a40600],['Pirelli',0x70bd0200],['911 GT',0x3a0380]],
+    [banner,['Elf',0x707403c0],["Chicco d'Oro",0x70f50300],['Crest',0x26a0180],
+      ['Charriol',0x72a40600],['Pirelli',0x70bd0200],['911 GT',0x723803a0]],
     [banner,['Cica',0x706502c0],['Viper GTS-R',0x72bc0380],['Jardines',0x727e0280],
       ['Viper crest',0x26a01c0],['Viper',0x70be0380],['GTS-R',0x70bf0380]],
     [banner,['Behr',0x2780200],['Shield',0x26801c0],['BPR',0xbc0200],
-      ['Badge',0x2680180],['Igol',0x72bc0280],['Ferrari',0x26c0180],['Pirelli',0x70bd0200]],
-    [banner,['Gulf',0x74a00600],['Driver names',0x70f60300],['McLaren',0x70b80280],
-      ['Michelin',0x2e40400],['GTR',0x706402c0],['BMW',0x727e02c0]]
+      ['Badge',0x2680180],['Igol',0x72bc0280],['Ferrari',0xbb0380],['Pirelli',0x70bd0200]],
+    [banner,['Gulf',0x74a00600],['Powered by BMW',0x70f60300],['McLaren',0xaf0680],
+      ['Michelin',0x70b80280],['GTR',0x2be0200],['BMW',0x706402c0]]
   ];
   const details = id => ['glass','ink','paper',...decals[id].map((_,i)=>'decal'+i)];
   const codeLimit = 128;

@@ -171,3 +171,45 @@
   #gt.inspect .floor{top:54%}
   #gt.inspect .viewer{bottom:10%}
 }
+
+/* Dense editor rows leave space for the label and the current paint sample. */
+#gt #controls.main {gap:.29em}
+#gt .main .option {min-height:2.24em;font-size:.9em}
+#gt .main [data-row="7"] {margin-top:.35em}
+#gt .option svg {flex:none}
+#gt .main .option small,#gt .details .option small {font-variant-numeric:tabular-nums}
+#gt .details .option small {font-size:.69em}
+#gt .option[aria-current=false] svg {color:#8ddcff}
+#gt .main .option[aria-current=false]:last-child svg {color:#ffa761}
+#gt .details .option:after {content:'';height:.42em;width:.42em;border:solid currentColor;border-width:.15em .15em 0 0;transform:rotate(45deg)}
+#gt .main .option:after {content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 28%,#fff6 48%,transparent 62%);background-size:280% 100%;background-position:100% 0;pointer-events:none;transform:skew(-10deg)}
+#gt .main .option[aria-current=false]:after {display:none}
+#gt #heading {text-wrap:balance}
+#gt .option .chip {border-radius:.14em}
+#gt #controls.details .option {font-size:.91em}
+#gt .details .option[aria-current=true] .chip {box-shadow:0 0 0 1px #10254c}
+#gt .main [data-row="6"] small,#gt .main [data-row="7"] small {letter-spacing:.08em}
+@keyframes gtHighlight {from {background-position:100% 0} to {background-position:0 0}}
+@keyframes gtReveal {from {opacity:0;translate:-2% 0} to {opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:no-preference) {
+  #gt .option {transition:transform .16s ease-out}
+  #gt .option svg {transition:scale .2s ease-out}
+  #gt .option[aria-current=true] svg {scale:1.12}
+  #gt .main .option[aria-current=true]:after {animation:gtHighlight .48s ease-out}
+  #gt:not([hidden]) .bay {animation:gtReveal .38s ease-out}
+  #gt .viewer button,#gt .fleet button {transition:color .18s,border-color .18s}
+  #gt [data-chip] {transition:scale .14s}
+  #gt [data-chip]:hover {scale:1.15}
+}
+@media(prefers-reduced-motion:reduce) {
+  #gt .option[aria-current=true] {transition:none}
+}
+@media(max-height:520px) and (min-aspect-ratio:6/5) {
+  #gt #controls.main {gap:.23em}
+  #gt .main .option {min-height:2.16em}
+}
+
+#gt .logo-tile {display:grid;place-items:center;width:2.75em;height:1.78em;background:#20334d;border-radius:.18em;box-shadow:inset 0 0 0 1px #bedcff55;color:white}
+#gt .logo-tile img {width:2.35em;height:1.48em;object-fit:contain}
+#gt .details [aria-current=true] .logo-tile {background:#0d2040}
+#gt .details .option:has(.logo-tile) {padding-left:3%;gap:.65em}

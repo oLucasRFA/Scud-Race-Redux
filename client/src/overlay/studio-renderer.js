@@ -424,6 +424,24 @@
     job.reports.add(report);
     return {
       ready: id => job.models[id].count === STEPS,
+      // Decode only the selected model's small sponsor tiles, on demand.
+      decalIcon(id,slot) {
+        const ram=job.models[id].texture;
+        if (!ram) return;
+        const word=paint.decals[id][slot][1], rgba4=word>>>28===7;
+        const origin=word&0x3fffff, width=32<<((word>>>22)&7), height=32<<((word>>>25)&7);
+        const tile=document.createElement('canvas');
+        tile.width=width;tile.height=height;
+        const ctx=tile.getContext('2d'), pixels=ctx.createImageData(width,height);
+        for(let y=0;y<height;y++) for(let x=0;x<width;x++) {
+          const v=ram[origin+2048*y+x], p=4*(width*y+x);
+          for(let c=0;c<3;c++) pixels.data[p+c]=rgba4 ?
+            ((v>>>(12-c*4))&15)*17 : ((v>>>(10-c*5))&31)*255/31;
+          pixels.data[p+3]=rgba4 ? (v&15)*17 : (v&32768 ? 0 : 255);
+        }
+        ctx.putImageData(pixels,0,0);
+        return tile.toDataURL();
+      },
       draw: (id,...args) => view.draw(job.models[id],id,...args),
       destroy(keep=false) {
         view.destroy();

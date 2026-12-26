@@ -110,14 +110,14 @@ async function run() {
       assert.match(await code(),/-EB252A$/);
       await press(down,A,down,down,down,right,right,A);
       assert.match(await code(),/-WFF831A$/);
-      await press(down,A,right,A,down,A,right,right,A);
+      await press(down,A,right,A,down,A,A,right,right,A,B);
       const edited=await code();
       assert.match(edited,/-M-WFF831A-N01$/);
       await press(LT);
       assert.doesNotMatch(await code(),/-N01$/);
       await press(RT,Y,X);
       assert.equal(await code(),edited);
-      await press(X,Y,down,A,A,A,B);
+      await press(X,Y,down,down,down,A,A,A,B);
       assert.equal(await page.evaluate(()=>ScudAP.garage.preset(1)),edited);
       await press(down,down,A,up,A);
       assert.equal(await code(),stock);
@@ -125,10 +125,10 @@ async function run() {
       assert.equal(await code(),stock,'highlighting a preset must not apply it');
       await press(A,A);
       assert.equal(await code(),edited);
-      await press(up,up,up,up,up);
+      await press(up,up,up,up,up,up,up);
       console.log('GT',id,edited);
     }
-    await press(down,down,down,down,down,down,A);
+    await press(down,down,down,down,down,down,down,down,A);
     await page.locator('#gt #codeIn').fill('SRP1-1-101010-00AABB-G-WFFEEDD-N42');
     await page.keyboard.press('Enter');
     await press(up,A);

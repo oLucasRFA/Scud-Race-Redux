@@ -35,7 +35,9 @@
     ['Secondary','M12 2Q5 11 5 14a7 7 0 0 0 14 0Q19 11 12 2z M9 14q0 3 3 3','Style the stripes and contrasting body panels.'],
     ['Wheels','M12 2a10 10 0 1 1-.01 0M12 6a6 6 0 1 1-.01 0M12 6v6l-4 4m4-4 4 4','Recolor the rims without changing the tires.'],
     ['Finish','M10 3l2 7 7 2-7 2-2 7-2-7-6-2 6-2zM19 2v6m-3-3h6','Choose a finish for custom body colors.'],
-    ['Race number','M10 3 6 21M18 3l-4 18M4 9h17M3 15h17','Choose a two-digit number or restore the original markings.'],
+    ['Race number','M10 3 6 21M18 3l-4 18M4 9h17M3 15h17','Edit digits, ink and the color behind your number.'],
+    ['Window tint','M3 17l2-10 14-2 2 12H3zM10 7l-1 10M13 13l3-4M16 14l2-3','Tint the reflective glass while preserving transparency.'],
+    ['Decals','M3 4h17v11l-5 5H3zM14 20v-6h6M7 9h8M7 13h3','Edit individual sponsor and team graphics.'],
     ['My liveries','M3 4h14l4 4v13H3zM7 4v6h9V4M7 21v-7h10v7','Save, load or delete up to five designs for this car.'],
     ['Paint code','M9 5l-7 7 7 7M15 5l7 7-7 7','Share a design or import a code from another player.'],
     ['Factory reset','M4 12a8 8 0 1 0 3-6L3 9M3 3v6h6','Restore the original car. Your saved liveries stay in place.']
@@ -43,7 +45,7 @@
   const icon=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const wrap=(i,n)=>(i%n+n)%n, clamp=(x,max=1)=>Math.max(0,Math.min(max,x));
   const num=i=>String(i).padStart(2,'0');
-  const color=(d,k)=>d[k]||garage.cars[id][k];
+  const color=(d,k)=>d[k]||garage.cars[id][k]||({glass:'#63839f',ink:id>=2?'#d62922':'#171922',paper:'#eeeeee'})[k]||'#ffffff';
   const chip=c=>`<i class="chip" style="background:${c}"></i>`;
   const history=garage.cars.map(()=>({undo:[],redo:[]}));
   let id, device, leave, mode, index, actions, editor, draft, channel, hsv, preset, prompt;
@@ -120,31 +122,76 @@
     $('#toast').hidden=true;
     $('#heading').textContent=title; $('#tip').textContent=tip;
     const changed=panel.className!==name;
-    panel.className=name; panel.innerHTML=html;
+    panel.className=name; panel.innerHTML=html; panel.scrollTop=0;
     if (changed && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
-      panel.animate([{opacity:.4,transform:'translateX(3%)'},{opacity:1,transform:'none'}],{duration:145,easing:'ease-out'});
+      const timing={duration:220,easing:'cubic-bezier(.2,.74,.25,1)'};
+      $('#heading').animate([{opacity:0,translate:'0 -.25em'},{opacity:1,translate:'0 0'}],timing);
+      if (['main','details','slots'].includes(name)) {
+        panel.querySelectorAll('.option').forEach((row,i)=>row.animate(
+          [{opacity:0,translate:'6% 0'},{opacity:1,translate:'0 0'}],{...timing,delay:i*18,fill:'backwards'}));
+      } else panel.animate([{opacity:.2,translate:'4% 0'},{opacity:1,translate:'0 0'}],timing);
     }
     compare=false; focus(active); hints(); toolbar();
   }
   function button(n,text,cl='') {
     return `<button class="option ${cl}" data-row="${n}">${text}</button>`;
   }
+  const sample = key => (draft[key]?draft[key].toUpperCase():'Stock')+
+    (key.startsWith('decal') && !draft[key] ? '' : ' '+chip(color(draft,key)));
+  const tagPath='M3 4h9l9 9-8 8-10-10zM7 7h1v1H7z';
+  const inkPath='M4 20l4-1 12-12-3-3L5 16zM14 7l3 3M3 22h18';
+  const paperPath='M3 5h18v14H3zM6 8h12v8H6z';
+  let detailBack;
   function main(n=editor) {
+    detailBack=null;
     editor=n;
     draft=garage.design(id);
-    const values=[...fields.map(k=>`${draft[k]?draft[k].toUpperCase():'Stock'} ${chip(color(draft,k))}`),
-      draft.finish, draft.number||'Stock', [1,2,3,4,5].filter(slot=>garage.preset(slot)).length+' / 5', 'SRP1', ''];
+    const decals=paint.decals[id];
+    const values=[...fields.map(sample), draft.finish, draft.number||'Stock',
+      sample('glass'),decals.filter((_,j)=>draft['decal'+j]).length+' / '+decals.length,
+      [1,2,3,4,5].filter(slot=>garage.preset(slot)).length+' / 5', 'SRP1', ''];
+    const handlers=[
+      ...fields.map((key,i)=>()=>picker(key,items[i][0])),
+      ()=>option(3), ()=>numbers(), ()=>picker('glass','Window tint'), ()=>stickers(),
+      ()=>slots(0), codes,
+      ()=>confirmChange('Restore factory paint?', 'The active design will be replaced.',()=>apply(stock),()=>main())
+    ];
     screen('main','Livery editor',items.map(([label,path],i)=>
       button(i,icon(path)+label+'<small>'+values[i]+'</small>')).join(''),
-      items.map((_,i)=>()=> {
-        editor=i;
-        if (i<3) picker(i);
-        else if (i<5) option(i);
-        else if (i===5) slots(0);
-        else if (i===6) codes();
-        else confirmChange('Restore factory paint?', 'The active design will be replaced.',()=>apply(stock),()=>main());
-      }),n);
+      handlers.map((fn,i)=>()=>{editor=i;fn();}),n);
     carInfo();
+  }
+  function details(title,rows,n,tip) {
+    detailBack=null;
+    draft=garage.design(id);
+    screen('details',title,rows.map(([label,key,path],i)=>
+      button(i,(key.startsWith('decal')?'<span class="logo-tile" data-logo="'+i+'">'+icon(path)+'</span>':icon(path))+label+'<small>'+(key==='number'?(draft.number||'Stock'):sample(key))+'</small>')).join(''),
+      rows.map(([label,key],i)=>()=>{
+        detailBack=()=>details(title,rows,i,tip);
+        if (key==='number') option(4);
+        else picker(key,label);
+      }),n,tip);
+    showLogos();
+  }
+  function numbers() {
+    details('Race number',[
+      ['Digits','number',items[4][1]],['Number ink','ink',inkPath],['Plate color','paper',paperPath]
+    ],0,'Keep the factory digits or enter a new number. Ink and background are independent.');
+  }
+  function showLogos() {
+    if (!view?.ready(id)) return;
+    for (const row of panel.querySelectorAll('[data-logo]')) {
+      const image=view.decalIcon(id,Number(row.dataset.logo));
+      if (image) {
+        const img=document.createElement('img');
+        img.alt=''; img.src=image; row.replaceChildren(img);
+      }
+      delete row.dataset.logo;
+    }
+  }
+  function stickers() {
+    details('Decals',paint.decals[id].map(([name],i)=>[name,'decal'+i,tagPath]),0,
+      'Select a logo to recolor every copy of that decal. Stock restores the original artwork.');
   }
   function apply(next,message='Design applied',car=id) {
     const previous=garage.design(car);
@@ -155,7 +202,7 @@
       stack.undo.push(previous); if (stack.undo.length>30) stack.undo.shift();
       stack.redo.length=0;
     }
-    id=car; garage.select(id); main(); toast(message);
+    id=car; garage.select(id); if (detailBack) detailBack(); else main(); toast(message);
   }
   function undo(key) {
     const stack=history[id];
@@ -166,7 +213,7 @@
   }
   function confirmChange(title,detail,yes,no) {
     prompt=no;
-    screen('confirm',title,'<p></p>'+button(0,'Confirm')+button(1,'Cancel'),[yes,no],1);
+    screen('confirm',title,'<p></p>'+button(0,icon('M4 12l5 5L20 6')+'Confirm')+button(1,icon('M5 5l14 14M19 5 5 19')+'Cancel'),[yes,no],1);
     panel.querySelector('p').textContent=detail;
   }
   function option(i) {
@@ -177,7 +224,7 @@
       $('#choice').textContent=draft[key]||'Stock'; dirty=true;
     };
     screen('optionList',items[i][0],button(0,'<span data-delta="-1">‹</span><b id="choice"></b><span data-delta="1">›</span>')+
-      button(1,'Restore original')+button(2,'Apply'),[()=>apply(draft),()=>{draft[key]=list[0];adjust(0);focus(0);},()=>apply(draft)],
+      button(1,icon(items[9][1])+'Restore original')+button(2,icon('M4 12l5 5L20 6')+'Apply'),[()=>apply(draft),()=>{draft[key]=list[0];adjust(0);focus(0);},()=>apply(draft)],
       0,i===3?'Use left and right. Finish applies to custom body colors.':'Use left and right. Hold to advance faster.');
     actions[0].adjust=adjust; adjust(0);
   }
@@ -185,7 +232,7 @@
   function slots(n) {
     const list=Array.from({length:5},(_,j)=>paint.parsePaintCode(garage.preset(j+1)));
     screen('slots','My liveries',list.map((p,j)=>button(j,
-      'Slot '+num(j+1)+'<small>'+(p?(p.number?'#'+p.number+' · ':'')+p.finish+fields.map(k=>chip(color(p,k))).join(''):'Empty')+'</small>')).join(''),
+      icon(items[7][1])+'Slot '+num(j+1)+'<small>'+(p?(p.number?'#'+p.number+' · ':'')+p.finish+fields.map(k=>chip(color(p,k))).join(''):'Empty')+'</small>')).join(''),
       list.map((p,j)=>()=>slotActions(j,p)),n,'Select a slot to manage this car’s saved designs.');
   }
   function slotActions(j,p) {
@@ -195,7 +242,7 @@
     if (p) handlers.push(()=>apply(p,'Livery loaded'),()=>confirmChange('Delete slot '+num(j+1)+'?', 'The active design will stay on the car.',()=>{
       garage.preset(j+1,false); back(); toast('Livery deleted');
     },back));
-    screen('slot','Slot '+num(j+1),button(0,p?'Overwrite':'Save here')+(p?button(1,'Load')+button(2,'Delete'):''),handlers,p?1:0);
+    screen('slot','Slot '+num(j+1),button(0,icon(items[7][1])+(p?'Overwrite':'Save here'))+(p?button(1,icon('M5 3h14v18H5zM12 6v10m-4-4 4 4 4-4')+'Load')+button(2,icon('M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7')+'Delete'):''),handlers,p?1:0);
   }
   function codes() {
     function importCode() {
@@ -205,13 +252,13 @@
         ()=>apply(data,'Paint code applied',data.id),codes);
     }
     screen('codes','Paint code',`<label>Active design<input id="codeOut" readonly></label>`+
-      button(0,'Copy code')+`<label>Import design<input id="codeIn" placeholder="SRP1-…" spellcheck="false" maxlength="128"></label>`+
-      button(1,'Paste')+button(2,'Import'),[
+      button(0,icon('M8 8h12v13H8zM5 16H3V3h12v2')+'Copy code')+`<label>Import design<input id="codeIn" placeholder="SRP1-…" spellcheck="false" maxlength="128"></label>`+
+      button(1,icon('M8 5H4v16h16V5h-4M8 3h8v5H8z')+'Paste')+button(2,icon('M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5')+'Import'),[
         async()=>{const output=$('#codeOut');try {await navigator.clipboard.writeText(output.value); toast('Code copied');}
           catch {output.select();toast('Code selected. Use Copy.');}},
         async()=>{const input=$('#codeIn');try {input.value=await navigator.clipboard.readText();focus(2);}
           catch {input.focus();toast('Paste into the import field');}},
-        importCode],0,'Codes include the vehicle, colors, wheels, finish and number.');
+        importCode],0,'Codes include bodywork, glass, wheels, decals and the number plate.');
     $('#codeOut').value=garage.currentCode();
   }
 
@@ -248,19 +295,19 @@
     panel.querySelectorAll('[data-chip]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.chip===hex.toLowerCase()));
     dirty=true;
   }
-  function picker(i) {
-    channel=fields[i];
+  function picker(key,label) {
+    channel=key;
     const original=color(draft,channel);
     hsv=fromHex(original);
     const accept=()=>apply(draft);
     const sliders=['Hue','Saturation','Value'].map((label,j)=>
       `<button data-row="${j}" id="track${j}" class="slider">${label}<span><i></i></span><b></b></button>`).join('');
     const chips=palette.map(c=>`<button aria-label="${c}" data-chip="${c}" style="background:${c}"></button>`).join('');
-    screen('color',items[i][0]+' color',`<div class="samples">${chip(original)}<span>›</span><i id="current" class="chip"></i>
+    screen('color',label,`<div class="samples">${chip(original)}<span>›</span><i id="current" class="chip"></i>
       <input id="hex" aria-label="Hex color" spellcheck="false" maxlength="7">
       <div id="hexDigits" aria-label="Edit hex digits" hidden></div></div>
       <div id="square"><i id="cross"></i></div>${sliders}<div data-row="3" id="swatches">${chips}</div>
-      <div class="pair">${button(4,'Stock')}${button(5,'Apply')}</div>`,
+      <div class="pair">${button(4,icon(items[9][1])+'Stock')}${button(5,icon('M4 12l5 5L20 6')+'Apply')}</div>`,
       [()=>accept(),()=>accept(),()=>accept(),()=>accept(),()=>{
         draft[channel]=null; hsv=fromHex(color(draft,channel)); updateColor(false); focus(5);
       },accept],0,'Adjust with left and right. Up and down switch controls.');
@@ -329,12 +376,21 @@
     if (inspecting) { inspecting=false; toolbar(); hints(); return; }
     if (mode==='confirm') return prompt();
     if (mode==='slot') return slots(preset);
+    if (detailBack) return detailBack();
     if (mode!=='main') return main();
     dispose(true); leave(device);
   }
   function switchCar(car) {
     if (mode!=='main' || inspecting || id===car) return;
+    const direction=wrap(order.indexOf(car)-order.indexOf(id),4)===3?-1:1;
     id=car; garage.select(car); main(index);
+    if (!matchMedia('(prefers-reduced-motion:reduce)').matches) {
+      for (const el of [canvas,$('.badge')]) {
+        el.getAnimations().forEach(a=>a.cancel());
+        el.animate([{opacity:.22,translate:(direction*4)+'%'},{opacity:1,translate:'0%'}],
+          {duration:320,easing:'cubic-bezier(.16,.8,.22,1)'});
+      }
+    }
   }
   function act(key,fast=false) {
     shell.arcade?.menuSound?.(key==='back'?'back':['up','down','left','right','prev','next'].includes(key)?'move':'confirm');
@@ -493,6 +549,7 @@
       if (ready && spin) {angle+=dt*.00030;dirty=true;}
       if (dirty) {
         dirty=false; loader.hidden=ready;
+        if (ready && mode==='details' && !page.classList.contains('ready')) showLogos();
         canvas.style.visibility=ready?'visible':'hidden';
         page.classList.toggle('ready',ready);
         if (ready) {
