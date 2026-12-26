@@ -104,19 +104,27 @@
     return (marker | material | (LIVERIES[id].dark === role ? DARK_BASE_FLAG : 0)) >>> 0;
   }
 
-  // The four wheel instances follow four body sections. Require a matching
+  // Results add a fifth body section before the wheels. Match the
   // colour-table layout and verify both axles in the car's local coordinates.
   const wheelLayouts = [[30,1.06,1.29], [48,1.22,1.22], [29,1.16,1.40], [42,1.14,1.59]];
-  function vehicleBase(words, model) {
+  function vehicleBase(words, model, result) {
     const layout = wheelLayouts[model];
     if (!layout) return -1;
     const f = new Float32Array(words.buffer, words.byteOffset, words.length);
     const last = Math.min(words.length - 160, 20 * 128);
     for (let b=0; b<=last; b+=20) {
-      if (words[b+16] !== 0 || words[b+96] !== layout[0]) continue;
+      if (words[b+16] !== 0) continue;
+      // The extra section shares the body origin. The Viper also switches
+      // palette tables in this layout. Always verify all four wheel positions.
+      const extra = words[b+89] === words[b+9] && words[b+90] === words[b+10] &&
+        words[b+91] === words[b+11];
+      const bodyCount = extra ? 5 : 4;
+      const wheels = b + bodyCount*20;
+      if (wheels+80 > words.length || words[wheels+16] !==
+          (extra && model===1 ? 44 : layout[0])) continue;
       let valid = true;
       for (let i=0; i<4; i++) {
-        const w = b + 80 + i*20;
+        const w = wheels + i*20;
         const x = f[w+9]-f[b+9], y = f[w+10]-f[b+10], z = f[w+11]-f[b+11];
         const side = x*f[b]+y*f[b+1]+z*f[b+2];
         const axle = x*f[b+6]+y*f[b+7]+z*f[b+8];
@@ -126,7 +134,10 @@
           break;
         }
       }
-      if (valid) return b;
+      if (valid) {
+        if (result) result.bodyCount = bodyCount;
+        return b;
+      }
     }
     return -1;
   }
@@ -210,8 +221,8 @@
   // body plates and rims separately, leaving tyre textures untouched.
   let rim = instances[ib + 18u];
   var inks = vec2<u32>(0u);
-  if ((rim >> 27u) == 22u) {
-    let origin = ib - ((rim >> 25u) & 3u)*20u;
+  if ((rim >> 27u) == 22u || rim == 0xb8000000u) {
+    let origin = ib - ((rim >> 25u) & 7u)*20u;
     let plate = instances[origin + 19u];
     if ((plate >> 24u) == 0xA8u) {
       let model = (plate >> 8u) & 3u;

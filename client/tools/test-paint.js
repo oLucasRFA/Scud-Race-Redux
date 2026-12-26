@@ -300,6 +300,25 @@ for (const [id, base, front, rear] of [[0,30,1.06,1.29],[1,48,1.22,1.22],[2,29,1
     f[b+91+20*i] = i<2 ? -front : rear;
   }
   assert.equal(Paint.vehicleBase(words, id), b);
+  // Goal and results insert another body instance before the wheels.
+  const result=words.slice();
+  result.copyWithin(b+100,b+80,b+160);
+  result.fill(0,b+80,b+100);
+  result[b+116]=id===1?44:base;
+  const layout={};
+  assert.equal(Paint.vehicleBase(result,id,layout),b);
+  assert.equal(layout.bodyCount,5);
+  assert.equal(Paint.vehicleBase(result.subarray(0,b+179),id),-1);
+  const env=createEnv();
+  env.load('paint-utils.js'); env.load('garage.js');
+  const styled=env.g.ScudAP.garage.style(result,b,
+    {rims:'#00ff00',number:'64',decal4:'#eeaaaa'},id,layout.bodyCount);
+  assert.equal(styled.length,180);
+  assert.equal(styled[19]&255,64);
+  assert.equal(styled[98],0xb8000000);
+  assert.equal(styled[99],0x01eeaaaa);
+  for(let i=5;i<9;i++) assert.equal(styled[20*i+18],0xa700ff00);
+  assert.equal(result[b+178],0);
   f[b+89] = 0;
   assert.equal(Paint.vehicleBase(words, id), -1);
   const style = {primary:null,secondary:'#012345',finish:'metallic',rims:'#000000'};
