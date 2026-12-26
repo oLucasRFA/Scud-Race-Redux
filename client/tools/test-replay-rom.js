@@ -98,8 +98,17 @@ async function run() {
     await tap(menuRow);
     await phase('race');
     if (ap) {
-      await page.locator('#scudap-host .panel.open').waitFor();
-      await page.keyboard.press('F9');
+      // Feed a local fixture through the same packet handlers as an AP room.
+      await page.waitForFunction(()=>!!window.ScudAP?.ui);
+      await page.evaluate(()=>{
+        const client=ScudAP.client;
+        client.roomInfo={seed_name:'replay-test'};
+        client.on_Connected({team:0,slot:1,slot_data:{
+          starting_course:'Beginner (Day)',starting_car:'Porsche 911 GT2',
+          starting_transmission:'Automatic',reverse_mode:'off',goal:'win_all_courses'
+        }});
+      });
+      await tap(item('enterArcade'));
     }
     await page.evaluate(()=>ScudAP.garage.applyCode('SRP1-0-99AA00-FF0011-M-W33BBFF-N24'));
     if (!ap && process.env.SCUDAP_TIMELAP) await tap(item('raceMode')+' [data-step="-1"]');

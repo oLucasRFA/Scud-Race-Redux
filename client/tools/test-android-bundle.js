@@ -20,7 +20,11 @@ assert.ok(fs.existsSync(path.join(www, 'ap', 'addresses.json')), 'Android bundle
 assert.ok(fs.existsSync(path.join(www, 'ap', 'arcade-wheel.png')), 'Android bundle must contain the app icon asset');
 const launcherRes = path.join(clientDir, 'android/app/src/main/res');
 const wheel = fs.readFileSync(path.join(clientDir, 'src/icon.png'));
-assert.deepEqual(fs.readFileSync(path.join(launcherRes, 'drawable-nodpi/redux_wheel.png')), wheel);
+// The Android adaptive foreground and Windows portable icon have separate artwork.
+const foreground = fs.readFileSync(path.join(launcherRes, 'drawable-nodpi/redux_wheel.png'));
+assert.equal(foreground.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+assert.equal(foreground.readUInt32BE(16),foreground.readUInt32BE(20));
+assert.ok(foreground.readUInt32BE(16)>=256);
 assert.deepEqual(fs.readFileSync(path.join(www, 'ap/arcade-wheel.png')), wheel);
 assert.match(fs.readFileSync(path.join(launcherRes, 'drawable/ic_launcher_foreground.xml'), 'utf8'),
   /android:drawable="@drawable\/redux_wheel"/);
@@ -95,7 +99,9 @@ assert.match(main, /async function importZip\(file\) \{\s*try \{ await ensureEng
 assert.match(main, /else void romMemory\.restore\(\)\.then/);
 assert.match(main, /ScudRedux\.chooseROM/);
 assert.match(read('ap/redux.js'), /this\.demoFields >= 42/);
-assert.match(touchUi, /panelEnabled\(\) && e\.key === 'F9'/);
+assert.ok(touchUi.includes("LS.getItem('scudap.menuKey') || 'F9'"));
+assert.ok(touchUi.includes('e.key===shortcut.value'));
+assert.ok(read('ap/yaml.js').includes('ScudYamlExport'));
 assert.doesNotMatch(read('ap/redux-menu.js'), /F9/);
 assert.doesNotMatch(main, /else engineReady\.then\(/);
 assert.match(main, /gpuTilegen: !params\.has\('cputile'\), adapter/);

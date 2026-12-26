@@ -40,6 +40,7 @@
       phase = next;
       this.arcade?.syncCabinetVolume?.();
       document.documentElement.classList.toggle('redux-ap', this.apPanel);
+      document.documentElement.classList.toggle('redux-ap-setup', this.apPanel && next==='race');
       host.toggleAttribute('data-connection', this.apPanel && next === 'race');
       if (!this.apPanel) window.ScudAP?.ui?.toggle(false);
     },
@@ -205,7 +206,7 @@
       @keyframes pulse { to { color:#ffc143; box-shadow:0 0 24px #ff990099 } }
     }`;
   const demoCSS = document.createElement('style');
-  demoCSS.textContent = 'html:not(.redux-ap) :is(#scudap-host,#scudap-touch-toggle), html:is(.redux-demo,.redux-viewer) :is(#touchControls,.fps,#scudap-host){display:none!important}';
+  demoCSS.textContent = 'html.redux-ap-setup #scudap-touch-toggle, html:not(.redux-ap) :is(#scudap-host,#scudap-touch-toggle), html:is(.redux-demo,.redux-viewer) :is(#touchControls,.fps,#scudap-host){display:none!important}';
   // The port still owns the file input, device bindings and network lobby.
   // No launcher surface may paint through the Redux shell, even on a reload.
   demoCSS.textContent += `

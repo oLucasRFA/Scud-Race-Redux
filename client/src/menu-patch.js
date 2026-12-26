@@ -274,11 +274,19 @@ function storedRace() {
 async function launchRedux(options) {
   await window.ScudReplayStorage?.choose();
   const race = window.ScudReduxRace.normalize(options,localRules());
+  // The Android replay folder picker can outlive the room connection.
+  if (window.ScudRedux.mode==='ap' && (!window.ScudAP?.client?.isConnected ||
+      (race.reverse && !window.ScudAP.game.reverseAllowed()))) {
+    window.ScudRedux.dismissLoader();
+    return window.ScudRedux.panels.race(undefined,'Check your Archipelago connection and direction.');
+  }
   storage.setItem(raceKey(), JSON.stringify(race));
   const shell = window.ScudRedux;
   shell.autoLaunch = localRules();
   const same = appliedRace && Object.keys(race).every(key => race[key] === appliedRace[key]);
   if (started && (!same || host.fields>7200)) {
+    // Reloading the cabinet closes the socket. Never auto-start an offline AP race.
+    if (shell.mode==='ap') return restartRedux({view:'redux-archipelago',mode:'ap'});
     return restartRedux({view:'single-start',mode:shell.mode,autoLaunch:shell.autoLaunch});
   }
   if (!started) return startSingle();

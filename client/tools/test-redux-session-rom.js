@@ -163,8 +163,28 @@ async function run() {
     assert.equal(await page.locator(item('enterArcade')).getAttribute('aria-disabled'),'true');
     await tap(item('connection'));
     await panel.waitFor({state:'visible'});
+    assert(!await panel.locator('#yamlForm').isVisible());
     await page.keyboard.press('Escape');
     await panel.waitFor({state:'hidden'});
+    await tap(item('yaml'));
+    await panel.locator('[name=goal]').selectOption('podium');
+    assert(await panel.locator('[name=podium_position]').isVisible());
+    assert(await panel.locator('[name=wins_required]').isDisabled());
+    await page.keyboard.press('Escape');
+    await page.evaluate(()=>{
+      const client=ScudAP.client;
+      client.roomInfo={seed_name:'menu-test'};
+      client.on_Connected({team:0,slot:1,slot_data:{reverse_mode:'off'}});
+    });
+    await tap(item('enterArcade'));
+    assert.equal(await page.locator(item('reverse')).getAttribute('aria-disabled'),'true');
+    await tap(item('hud'));
+    await panel.locator('#apShortcut').selectOption('F8');
+    await page.keyboard.press('Escape');
+    await page.evaluate(()=>ScudAP.client.disconnect());
+    assert.equal(await page.locator(item('startRace')).getAttribute('aria-disabled'),'true');
+    await tap(item('startRace'));
+    assert.equal(await page.evaluate(()=>ScudRedux.phase),'race');
     assert.deepEqual(errors,[]);
     console.log('ROM restore, attract, native selection, touch pause, resume, gamepad, orientation guard and AP isolation passed.');
   } finally { await browser.close(); }

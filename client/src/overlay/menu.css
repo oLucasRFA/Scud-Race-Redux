@@ -95,19 +95,20 @@
 .touch-controls .scudap-touch-toggle {
   min-width:44px;
   padding:8px;
-  border-color:#4a8cff88;
+  border-color:#cf9ac5;
   color:#b9d5ff;
-  background:linear-gradient(145deg,#173a68e8,#0b1728e8);
+  background:linear-gradient(145deg,#553c72ed,#122140ed);
   font-size:11px;
   font-weight:900;
   letter-spacing:.05em;
   opacity:.82;
 }
+.touch-controls .scudap-touch-toggle img{vertical-align:middle;pointer-events:none}
 .touch-controls .scudap-touch-toggle.is-open {
   color:#fff;
   opacity:1;
   border-color:#8ab3ff;
-  background:linear-gradient(145deg,#3478e5,#1d4fa9);
+  background:linear-gradient(145deg,#965d94,#45367b);
   box-shadow:0 0 0 1px #4a8cff55,0 0 12px #3478e588;
 }
 #menuDialog #settingsModal .settings-footer{display:none}

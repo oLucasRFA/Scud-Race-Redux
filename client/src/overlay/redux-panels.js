@@ -504,12 +504,15 @@
     const x=pad?.axes[0]||0,y=pad?.axes[1]||0;
     const key=pressed(1)?'back':pressed(9)?'start':pressed(0)?'accept':pressed(4)?'prev':pressed(5)?'next':
       pressed(12)||y<-.65?'up':pressed(13)||y>.65?'down':pressed(14)||x<-.65?'left':pressed(15)||x>.65?'right':null;
+    const repeat=key===held && ['up','down','left','right'].includes(key) && time>=again;
     if (connectionOpen()) {
-      if (held===null && key==='back') shell.back();
+      if (key && (held===null || repeat)) {
+        again=time+(repeat?115:380);
+        window.ScudAP.ui.setupAction(key);
+      }
       held=key;
       return;
     }
-    const repeat=key===held && ['up','down','left','right'].includes(key) && time>=again;
     if (key && (held===null || repeat)) {
       again=time+(repeat?115:380);
       hints(/sony|dualshock|dualsense|playstation|054c/i.test(pad.id)?'sony':'pad');

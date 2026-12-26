@@ -213,6 +213,8 @@
     '<div class="row hud-reset-row"><button class="btn sec small" id="hudResetLayout" type="button">Reset window positions and sizes</button></div>' +
     '<small class="muted">Each window can be dragged by its title bar and resized from its lower-right corner. Window layout, colors and visibility are saved on this computer.</small>';
   statsTab.appendChild(settings);
+  const shortcut=root.getElementById('apShortcut');
+  if (shortcut) settings.querySelector('.card-heading').after(shortcut.parentElement);
 
   const $ = id => settings.querySelector('#' + id);
   const enabled = $('hudEnabled');
@@ -631,6 +633,8 @@
     return rows.sort((a, b) => b.ratio - a.ratio || (a.target - a.current) - (b.target - b.current));
   }
 
+  // The panel also uses these milestones when the floating HUD is off.
+  AP.nextMilestones = milestoneCandidates;
   function renderCheckWidget(node) {
     const rows = milestoneCandidates().slice(0, Number(checkCount.value) || 3);
     const list = node.querySelector('.hud-check-list');

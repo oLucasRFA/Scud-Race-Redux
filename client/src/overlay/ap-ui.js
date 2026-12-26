@@ -1,7 +1,7 @@
 /*
  * ap-ui.js — Archipelago panel on top of the game (Shadow DOM, no dependencies).
  *
- * F9 opens/closes the panel. Tabs:
+ * The player shortcut defaults to F9. Tabs:
  *   Connection · server/slot/password, status, goal progress
  *   Items      · Scud Coins (hints) and what is unlocked/locked
  *   Chat       · server messages and commands
@@ -243,7 +243,6 @@
   #selection div { display: flex; flex-wrap: wrap; gap: 3px 14px; justify-content: center; margin-top: 4px; }
   #selection span { display: inline-flex; gap: 5px; align-items: center; }
   #selection img { height: 1.4em; width: 1.4em; }
-  .hint { position: fixed; bottom: 8px; right: 10px; z-index: 2147483645; color: #ffffff73; font-size: 10px; pointer-events: none; letter-spacing: .08em; text-transform: uppercase; }
   @media (max-width: 520px) {
     .panel { top: 8px; right: 8px; min-width: min(320px, calc(100vw - 16px)); min-height: min(360px, calc(100vh - 16px)); max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); }
     .panel-header { gap: 7px; padding: 13px 9px 10px; }
@@ -265,8 +264,8 @@
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
   }
 
-  .panel[data-setup]{inset:0;margin:auto;width:min(580px,94vw);height:min(610px,94vh);resize:none;box-shadow:0 0 0 100vmax #01091dcf;outline:1px solid #4770a0}
-  .panel[data-setup=conn]{height:min(490px,94vh)}
+  .panel[data-setup]{inset:0;margin:auto;width:min(580px,94vw)!important;height:min(610px,94vh)!important;resize:none;box-shadow:0 0 0 100vmax #01091dcf;outline:1px solid #4770a0}
+  .panel[data-setup=conn]{height:min(490px,94vh)!important}
   .panel[data-setup] nav,.panel[data-setup=hud] .tab.active>:not(.scud-hud-settings){display:none!important}
 
   .panel{background:linear-gradient(125deg,#142849,#0c182e 64%);border:1px solid #46628c;border-radius:10px}
@@ -313,25 +312,47 @@
   #yamlForm fieldset label:not([hidden]){min-height:30px}
   #yamlForm > label select{width:100%;margin-top:6px}
   #yamlForm fieldset input[type=checkbox]{width:18px;height:18px}
+  :host-context(.redux-ap-setup) #apToggle,:host-context(.redux-ap-setup) #scudapHudLayer,
+  .panel nav button[hidden]{display:none}
+  #apToggle{position:fixed;bottom:12px;right:12px;z-index:2147483645;background:#112248ed;color:#f3efff;border:1px solid #b09ad8;border-radius:8px;padding:8px 12px;cursor:pointer;font:italic 900 12px Arial;text-transform:uppercase}
+  #apToggle kbd{padding:3px 6px;margin-right:6px;background:#ecc4e4;color:#15162e;border-radius:4px}
+  #apToggle:hover{background:#504576}
+  #apToggle[aria-expanded=true]{display:none}
+  @media(pointer:coarse){#apToggle{display:none}}
+  .panel nav{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:8px}
+  .panel nav button{font-size:11px;min-height:32px;justify-content:center}
+  .panel[data-scudap-theme="scud"] nav[aria-label] button.active{background:#594173;color:#fff;border-color:#e6abdc;box-shadow:inset 0 -2px #efad86}
+  .panel .list li,.panel #coinBox{background:#102442;border-color:#36537c;border-radius:5px}
+  .panel .list li{padding:9px 10px;font-size:13px;color:#e4eeff}
+  .panel .list li span:first-child{display:flex;align-items:center;gap:8px}
+  #itemsBox svg{width:21px;height:21px;flex:none;stroke:#9ddaff;stroke-width:1.8;fill:none;stroke-linejoin:round;stroke-linecap:round}
+  #itemsBox .ok{color:#8fe4ac}
+  #itemsBox .bad{color:#e9afbd}
+  #apNext b{color:#f2c5ed;white-space:nowrap}
+  #apShortcut{margin-top:6px}
+  .panel .scud-hud-settings .hud-color-fields[hidden]{display:none}
+  .panel .scud-hud-settings input[type=range]{padding:0;background:none;box-shadow:none}
 </style>
 <div class="toasts" aria-live="polite"></div>
 <div id="cardLocks" hidden></div>
 <aside id="selection" hidden></aside>
-${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago</div>'}
-<section class="panel" role="dialog" aria-label="Archipelago panel">
+<button type="button" id="apToggle" aria-expanded="false"><kbd></kbd> Archipelago Menu</button>
+<section class="panel" role="dialog" aria-label="Archipelago Menu">
   <header class="panel-header">
-    <div class="brand-mark"><img src="/ap/arcade-wheel.png" alt="Scud Race Plus application icon"></div>
+    <div class="brand-mark"><img src="/ap/archipelago-mark.png" alt=""></div>
     <div class="brand-copy"><b>ARCHIPELAGO MENU</b><small>ARCHIPELAGO</small></div>
     <span class="sp"></span>
     <div class="connection-state" aria-live="polite"><span class="dot" id="dot"></span><small id="hdrStatus">disconnected</small></div>
     <button class="btn small sec" id="closeBtn" type="button" aria-label="Close panel">✕</button>
   </header>
   <nav aria-label="Archipelago panel sections">
-    <button type="button" data-tab="conn" class="active"><span>01</span> Connection</button>
-    <button type="button" data-tab="items"><span>02</span> Items</button>
-    <button type="button" data-tab="stats"><span>03</span> Stats</button>
-    <button type="button" data-tab="log"><span>04</span> Chat</button>
-    <button type="button" data-tab="yaml"><span>05</span> YAML</button>
+    <button type="button" data-tab="items">Inventory</button>
+    <button type="button" data-tab="checks">Next checks</button>
+    <button type="button" data-tab="hints">Hints</button>
+    <button type="button" data-tab="log">Chat</button>
+    <button type="button" data-tab="stats">Stats</button>
+    <button type="button" data-tab="conn" class="active">Connection</button>
+    <button type="button" data-tab="yaml" hidden>YAML</button>
   </nav>
 
   <div class="tab active" data-tab="conn">
@@ -354,7 +375,11 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
     </section>
   </div>
 
-  <div class="tab" data-tab="items">
+  <div class="tab" data-tab="checks">
+    <div class="info-card"><h4>Next checks</h4><ul id="apNext" class="list"></ul></div>
+  </div>
+  <div class="tab" data-tab="hints">
+    <p class="muted" id="hintOffline">Connect to use hints.</p>
     <div id="coinBox" style="display:none">
       <h4>🪙 Scud Coins</h4>
       <div id="coinInfo" class="muted"></div>
@@ -362,10 +387,13 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
       <small class="muted">Hints created here are real priority hints. Archipelago broadcasts them to the server chat and records them for the multiworld tracker.</small>
       <ul class="list" id="coinHintList"></ul>
     </div>
+  </div>
+  <div class="tab" data-tab="items">
     <div id="itemsBox" class="muted">Connect to see your items.</div>
   </div>
 
   <div class="tab" data-tab="stats">
+    <label>Archipelago Menu shortcut<select id="apShortcut"></select></label>
     <section class="info-card">
       <div class="card-heading"><h4>Session progress</h4><span>SYNCED VIA ARCHIPELAGO</span></div>
       <div id="statsSummary" class="muted">Connect to Archipelago to load synchronized race history.</div>
@@ -408,6 +436,17 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
   const $ = (id) => root.getElementById(id);
   ScudAP.mountYaml($('yamlForm'));
   const panel = root.querySelector('.panel');
+  const shortcut=$('apShortcut');
+  for (const key of ['F1','F2','F3','F4','F6','F7','F8','F9','Insert','Home','End','PageUp','PageDown']) {
+    shortcut.add(new Option(key,key));
+  }
+  shortcut.value=LS.getItem('scudap.menuKey') || 'F9';
+  if (!shortcut.value) shortcut.value='F9';
+  const updateKey=()=>{ $('apToggle').querySelector('kbd').textContent=shortcut.value; };
+  updateKey();
+  shortcut.onchange=()=>{LS.setItem('scudap.menuKey',shortcut.value);updateKey();};
+  $('apToggle').onclick=()=>ui.toggle();
+
   const toastsEl = root.querySelector('.toasts');
   function clampPanelSize() {
     const maxWidth = Math.max(260, window.innerWidth - 28);
@@ -422,13 +461,14 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
   }
   clampPanelSize();
   const panelResizeObserver = new ResizeObserver(() => {
-    if (!panel.classList.contains('open')) return;
+    if (panel.dataset.setup || !panel.classList.contains('open')) return;
     const rect = panel.getBoundingClientRect();
     if (rect.width < 100 || rect.height < 100) return;
     LS.setItem('scudap.panel.size', JSON.stringify({ width: Math.round(rect.width), height: Math.round(rect.height) }));
   });
   panelResizeObserver.observe(panel);
   window.addEventListener('resize', () => {
+    if (panel.dataset.setup) return;
     const rect = panel.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     if (rect.width > window.innerWidth - 16) panel.style.width = (window.innerWidth - 16) + 'px';
@@ -576,6 +616,34 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
       box.innerHTML = `<small>${esc(menu.key.toUpperCase())}</small> · <strong>${esc(menu.current || 'Selecting…')}</strong>
         <div><small>LOCKED</small>${names.join('')}</div>`;
     },
+    setupAction(key) {
+      if (!panel.dataset.setup) return;
+      if (key==='back') return ui.toggle(false);
+      const tab=panel.querySelector('.tab.active');
+      const controls=[...tab.querySelectorAll('input,button,select,summary')].filter(el=>
+        !el.disabled && !el.readOnly && el.getClientRects().length);
+      const current=root.activeElement;
+      const index=controls.indexOf(current);
+      if (!controls.length || key==='next' || key==='prev') {
+        const up=key==='up'||key==='prev';
+        tab.scrollBy(0,(up?-1:1)*tab.clientHeight*.7);
+        return;
+      }
+      if (key==='up'||key==='down'||index<0) {
+        const i=index<0?0:(index+(key==='up'?-1:1)+controls.length)%controls.length;
+        controls[i].focus();
+        controls[i].scrollIntoView({block:'nearest'});
+        return;
+      }
+      if (key==='left'||key==='right') {
+        const step=key==='right'?1:-1;
+        if (current.tagName==='SELECT') current.selectedIndex=(current.selectedIndex+step+current.length)%current.length;
+        else if (['range','number'].includes(current.type)) current.stepUp(step);
+        else if (current.type==='checkbox') return current.click();
+        else return;
+        for (const type of ['input','change']) current.dispatchEvent(new Event(type,{bubbles:true}));
+      } else if (key==='accept'||key==='start') current.click();
+    },
     setup(tab,label) {
       document.getElementById('redux').inert=true;
       panel.dataset.setup=tab;
@@ -587,7 +655,10 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
     },
     toggle(force, options = {}) {
       const open = typeof force === 'boolean' ? force : !panel.classList.contains('open');
-      if (open && !panelEnabled()) return;
+      if (open && (!panelEnabled() || (window.ScudRedux?.phase==='race' && !panel.dataset.setup))) return;
+      $('apToggle').setAttribute('aria-expanded',String(open));
+      if (open && !panel.dataset.setup && !panel.classList.contains('open') && activeTab==='conn' && client.isConnected)
+        root.querySelector('nav button[data-tab="items"]').click();
       const wasOpen = panel.classList.contains('open');
       panel.classList.toggle('open', open);
       if (!open && panel.dataset.setup) {
@@ -629,6 +700,8 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
       if (activeTab === 'conn') renderConn();
       else if (activeTab === 'items') renderItems();
       else if (activeTab === 'stats') renderStats();
+      else if (activeTab === 'hints') renderCoins();
+      else if (activeTab === 'checks') renderNext();
     },
   };
   ScudAP.ui = ui;
@@ -655,7 +728,7 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
     button.id = 'scudap-touch-toggle';
     button.type = 'button';
     button.className = 'scudap-touch-toggle';
-    button.textContent = 'AP';
+    button.innerHTML = '<img src="/ap/archipelago-mark.png" width="17" height="17" alt=""> AP';
     button.setAttribute('aria-label', 'Open Archipelago menu');
     button.setAttribute('aria-controls', 'scudap-host');
     button.setAttribute('aria-expanded', 'false');
@@ -691,10 +764,14 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
   }
 
   // Keyboard (see ap-inject.js)
-  ScudAP.isOverlayEvent = (e) => panelEnabled() && (panel.dataset.setup || e.composedPath().includes(host) || (panel.classList.contains('open') && !!root.activeElement));
+  ScudAP.isOverlayEvent = (e) => panelEnabled() && (panel.classList.contains('open') || e.composedPath().includes(host));
   ScudAP.onGlobalKey = (e) => {
     if (window.ScudRedux?.phase==='race') return false;
-    if (panelEnabled() && e.key === 'F9' && !e.repeat) { ui.toggle(); return true; }
+    if (panelEnabled() && e.key===shortcut.value && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      if (root.activeElement?.matches('input,textarea,select') && !e.key.startsWith('F')) return false;
+      if (!e.repeat) ui.toggle();
+      return true;
+    }
     return false;
   };
   ScudAP.onOverlayKey = (e) => {
@@ -788,12 +865,12 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
   }
   setInterval(() => {
     if (activeTab === 'conn' && panel.classList.contains('open')) renderConn();
+    if (activeTab === 'checks' && panel.classList.contains('open')) renderNext();
   }, 1000);
 
   client.on('status', () => {
     document.dispatchEvent(new Event('reduxapchange'));
-    renderHeader();
-    if (activeTab === 'conn' && panel.classList.contains('open')) renderConn();
+    ui.refresh();
   });
   client.on('connected', () => { ui.refresh(); if (panel.dataset.setup!=='conn') ui.toast('Connected to Archipelago', 'success'); });
   client.on('items', ({ fresh }) => {
@@ -867,26 +944,31 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
   // ---------------------------------------------------------------------------
   // Items
   // ---------------------------------------------------------------------------
-  client.on('power', () => { if (activeTab === 'items') renderItems(); });
+  client.on('power', () => { if (activeTab === 'items' || activeTab === 'hints') ui.refresh(); });
   function renderItems() {
     if (!client.isConnected) { $('itemsBox').textContent = 'Connect to see your items.'; renderCoins(); return; }
     const s = client.slotData || {};
-    const mark = (ok) => (ok ? '<span class="ok">🔓</span>' : '<span class="bad">🔒</span>');
+    const mark = ok => ok ? '<span class="ok">✓ Unlocked</span>' : '<span class="bad">🔒 Locked</span>';
+    const glyph = path => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>';
+    const flag=glyph('M5 21V3l7 2 7-2v10l-7 2-7-2');
+    const car=glyph('M3 18v-6l3-6h12l3 6v6H3Zm0-6h18M6 15h2m8 0h2M5 18v2m14-2v2');
+    const gears=glyph('M6 5v14m6-14v14m6-14v7H6');
+    const gift=glyph('M3 9h18v4H3zM5 13v8h14v-8M12 9v12m0-12C1 9 7 0 12 9c5-9 11 0 0 0');
     const courseRows = (s.variants || []).map((v) => {
       const p = D.parseVariant(v);
-      return `<li><span>${esc(v)}</span>${mark(game.courseUnlocked(p.course, p.reverse))}</li>`;
+      return `<li><span>${flag}${esc(v)}</span>${mark(game.courseUnlocked(p.course, p.reverse))}</li>`;
     }).join('');
-    const carRows = D.GT_CARS.map((c) => `<li><span>${esc(c)}</span>${mark(game.carUnlocked(c))}</li>`).join('');
+    const carRows = D.GT_CARS.map((c) => `<li><span>${car}${esc(c)}</span>${mark(game.carUnlocked(c))}</li>`).join('');
     const hidden = (s.courses || []).includes(D.SUPER_BEGINNER)
-      ? D.HIDDEN_VEHICLES.map((c) => `<li><span>${esc(c)} <small class="muted">(Super Beginner only)</small></span>${mark(game.carUnlocked(c))}</li>`).join('')
+      ? D.HIDDEN_VEHICLES.map((c) => `<li><span>${car}${esc(c)} <small class="muted">(Super Beginner only)</small></span>${mark(game.carUnlocked(c))}</li>`).join('')
       : '<li class="muted">Super Beginner disabled</li>';
     const transRows = game.transmissionRandomized()
-      ? D.TRANSMISSIONS.map((t) => `<li><span>${esc(t)}</span>${mark(game.transmissionUnlocked(t))}</li>`).join('')
+      ? D.TRANSMISSIONS.map((t) => `<li><span>${gears}${esc(t)}</span>${mark(game.transmissionUnlocked(t))}</li>`).join('')
       : '<li class="muted">Not randomized — both always available</li>';
     // Count filler items by name (Scud Coins have their own box).
     const filler = {};
     client.items.forEach((it) => { const n = client.itemName(it.item); if (D.FILLER_ITEMS.includes(n) && n !== 'Scud Coin') filler[n] = (filler[n] || 0) + 1; });
-    const fillerRows = Object.entries(filler).map(([n, c]) => `<li><span>${esc(n)}</span><span>×${c}</span></li>`).join('') || '<li class="muted">none</li>';
+    const fillerRows = Object.entries(filler).map(([n, c]) => `<li><span>${gift}${esc(n)}</span><span>×${c}</span></li>`).join('') || '<li class="muted">none</li>';
     $('itemsBox').innerHTML = `<h4>Courses</h4><ul class="list">${courseRows}</ul>
       <h4>GT cars</h4><ul class="list">${carRows}</ul>
       <h4>Hidden vehicles</h4><ul class="list">${hidden}</ul>
@@ -899,7 +981,25 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
     renderCoins();
   }
 
+  function renderNext() {
+    const rows=client.isConnected ? ScudAP.nextMilestones?.() || [] : [];
+    const list=$('apNext');
+    const milestones=rows.slice(0,8).map(r=>'<li><span>'+esc(r.label)+'</span><b>'+r.current+' / '+r.target+'</b></li>');
+    const pending=client.isConnected ? client.missing : [];
+    const names=new Set(rows.map(r=>r.name));
+    const other=[];
+    for (const id of pending) {
+      if (client.checked.has(id)) continue;
+      const name=client.locationName(id);
+      if (!names.has(name)) other.push('<li>'+esc(name)+'</li>');
+      if (other.length===20) break;
+    }
+    const html=milestones.concat(other).join('') || '<li>'+(client.isConnected?'No remaining checks.':'Connect to see checks.')+'</li>';
+    if (list.innerHTML!==html) list.innerHTML=html;
+  }
+
   function renderCoins() {
+    $('hintOffline').hidden=client.isConnected;
     const box = $('coinBox');
     box.style.display = client.isConnected ? '' : 'none';
     if (!client.isConnected) return;
@@ -934,5 +1034,5 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
   // ---------------------------------------------------------------------------
   // First render
   Promise.resolve(game.ready).then(() => ui.refresh());
-  if (window.ScudRedux?.mode !== 'local') ui.log('Archipelago layer loaded. Press F9 to open the panel.');
+  if (window.ScudRedux?.mode !== 'local') ui.log('Archipelago Menu ready.');
 })();
