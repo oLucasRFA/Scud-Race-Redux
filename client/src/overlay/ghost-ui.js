@@ -187,7 +187,7 @@
   async function refresh(hash) {
     const id=++request;
     waiting=true;
-    status('Reading recordings…');
+    $('.gb-bottom span').innerHTML='<i class="redux-wait"></i>';
     try {
       const result=await storage.list();
       if (id!==request) return;
@@ -222,15 +222,11 @@
       if (id===request) await refresh(text.slice(5,69));
     } catch { if (id===request) status('Could not import this .srr file.'); }
   };
-  function progress(text,fraction) {
+  function progress() {
     if (panel.hidden || panel.dataset.view!=='load') {
-      show('load','Time Lap   /   Ghost Battle','Preparing','',()=>api.leave());
-      $('.gb-bar b').textContent='Race setup';
-      list.innerHTML='<div class="gb-progress"><b></b><progress max="1"></progress></div>';
+      show('load','','','',()=>api.leave());
+      list.innerHTML='<i class="redux-wait" role="status" aria-label="Loading"></i>';
     }
-    $('.gb-progress b').textContent=text+(fraction?'  ·  '+Math.floor(fraction*100)+'%':'');
-    $('progress').value=fraction;
-    if (api.record) $('.gb-sub').textContent=course(api.record)+'   /   '+car(api.record);
   }
   function live(r) {
     close();

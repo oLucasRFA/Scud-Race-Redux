@@ -18,7 +18,7 @@
     const g=s.garage, drafts=g.cars.map((_,i)=>g.design(i));
     const bay=document.createElement('div');
     bay.className='sp-bay';
-    bay.innerHTML='<canvas></canvas><span>Loading GT…</span><div></div>';
+    bay.innerHTML='<canvas></canvas><span></span><div></div>';
     container.prepend(bay);
     const canvas=bay.querySelector('canvas'),status=bay.querySelector('span');
     let view,frame,last=0,angle=-2.38,dirty=true;
@@ -35,7 +35,7 @@
     }
     try {
       view=window.ScudStudioRenderer(canvas,progress=>{
-        status.textContent=progress<0?'Preview unavailable':'Loading GT • '+progress+'%';
+        status.textContent=progress<0?'Preview unavailable':'';
       });
       frame=requestAnimationFrame(draw);
     } catch(e) {status.textContent='Preview unavailable';}

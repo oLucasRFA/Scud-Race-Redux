@@ -199,11 +199,12 @@
       if(game.stage==='drivers') drawSeat(s);
     } catch(e) {s.panel.querySelector('.sp-hints').textContent=e.message;}
   }
-  function status(message) {
+  function status(message,loading=false) {
     for(const s of game.seats) {
       const label=s.panel.querySelector('.sp-status');
-      label.textContent=message;
-      label.hidden=!message;
+      label.toggleAttribute('data-wait',loading);
+      label.textContent=loading?'':message;
+      label.hidden=!loading&&!message;
     }
   }
   let choice=0,confirmExit=false;
@@ -296,7 +297,7 @@
         s.panel.insertBefore(bar,label);
       };
     }
-    status('Starting • Hold Back / Esc to exit');
+    status('',true);
     const tv=$('.sp-tv');
     let mirror;
     if(tv) {
@@ -320,7 +321,7 @@
         }
       };
     }
-    session=split.race.session(game.seats,keys,status,error=>{
+    session=split.race.session(game.seats,keys,message=>status('',!!message),error=>{
       for(const s of game.seats) s.panel.querySelector('.sp-pause')?.remove();
       console.warn('[Split]',error);
       status('Could not continue • '+error.message+' • Hold Back / Esc to exit');

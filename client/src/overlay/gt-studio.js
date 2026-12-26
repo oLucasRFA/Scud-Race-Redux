@@ -454,7 +454,7 @@
   function report(value) {
     loader.disabled=value>=0;
     loader.firstElementChild.textContent=value<0?'Preview unavailable · Retry':'';
-    loader.setAttribute('aria-label',value<0?'Retry preview':'Preparing car');
+    loader.setAttribute('aria-label',value<0?'Retry preview':'Loading');
     dirty=true;
   }
   function prepare() {

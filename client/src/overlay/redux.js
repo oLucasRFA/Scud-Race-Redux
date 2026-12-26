@@ -56,10 +56,10 @@
       notice.textContent = message || 'Choose your Scud Race Plus ZIP. The file stays on this device.';
       choose.focus({preventScroll:true});
     },
-    loading(text) {
+    loading() {
       host.hidden = load.hidden = false;
       choose.hidden = restore.hidden = true;
-      notice.textContent = text;
+      notice.textContent = '';
     },
     failed() {
       this.phase = 'error';
@@ -118,7 +118,8 @@
       } else if (h.fields > 2400) {
         h.reduxWarmup = false;
         h.setPaused(true);
-        this.loading('The arcade did not reach the demo.');
+        this.loading();
+        notice.textContent = 'The arcade did not reach the demo.';
         restore.hidden = false;
         restore.textContent = 'RETRY';
       }
@@ -129,7 +130,7 @@
   load.id = 'load';
   load.innerHTML = `<div><h1>${logo}</h1>
     <button id="choose" hidden>CHOOSE ROM ZIP</button>
-    <p role="status" aria-live="polite">Loading…</p>
+    <p role="status" aria-live="polite" aria-label="Loading"></p>
     <button id="restore" hidden>USE SAVED ROM</button></div>`;
   root.append(load);
   const choose = load.querySelector('#choose'), restore = load.querySelector('#restore');
@@ -157,8 +158,22 @@
       font:italic 900 clamp(14px,2.8vh,34px) Arial; color:white; cursor:pointer; transform:skew(-10deg) }
     #load #choose { background:linear-gradient(175deg,#fff5a4,#ff9e17 64%,#ff7313); color:#091b3e; border-color:#fff4c4 }
     #load button:focus-visible { outline:3px solid #fff; outline-offset:5px }
-    #load #choose[hidden] + p:before { content:''; display:block; width:100%; height:3px; margin:1em auto;
-      background:linear-gradient(90deg,transparent,#ff8c17,#fff,#ff8c17,transparent) }`;
+    #load{z-index:30}
+    #load p:empty,.redux-wait,#library[aria-busy=true]:after,#playback[data-wait]:after,
+    #loadingCar:empty:before,.sp-bay span:empty:before,.sp-status[data-wait]:before,#gt #loading:disabled i{
+      content:'';display:block;width:var(--ring,clamp(36px,8vh,92px));aspect-ratio:1;border-radius:50%;
+      background:conic-gradient(from 32deg,transparent 6%,#207ff4 38%,#9becff 55%,#fff4bf 57%,#ffbc42 72%,#ff6512 96%,transparent 97%);
+      mask:radial-gradient(closest-side,transparent 71%,#000 74% 96%,transparent 99%);
+      animation:reduxSpin .86s linear infinite;pointer-events:none;margin:auto
+    }
+    @keyframes reduxSpin{to{transform:rotate(1turn)}}
+    #library[aria-busy=true]:after,#playback[data-wait]:after{position:absolute;inset:0;z-index:12;height:auto;max-height:var(--ring,clamp(36px,8vh,92px))}
+    #loadingCar:empty,.sp-bay span:empty,.gb-bottom .redux-wait{--ring:2.5em}
+    #gt #loading:disabled i{--ring:100%}
+    #loadingCar:empty{transform:translateY(-50%)}
+    #ghostBattle[data-view=load] .gb-board{display:grid;place-items:center}
+    #ghostBattle[data-view=load] .gb-list{display:grid;place-items:center;min-height:24vh}
+    #ghostBattle[data-view=load] :is(.gb-hero,.gb-bar,.gb-info){display:none}`;
   const prompt = document.createElement('button');
   prompt.id = 'start';
   prompt.textContent = 'PRESS START';

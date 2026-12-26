@@ -335,7 +335,8 @@
     pid('carTitle').textContent = fav?.car || 'Porsche 911 GT2';
     canvas.style.visibility = 'hidden';
     spin.disabled = true;
-    status.textContent = 'Loading GT…';
+    status.hidden = false;
+    status.textContent = '';
     let renderer, frame, last = 0, angle = -2.38, dirty = true, failed = false;
     const resize = new ResizeObserver(()=>{dirty=true;});
     stopPreview = () => {
@@ -346,6 +347,7 @@
     function fail() {
       failed = true;
       spin.disabled = true;
+      status.hidden = false;
       status.textContent = '3D preview unavailable';
     }
     function spinLabel() { spin.textContent = rotating ? 'Ⅱ Pause' : '▷ Rotate'; }
@@ -366,7 +368,7 @@
           if (dirty || rotating) {
             try { renderer.draw(car,angle,1,paint); } catch { return fail(); }
             canvas.style.visibility = 'visible';
-            status.textContent = '';
+            status.hidden = true;
             spin.disabled = dirty = false;
           }
         }

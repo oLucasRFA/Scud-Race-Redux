@@ -171,7 +171,7 @@
     $('folder').hidden=!storage.android;
     hints(source||(matchMedia('(pointer:coarse)').matches?'touch':'keyboard'));
     startPad();
-    message('Opening archive…');
+    message('');
     void run(async()=>{
       await storage.choose();
       await refresh(text||sessionStorage.getItem('srr-warning')||'',sessionStorage.getItem('srr-selected'));
@@ -279,13 +279,7 @@
   }
   function update(v) {
     const r=v.record;
-    if (shell.phase==='replay-load' && !v.ended) {
-      const ready=Math.min(v.target,r.start+60);
-      root.querySelector('#load p').textContent=v.cached
-        ? 'Starting replay  '+Math.floor(100*((v.indexField??-1)+1)/(ready+1))+'%'
-        : 'Indexing replay  '+Math.floor(v.field*100/(v.target+1))+'%';
-      return;
-    }
+    if (shell.phase==='replay-load' && !v.ended) return;
     const failed=v.ended && v.ended!=='Replay complete';
     if (player.hidden || host.hidden) {
       host.hidden=player.hidden=false;
@@ -294,11 +288,9 @@
     if (failed) reveal(true);
     const n=Math.max(r.start,v.field-1);
     const buffering=v.waiting || (v.buffering && !v.paused);
-    $('watchState').textContent=v.ended || (buffering?'Buffering':v.paused?'Paused':'Playing');
-    const progress=Math.floor(100*(v.head+1-r.start)/(r.fields-r.start));
-    const warming=v.buffering && (v.indexField??-1)<r.start;
-    const status=warming?'Starting '+Math.floor(100*((v.indexField??-1)+1)/(r.start+1))+'%':'Indexed '+progress+'%';
-    $('watchName').textContent=v.head<v.target?status+'  /  '+course(r):course(r)+'  /  '+r.driver;
+    player.toggleAttribute('data-wait',!!buffering && !v.ended);
+    $('watchState').textContent=v.ended || (buffering?'':v.paused?'Paused':'Playing');
+    $('watchName').textContent=course(r)+'  /  '+r.driver;
     $('toggle').dataset.paused=v.paused;
     const label=v.ended?'Restart':v.paused?'Play':'Pause';
     $('toggle').setAttribute('aria-label',label);
