@@ -33,10 +33,14 @@ The project grew out of [Scud Race Plus Archipelago](https://github.com/oLucasRF
 <td width="50%"><a href="readme/redux-setup.png"><img src="readme/redux-setup.png" alt="Single Player race settings"></a><br><b>02 &nbsp; / &nbsp; RACE SETUP</b><br>Set the rules before entering the arcade.</td>
 </tr>
 <tr>
-<td><a href="readme/redux-studio.png"><img src="readme/redux-studio.png" alt="GT Studio with a custom Porsche in the rotating showroom"></a><br><b>03 &nbsp; / &nbsp; GT STUDIO</b><br>Pick a finish, paint the wheels and set your number.</td>
+<td><a href="readme/redux-studio.png"><img src="readme/redux-studio.png" alt="GT Studio showing the Porsche 911 GT2 with number 24 inside its original BPR decal"></a><br><b>03 &nbsp; / &nbsp; GT STUDIO</b><br>Pick a finish, paint the wheels and set your number.</td>
 <td><a href="readme/redux-driver.png"><img src="readme/redux-driver.png" alt="Driver profile with a custom badge, race statistics and favorite car"></a><br><b>04 &nbsp; / &nbsp; DRIVER PROFILE</b><br>Track personal records and see your most-used car.</td>
 </tr>
 </table>
+
+**Drive the Porsche from the gallery.** In **GT Studio → Paint Code**, import `SRP1-0-99AA00-FF0011-M-W33BBFF-N24` to try the matte finish, blue wheels and race number 24. Save your current design to **My Liveries** first if you want to keep it.
+
+Choose any number from **00** to **99**. Only the digits change on the 3D car, so the original decal keeps its border, sponsor strips and shading. To bring back the factory number without changing the paint, choose **Race Number → Restore original → Apply**.
 
 <img src="readme/divider.svg" width="100%" alt="">
 
@@ -60,7 +64,7 @@ Redux runs the arcade game through [johannruiz’s web port](https://github.com/
 ## Archipelago Multiworld
 
 <p align="center">
-  <img src="readme/archipelago-redux.png" width="400" alt="Archipelago × Scud Race Redux">
+  <a href="readme/archipelago-redux.png"><img src="readme/archipelago-redux.png" width="400" alt="Archipelago × Scud Race Redux"></a>
 </p>
 
 Race to unlock courses, cars and transmissions across games in [Archipelago](https://archipelago.gg). Install the **apworld** package, prepare your [player YAML](docs/playing.md#yaml-reference) and choose **Archipelago → Connection**. Use **F9** or the Android **AP** button to check inventory, progress and hints. Optional **DeathLink** shares timeouts with linked players.
