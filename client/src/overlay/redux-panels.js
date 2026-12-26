@@ -435,6 +435,9 @@
         settings('mute','Mute sound','Silence all audio without changing your mix.',sound,
           ()=>sound.getAttribute('aria-pressed')==='true'?'On':'Off',()=>sound.click()),
         slider('volumeIntensity','Game volume','Arcade music, engines and effects.'),
+        {id:'remasteredMusic',icon:'sound',label:'Remastered Music',
+          value:()=>shell.music.enabled?'On':'Off',adjust:()=>shell.music.toggle(),
+          tip:'Use the local MP3 soundtrack. Engine sounds and arcade effects stay active.'},
         slider('uiVolumeIntensity','Interface volume','Menu effects, lobby chat and ready signals.'),
         {id:'preview',label:'Test sound',icon:'play',tip:'Play a sample at the current interface volume.',run:()=>element('previewUISound').click()}
       ]],
