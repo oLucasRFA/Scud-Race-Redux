@@ -39,6 +39,7 @@
     return {
       finish: ['matte', 'metallic'].includes(finish) ? finish : 'standard',
       number: /^\d{2}$/.test(number) ? number : '',
+      ...Object.fromEntries(Paint.details(id).map(k=>[k,storedPaint(id,k)])),
       rims: storedPaint(id, 'rims'),
       primary: storedPaint(id, 'primary'),
       secondary: storedPaint(id, 'secondary'),
@@ -97,15 +98,17 @@
     if (!paintEnabled()) return;
     return tint(scene, model, showroom, targets[model], paintColors[model].finish);
   }
-  function tint(scene, model, showroom, {primary, secondary}, finish) {
-    if (primary === null && secondary === null) return;
+  function tint(scene, model, showroom, {primary, secondary, glass=null}, finish) {
+    if (primary === null && secondary === null && glass === null) return;
     const primaryFlag = Paint.panelFlags(model, Paint.PRIMARY, finish);
     const secondaryFlag = Paint.panelFlags(model, Paint.SECONDARY, finish);
+    const windowMap=(showroom ? Paint.SHOWROOM_BASES[model] : Paint.RACE_BASE)+0x100;
     let copy;
     for (let i = 0; i < scene.length; i += 60) {
       const role = Paint.panelRole(model, showroom, scene[i + 9], scene[i + 10], scene[i + 8]);
-      if (!role) continue;
-      const target = role === Paint.PRIMARY ? primary : secondary;
+      const windowPane=glass!==null && scene[i+9]===windowMap && (scene[i+8]>>>24)<255 && (scene[i+10]&0x800001)===1;
+      if (!role && !windowPane) continue;
+      const target = windowPane ? glass : role === Paint.PRIMARY ? primary : secondary;
       if (target === null) continue; // zero is a valid target (black)
       if (!copy) {
         // writeBuffer snapshots the data. Reuse this storage on the next frame
@@ -114,7 +117,7 @@
         copy = scratch.subarray(0, scene.length);
         copy.set(scene);
       }
-      const marker = role === Paint.PRIMARY ? primaryFlag : secondaryFlag;
+      const marker = windowPane ? 0xa0000000 : role === Paint.PRIMARY ? primaryFlag : secondaryFlag;
       for (let k = i; k < i + 60; k += 20) {
         copy[k + 10] = (copy[k + 10] & ~Paint.FLAG_MASK) | marker;
         copy[k + 19] = (copy[k + 19] & 0xff) | target;
@@ -147,6 +150,8 @@
     let offset = 0;
     hasOverrides = false;
     for (const id of cardOrder) {
+      const glass=paintColors[id].glass;
+      targets[id].glass=glass ? Paint.encodeTarget(0,glass) : null;
       for (const channel of channels) {
         const hex = paintColors[id][channel];
         const target = hex ? Paint.encodeTarget(0, hex) : null;

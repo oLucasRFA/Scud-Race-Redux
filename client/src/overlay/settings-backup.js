@@ -27,7 +27,7 @@
   ]);
   for(let id=0;id<4;id++){
     allowedKeys.add('scudap.paint.'+id); // legacy primary color
-    for(const field of ['primary','secondary','rims','finish','number'])allowedKeys.add('scudap.paint.'+id+'.'+field);
+    for(const field of ['primary','secondary','rims','finish','number',...window.ScudAPPaint.details(id)])allowedKeys.add('scudap.paint.'+id+'.'+field);
     for(let slot=1;slot<=5;slot++)allowedKeys.add('scudap.gtPreset.'+id+'.'+slot);
   }
   const $=id=>section.querySelector('#backup'+id);
@@ -64,7 +64,7 @@
         }else if(!/^#[0-9a-f]{6}$/i.test(raw))throw new Error('Invalid GT paint color in backup.');
       }
       if(key.startsWith('scudap.gtPreset.')){
-        const paint=raw.length<=48 && window.ScudAPPaint.parsePaintCode(raw);
+        const paint=raw.length<=window.ScudAPPaint.codeLimit && window.ScudAPPaint.parsePaintCode(raw);
         if(!paint||paint.id!==Number(key.split('.')[2]))throw new Error('Invalid GT preset in backup.');
         result[key]=window.ScudAPPaint.paintCode(paint.id,paint);
         continue;

@@ -360,3 +360,20 @@ async function testPaintBackup() {
 }
 testPaintBackup().then(() => console.log('all paint customization tests passed'))
   .catch(error => { console.error(error); process.exitCode = 1; });
+
+for (let id=0; id<4; id++) {
+  const keys=Paint.details(id);
+  const design={primary:'#abcdef',secondary:'#abcdef',rims:'#000000',number:'00',finish:'metallic'};
+  for(const k of keys) design[k]='#000000';
+  const code=Paint.paintCode(id,design);
+  assert(code.length<=Paint.codeLimit);
+  assert.deepEqual(Paint.parsePaintCode(code),{id,...design});
+  assert.strictEqual(Paint.parsePaintCode(code+'0000000'),null);
+  assert.strictEqual(Paint.parsePaintCode(code+'F000000'),null);
+}
+for (const showroom of [true,false]) {
+  const base=showroom?Paint.SHOWROOM_BASES[1]:Paint.RACE_BASE;
+  assert.equal(Paint.panelRole(1,showroom,base+128,0x700031,0xffffffff),Paint.SECONDARY);
+  assert.equal(Paint.panelRole(1,showroom,base+128,0x700031,0x80ffffff),0);
+  assert.equal(Paint.panelRole(1,showroom,base,0x700031,0xffffffff),0);
+}

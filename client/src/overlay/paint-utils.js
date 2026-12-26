@@ -13,6 +13,22 @@
     return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
   }
 
+  // Static texture IDs are local to the car, before the cabinet atlas offset.
+  // Keep slot order stable: SRP1 and driver profiles store these indices.
+  const banner = ['Le Mans',0xf70300];
+  const decals = [
+    [banner,['Elf',0x707403c0],['Chereau',0x70f50300],['Crest',0x26a0180],
+      ['Chopard',0x72a40600],['Pirelli',0x70bd0200],['911 GT',0x3a0380]],
+    [banner,['Cica',0x706502c0],['Viper GTS-R',0x72bc0380],['Jardines',0x727e0280],
+      ['Viper crest',0x26a01c0],['Viper',0x70be0380],['GTS-R',0x70bf0380]],
+    [banner,['Behr',0x2780200],['Shield',0x26801c0],['BPR',0xbc0200],
+      ['Badge',0x2680180],['Igol',0x72bc0280],['Ferrari',0x26c0180],['Pirelli',0x70bd0200]],
+    [banner,['Gulf',0x74a00600],['Driver names',0x70f60300],['McLaren',0x70b80280],
+      ['Michelin',0x2e40400],['GTR',0x706402c0],['BMW',0x727e02c0]]
+  ];
+  const details = id => ['glass','ink','paper',...decals[id].map((_,i)=>'decal'+i)];
+  const codeLimit = 128;
+
   function paintCode(id, paint) {
     if (!Number.isInteger(id) || id < 0 || id > 3) throw new Error('Invalid GT car');
     const color = hex => {
@@ -21,16 +37,30 @@
       return hex.slice(1).toUpperCase();
     };
     const code = ['SRP1', id, color(paint.primary), color(paint.secondary)].join('-');
+    const extra = details(id).map((key,i)=>paint[key] == null ? '' :
+      i.toString(16).toUpperCase()+color(paint[key])).join('');
     return code + (paint.finish === 'matte' ? '-M' : paint.finish === 'metallic' ? '-G' : '') +
       (paint.rims ? '-W' + color(paint.rims) : '') +
-      (/^\d{2}$/.test(paint.number) ? '-N' + paint.number : '');
+      (/^\d{2}$/.test(paint.number) ? '-N' + paint.number : '') + (extra ? '-X'+extra : '');
   }
 
   function parsePaintCode(text) {
-    const m = /^SRP1-([0-3])-(STOCK|[A-F0-9]{6})-(STOCK|[A-F0-9]{6})(?:-([MG]))?(?:-W([A-F0-9]{6}))?(?:-N([0-9]{2}))?$/.exec(String(text).trim().toUpperCase());
+    const parts = String(text).trim().toUpperCase().split('-X');
+    if (parts.length>2 || String(text).trim().length>codeLimit) return null;
+    const m = /^SRP1-([0-3])-(STOCK|[A-F0-9]{6})-(STOCK|[A-F0-9]{6})(?:-([MG]))?(?:-W([A-F0-9]{6}))?(?:-N([0-9]{2}))?$/.exec(parts[0]);
     if (!m) return null;
     const color = value => value === 'STOCK' ? null : '#' + value.toLowerCase();
-    return { id: Number(m[1]), ...(m[6] ? {number:m[6]} : {}), ...(m[5] ? {rims:color(m[5])} : {}), primary: color(m[2]), secondary: color(m[3]), finish: m[4] === 'M' ? 'matte' : m[4] === 'G' ? 'metallic' : 'standard' };
+    const extra = {};
+    if (parts.length===2) {
+      if (!/^(?:[0-9A-F]{7})+$/.test(parts[1])) return null;
+      const keys=details(+m[1]);
+      for (const token of parts[1].match(/.{7}/g)) {
+        const key=keys[parseInt(token[0],16)];
+        if (!key || extra[key]) return null;
+        extra[key]=color(token.slice(1));
+      }
+    }
+    return { id: Number(m[1]), ...extra, ...(m[6] ? {number:m[6]} : {}), ...(m[5] ? {rims:color(m[5])} : {}), primary: color(m[2]), secondary: color(m[3]), finish: m[4] === 'M' ? 'matte' : m[4] === 'G' ? 'metallic' : 'standard' };
   }
 
   function encodeTarget(micro, hex) {
@@ -57,9 +87,12 @@
   // The vertex tint alone is usually white for BOTH maps. Match only opaque
   // textured, specular body panels. The third map (+0x100) belongs to glass.
   function panelRole(id, showroom, tex, flags, rgba) {
-    if (!LIVERIES[id] || (flags & BODY_FLAGS) !== BODY_FLAGS ||
-        (flags & PROTECTED_FLAGS) || (rgba >>> 24) !== 255) return 0;
+    if (!LIVERIES[id]) return 0;
     const base = showroom ? SHOWROOM_BASES[id] : RACE_BASE;
+    // The Viper bumper continues the stripe with a non-specular material.
+    const stripe = id===1 && tex===base+0x80 && flags===0x700031;
+    if ((!stripe && (flags & BODY_FLAGS) !== BODY_FLAGS) ||
+        (flags & PROTECTED_FLAGS) || (rgba >>> 24) !== 255) return 0;
     if (tex !== base && tex !== base + 0x80) return 0;
     const first = LIVERIES[id].first;
     return tex === base ? first : (first === PRIMARY ? SECONDARY : PRIMARY);
@@ -206,7 +239,7 @@
   }
 
   const api = {
-    FLAG_MASK, SHOWROOM_BASES, PRIMARY, SECONDARY,
+    details, decals, codeLimit, RACE_BASE, FLAG_MASK, SHOWROOM_BASES, PRIMARY, SECONDARY,
     digits, vehicleBase, validHex, paintCode, parsePaintCode, encodeTarget, panelRole, panelFlags, patchPaintShader,
   };
   root.ScudAPPaint = api;

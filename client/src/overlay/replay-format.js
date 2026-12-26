@@ -90,7 +90,7 @@
     verify(integer(r.course,0,4) && integer(r.car,0,7) && integer(r.gear,0,1));
     verify(integer(r.place,0,40) && integer(r.laps,0,100));
     verify(r.rules && Object.entries(rules().normalize(r.rules)).every(([k,v])=>r.rules[k]===v));
-    verify(r.paint===null || (r.car>=4 && typeof r.paint==='string' && r.paint.length<=48 && paint().parsePaintCode(r.paint)?.id===r.car-4));
+    verify(r.paint===null || (r.car>=4 && typeof r.paint==='string' && r.paint.length<=paint().codeLimit && paint().parsePaintCode(r.paint)?.id===r.car-4));
     verify(Array.isArray(r.splits) && r.splits.length<=100 && r.splits.every(t=>integer(t,1,MAX_FIELDS)));
     verify(integer(r.ticks,0,MAX_FIELDS) && (!r.splits.length || r.splits.reduce((a,b)=>a+b,0)===r.ticks));
     if (r.ghost!==undefined) {

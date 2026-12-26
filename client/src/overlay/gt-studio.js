@@ -205,7 +205,7 @@
         ()=>apply(data,'Paint code applied',data.id),codes);
     }
     screen('codes','Paint code',`<label>Active design<input id="codeOut" readonly></label>`+
-      button(0,'Copy code')+`<label>Import design<input id="codeIn" placeholder="SRP1-…" spellcheck="false" maxlength="40"></label>`+
+      button(0,'Copy code')+`<label>Import design<input id="codeIn" placeholder="SRP1-…" spellcheck="false" maxlength="128"></label>`+
       button(1,'Paste')+button(2,'Import'),[
         async()=>{const output=$('#codeOut');try {await navigator.clipboard.writeText(output.value); toast('Code copied');}
           catch {output.select();toast('Code selected. Use Copy.');}},

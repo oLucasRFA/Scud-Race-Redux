@@ -264,6 +264,7 @@
         lastPose = pose;
       }
       const targets = {
+        glass:design.glass ? paint.encodeTarget(0,design.glass) : null,
         primary:design.primary ? paint.encodeTarget(0,design.primary) : null,
         secondary:design.secondary ? paint.encodeTarget(0,design.secondary) : null
       };
