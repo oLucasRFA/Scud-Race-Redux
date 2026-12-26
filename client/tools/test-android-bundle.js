@@ -18,6 +18,12 @@ assert.ok(fs.existsSync(path.join(www, 'ap', 'ap-inject.js')), 'Android bundle m
 assert.ok(fs.existsSync(path.join(www, 'ap', 'theme-utils.js')), 'Android bundle must contain the SEGA theme palettes');
 assert.ok(fs.existsSync(path.join(www, 'ap', 'addresses.json')), 'Android bundle must contain the bundled RAM map');
 assert.ok(fs.existsSync(path.join(www, 'ap', 'arcade-wheel.png')), 'Android bundle must contain the app icon asset');
+const launcherRes = path.join(clientDir, 'android/app/src/main/res');
+const wheel = fs.readFileSync(path.join(clientDir, 'src/icon.png'));
+assert.deepEqual(fs.readFileSync(path.join(launcherRes, 'drawable-nodpi/redux_wheel.png')), wheel);
+assert.deepEqual(fs.readFileSync(path.join(www, 'ap/arcade-wheel.png')), wheel);
+assert.match(fs.readFileSync(path.join(launcherRes, 'drawable/ic_launcher_foreground.xml'), 'utf8'),
+  /android:drawable="@drawable\/redux_wheel"/);
 
 for (const file of ['BackMenu.wav','ConfirmMenu.wav','MoveMenu.wav']) {
   const clip = fs.readFileSync(path.join(www, 'ap', file));
