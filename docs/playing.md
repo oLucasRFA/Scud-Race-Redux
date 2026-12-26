@@ -116,12 +116,19 @@ folder when prompted or select **Choose folder** in the library. See the
 ### Your first Archipelago race
 
 Choose **Archipelago** in the main menu. Its cabinet and progression are
-separate from local races. The connection panel opens automatically.
-Connect before choosing **Enter arcade**. Use F9 or the Android AP button
-in this mode to return to the panel. Switching modes or drivers restarts the
+separate from local races. Open **Connection**, enter the server, slot name and optional password, then choose **Connect**.
+A green check confirms the slot. A red cross means the connection failed.
+**Enter Arcade** stays locked until the server accepts the slot.
+
+Choose **Inventory** to see unlocks. **Direction** defaults to Normal when
+Reverse is locked. If a reconnect removes your Reverse unlock, switch back
+to Normal before starting. Use **Configure HUD** to select widgets and the
+panel shortcut, then choose **Start Game**.
+
+Switching modes or drivers restarts the
 cabinet and ends the connection. Local races never send checks. Your seed
 starts you with one random course, one random GT car and, by default, Automatic.
-The **Items** tab shows what you own. A badge covers each locked menu card.
+The **Inventory** tab shows what you own. A badge covers each locked menu card.
 The client steers past locked choices and blocks confirmation until the choice
 is available. A new item takes effect as soon as the client receives it.
 
@@ -168,7 +175,7 @@ unchanged. Uses synchronize like shields. See **Items** for the balance.
 
 ### Scud Coins
 
-Open **F9 → Items → Create global Archipelago hint**. The default cost is two
+Open **F9 → Hints → Create global Archipelago hint**. The default cost is two
 coins. With five coins you can buy two hints and keep one coin. The generator
 records where progression items were placed. The client chooses an eligible
 location, prioritizes goal requirements such as Manual for Final Boss, and
@@ -242,7 +249,7 @@ both transmissions are freely available.
 
 ## YAML presets
 
-The F9 → YAML tab includes starter presets for common goals and difficulty
+**Archipelago → Generate YAML** includes starter presets for common goals and difficulty
 styles: **Balanced**, **Casual**, **Challenge**, **Podium Top 5**,
 **Trophy Hunt**, **Grand Slam**, **Final Boss** and **Check Percentage**.
 Selecting a preset fills the form, but every generated setting remains
@@ -251,8 +258,8 @@ form values.
 
 ## YAML reference
 
-For a new player file open **F9 → YAML** before connecting. Enter a player
-name, choose a goal and select **Save player YAML**. Changing the goal hides
+For a new player file open **Archipelago → Generate YAML** before connecting. Enter a player
+name, choose a goal and select **Export YAML**. Choose a destination in the save dialog. The default filename is `PlayerName-scudrace.yaml`. Changing the goal hides
 irrelevant goal parameters and omits them from the exported file. This
 does not edit an existing YAML or change an active multiworld.
 
@@ -272,7 +279,7 @@ Scud Race Plus:
   podium_required: 5                # 1–9 distinct variants meeting the position threshold
   podium_position: 3                # 1–5 (Top N) that counts for the Podium goal
   
-  # F9 → YAML also includes selectable presets: Balanced, Casual, Challenge,
+  # Archipelago → Generate YAML also includes selectable presets: Balanced, Casual, Challenge,
   # Podium Top 5, Trophy Hunt, Grand Slam, Final Boss and Check Percentage.
   final_boss_wins_required: 3       # 0–8 other wins
   check_percentage_required: 70    # 10–100, check_percentage
@@ -319,7 +326,7 @@ Scud Race Plus:
   above the limit gives no checks in that series.
 - **Coins.** The percentage applies independently to each remaining filler
   slot. Setting it to zero removes coin drops.
-- **Saved presets.** Save custom YAML settings in the YAML tab, then load,
+- **Saved presets.** Save custom YAML settings under Generate YAML, then load,
   delete, export or import them as JSON. Presets are local to this computer;
   they never change a generated or active seed.
 
@@ -365,10 +372,12 @@ See the [RAM reference](memory-mapping.md) for offsets and the
 
 ## Panel, HUD and statistics
 
-In Archipelago mode, press **F9** to open the panel. The complete panel can be resized
+During an Archipelago race, press **F9** or click **Archipelago Menu**.
+Change the shortcut under **Enter Arcade → Configure HUD** or in the **Stats** tab.
+The examples below use the default shortcut. The complete panel can be resized
 from its lower-right corner. Its dimensions are saved on this computer and
-restored the next time the client opens. The panel has **Connection**, **Items**,
-**Stats**, **Chat** and **YAML** tabs.
+restored the next time the client opens. The panel has **Inventory**, **Next checks**,
+**Hints**, **Chat**, **Stats** and **Connection** tabs.
 
 ### Android touch access
 
@@ -403,7 +412,7 @@ installation, so a local check is not presented as remote activity.
 
 ### Custom race HUD
 
-The **Race HUD** settings are in **F9 → Stats**. Enable **Show race HUD** to
+Open **Enter Arcade → Configure HUD** before launch or **F9 → Stats** during play. Enable **Show race HUD** to
 display the floating in-game windows. Use the individual checkboxes to choose
 which windows are visible. The defaults are the race-recording indicator,
 next checks, goal progress and overtakes.

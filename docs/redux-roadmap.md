@@ -53,7 +53,9 @@ During selection or racing, pause with Esc, the in-game menu button or Android B
 
 Use touch, Q and E or controller shoulder buttons to switch between Graphics, Resolution, Sound, Controls and Driver. Settings apply to the current profile. Switch drivers outside the pause menu. Android starts in landscape and supports either orientation. A forced portrait window pauses local play and asks the player to rotate the device. Backgrounding the app also pauses local play.
 
-F9, its shortcut hint, the Archipelago HUD and the touch AP button are available only during Archipelago setup and play.
+Archipelago opens with **Connection**, **Generate YAML** and **Enter Arcade**. The arcade requires an authenticated slot. Drivers can review their inventory, select Normal or unlocked Reverse courses and configure the HUD before launch. YAML export filters goal parameters and opens a native file picker on Windows and Android.
+
+The race overlay opens only during Archipelago play. It includes inventory, next checks, hints, chat, stats and connection controls. Drivers can change the default F9 shortcut in **Configure HUD** or tap **AP** on Android.
 
 ## GT Studio
 
