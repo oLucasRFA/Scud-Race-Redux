@@ -24,6 +24,7 @@
     mode:'M5 21V3m0 1 7-1 7 2v10l-7-2-7 1M12 3v10m-7-4 7-1 7 2',
     car:'M3 17v-5l3-6h12l3 6v5H3Zm0-5h18M6 15h2m8 0h2M5 17v2m14-2v2',
     direction:'M3 7h17l-4-4m4 4-4 4M21 17H4l4 4m-4-4 4-4',
+    storage:'M4 4h16v6H4zM4 14h16v6H4zM7 7h1M7 17h1',
     driver:'M3 17V12a9 9 0 0 1 18 0v6H6zM21 11H10l2 4h9',
     paint:'M3 4h15v6H3z M18 7h3v6h-9v3 M10 16h4v6h-4z',
     exit:'M11 3H4v18h7M10 12h12m-5-5 5 5-5 5',
@@ -469,7 +470,7 @@
           const result=await window.reduxDriverFiles.request(op,op==='export'?profiles.exportDriver():undefined);
           if (!result) return;
           if (op==='import') message='Imported '+profiles.importDriver(result).name+'. Select it in Local profiles.';
-          else message=op==='folder'?'Opened local data. Driver exports default to Profiles.':'Profile exported.';
+          else message=op==='folder'?'Opened local data. Driver exports default to Profiles.':op==='backups'?'Opened profile backups.':'Profile exported.';
         } catch {
           message=op==='import'?'Import failed. Check the file and available storage.':'Could not access the selected folder or file.';
         } finally {
@@ -486,12 +487,60 @@
         driverAction('folder','Open local data folder','Open the game data folder in File Explorer.','tune')
       ]:[])
     ]]);
+    let usage,storageBusy=false,storageRows;
+    const desktop=window.reduxDriverFiles;
+    const drivers=window.ScudReduxProfiles;
+    function bytes(n) {
+      if (!n) return '0 B';
+      const i=Math.min(3,Math.floor(Math.log(n)/Math.log(1024)));
+      return (n/1024**i).toFixed(i?1:0)+' '+['B','KiB','MiB','GiB'][i];
+    }
+    const amount=(...keys)=>usage?bytes(keys.reduce((sum,k)=>sum+usage.bytes[k],0)):'…';
+    async function refreshStorage(op='usage') {
+      if (storageBusy) return;
+      storageBusy=true;
+      let message='';
+      try {
+        if (op==='backup') {
+          const count=await drivers.backupAll();
+          message=drivers.backupError?'Backup incomplete. Check disk space and permissions.':
+            count?'Saved '+count+' changed profile(s).':'All driver backups are current.';
+        }
+        usage=await desktop.request(op==='schedule'?'schedule':'usage',op==='schedule'?!usage.pending:undefined);
+        if (op==='schedule') message=usage.pending?'Cleanup scheduled. Close and reopen the game to apply it.':'No cleanup scheduled.';
+      } catch { message='Storage unavailable. Check folder permissions.'; }
+      finally {
+        storageBusy=false;
+        if (rows===storageRows && !panel.hidden) {
+          update();
+          if (message) $('#pitTip').textContent=message;
+        }
+      }
+    }
+    if (desktop && !fromPause && !returnToLobby) {
+      const usageRow=(label,icon,tip,...keys)=>({id:'usage-'+keys[0],label,icon,tip,
+        status:()=>amount(...keys),run:()=>refreshStorage()});
+      storageRows=[
+        usageRow('Profiles & databases','driver',()=>usage?'Profiles '+amount('Profiles')+' · Garage '+amount('Garage')+' · Local databases '+amount('Databases'):'Measuring…','Profiles','Garage','Databases'),
+        usageRow('Replays & media','car',()=>usage?'Replays '+amount('Replays')+' · Music '+amount('Music')+' · ROM '+amount('ROM'):'Measuring…','Replays','Music','ROM'),
+        usageRow('Settings & logs','tune','Includes Archipelago mappings. Select any size to refresh.','Settings','Logs','Archipelago'),
+        {id:'clearCaches',label:'Clear caches',icon:'tune',disabled:()=>storageBusy||!usage,
+          status:()=>usage?.pending?'Cancel cleanup':amount('Cache'),run:()=>refreshStorage('schedule'),
+          tip:()=>usage?.pending?'Scheduled for next launch. Select again to cancel.':'Clear generated web, code and GPU caches on the next launch.'},
+        {id:'backupAll',label:'Back up profiles',icon:'driver',disabled:()=>storageBusy,
+          tip:'Automatic backups keep five versions per driver. Select to save changes now.',run:()=>refreshStorage('backup')},
+        driverAction('backups','Open backups','Use Driver → Import profile to restore a snapshot as a new driver.','driver'),
+        driverAction('folder','Open local data folder','Browse organized game data in File Explorer.','tune')
+      ];
+      pages.push(['Storage','storage',storageRows]);
+    }
     function show(n,index=0) {
       tab=n;
       const [title,,items]=pages[n];
       for (const [i,b] of Array.from($('#pitTabs').children).entries()) b.setAttribute('aria-pressed',i===n);
       const custom=by('[name="displayMotion"]:checked').value==='smooth';
-      draw(items.filter(item=>item!==rate || custom),title,index);
+      draw(items===storageRows?items:items.filter(item=>item!==rate || custom),title,index);
+      if (items===storageRows) void refreshStorage();
       (rows[index].range || rows[index].node).focus({preventScroll:true});
       const last=source;
       source=null;

@@ -124,3 +124,8 @@
 #pit[data-page=race] .primary[aria-disabled=true]{background:#101c34;color:#b6c6dc;opacity:.88;cursor:not-allowed}
 #pit[data-page=race] .primary[aria-disabled=true] .go{width:auto;font:700 .62em Arial;color:#ffc684;white-space:nowrap}
 #pit[data-page=race] .primary[aria-disabled=true]:before{background:#101c34;border-color:#597090;box-shadow:none}
+
+#pit[data-page=options] :is([data-control^="usage-"],[data-control="clearCaches"]) .go{
+  width:auto;font:700 .78em Arial;white-space:nowrap;text-transform:none}
+#pitTabs:has([data-category=storage]) button{min-height:max(8vh,32px)}
+#pitRows:has([data-control="clearCaches"]) .pit-item{min-height:max(7vh,32px);font-size:.91em}

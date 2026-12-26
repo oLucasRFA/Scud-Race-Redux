@@ -504,6 +504,12 @@ require('electron').ipcMain.handle?.('redux-driver-files',async(event,op,file)=>
   if (op==='snapshot' && dataReady) return localData.backup(file.id,file.driver);
   if (op==='usage' && dataReady) return localData.report();
   if (op==='schedule' && dataReady && typeof file==='boolean') {
+    if (file) {
+      const choice=await dialog.showMessageBox(mainWindow,{type:'question',buttons:['Cancel','Clear on next launch'],
+        defaultId:0,cancelId:0,message:'Clear generated caches on the next launch?',
+        detail:'This clears code, web and graphics caches. The first launch may take longer. Drivers, saves, replays, music and ROM data stay intact.'});
+      if (choice.response!==1) return localData.report();
+    }
     await localData.schedule(file);
     return localData.report();
   }
