@@ -37,7 +37,7 @@
     get phase() { return phase; },
     set phase(next) {
       phase = next;
-      this.arcade?.syncCabinetVolume();
+      this.arcade?.syncCabinetVolume?.();
       document.documentElement.classList.toggle('redux-ap', this.apPanel);
       host.toggleAttribute('data-connection', this.apPanel && next === 'race');
       if (!this.apPanel) window.ScudAP?.ui?.toggle(false);
@@ -59,7 +59,7 @@
       choose.focus({preventScroll:true});
     },
     loading() {
-      this.arcade?.silence();
+      this.arcade?.silence?.();
       host.hidden = load.hidden = false;
       choose.hidden = restore.hidden = true;
       notice.setAttribute('aria-label','Loading');
@@ -323,17 +323,18 @@
     requestAnimationFrame(() => requestAnimationFrame(unveil));
   }
   async function boot(openMenu = false) {
-    shell.phase = 'boot';
-    backToMenu = openMenu;
-    shell.loading();
-    if (!restart) {
-      credits.hidden = false;
-      load.hidden = true;
-      advance();
-      padSkip();
-    }
-    try { await shell.arcade.start(); }
-    catch (error) {
+    try {
+      shell.phase = 'boot';
+      backToMenu = openMenu;
+      shell.loading();
+      if (!restart) {
+        credits.hidden = false;
+        load.hidden = true;
+        advance();
+        padSkip();
+      }
+      await shell.arcade.start();
+    } catch (error) {
       console.error('[Redux] Arcade startup failed', error);
       shell.arcade.error(error);
     }
