@@ -154,7 +154,10 @@
   style.textContent += `
     #load { position:absolute; inset:0; display:grid; place-items:center; text-align:center;
       background:linear-gradient(120deg,#031230fa 8%,#091c43b5 65%,#b3411470),url('/ap/redux.webp') center/cover }
-    #load div { display:grid; justify-items:center; gap:3vh; width:min(88vw,640px) }
+    #load div { display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; gap:3vh; width:min(88vw,728px) }
+    #load div:has(p:empty) { position:relative; display:block }
+    #load div:has(p:empty) h1 { margin:0 auto }
+    #load p:empty { position:absolute; top:calc(100% + 5vh); left:50%; translate:-50% 0 }
     .redux-logo { display:block; width:100%; height:auto; filter:drop-shadow(0 .6vh .7vh #020719b3) }
     #load h1 { position:static; width:min(82vw,91vh,728px); margin:0 0 2vh }
     #credits .redux-logo { width:min(76vw,80vh,660px); margin:0 auto 2vh }
