@@ -70,6 +70,8 @@ async function run() {
       window.started=ScudAP.engine.startedAt;
     });
     await page.keyboard.press('Enter');
+    await until(()=>ScudRedux.phase==='title');
+    await page.keyboard.press('Enter');
     await until(()=>ScudRedux.phase==='menu');
     const A=0, B=1, X=2, Y=3, RB=5, LT=6, RT=7, up=12, down=13, right=15;
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));

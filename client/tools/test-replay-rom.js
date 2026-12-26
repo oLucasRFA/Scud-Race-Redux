@@ -81,6 +81,8 @@ async function run() {
     await page.setInputFiles('#romInput',path.resolve(file));
     await phase('attract');
     await tap('#start');
+    await phase('title');
+    await page.keyboard.press('Enter');
     await phase('menu');
     const library='#menu .row:has-text("Replays")';
     await tap(library); await tap(library);
@@ -90,7 +92,7 @@ async function run() {
     assert.equal(await page.locator('.film').count(),0);
     await tap('#libBack');
     const ap=process.env.SCUDAP_REPLAY_MODE==='ap';
-    const menuRow=ap?'#menu .row:has-text("Archipelago")':'#menu .row:first-child';
+    const menuRow=ap?'#menu [aria-label="Archipelago"]':'#menu [aria-label="Single Player"]';
     await tap(menuRow); await tap(menuRow);
     await phase('race');
     if (ap) {

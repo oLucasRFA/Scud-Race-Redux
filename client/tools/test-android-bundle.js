@@ -27,7 +27,7 @@ assert.match(html, /\/ap\/menu\.css/);
 assert.doesNotMatch(html, /\/ap\/garage\.js/, 'the injector owns garage startup on Android too');
 assert.match(read('ap/ap-inject.js'), /'paint-utils\.js'.*'ap-game\.js'.*'garage\.js'/);
 assert.ok(fs.existsSync(path.join(www, 'ap', 'garage.js')));
-for (const asset of ['redux-online.css','ghost-ui.js','ghost-battle.js','ghost-track.js','ghost-renderer.js','ghost-gt.svg','ghost.css','replay-camera.js','replay-cache.js','replay-frames.js','redux-replays.js','replay-library.js','replay-library.css','replay-format.js','replay-storage.js','redux-profiles.js', 'redux-race.js', 'redux.js', 'redux-menu.js', 'redux-menu.css','redux-panels.js','redux-panels.css', 'redux.webp', 'scudraceredux.png', 'gt-studio.css', 'gt-studio.js', 'studio-renderer.js']) {
+for (const asset of ['redux-online.css','ghost-ui.js','ghost-battle.js','ghost-track.js','ghost-renderer.js','ghost-gt.svg','ghost.css','replay-camera.js','replay-cache.js','replay-frames.js','redux-replays.js','replay-library.js','replay-library.css','replay-format.js','replay-storage.js','redux-profiles.js', 'redux-race.js', 'redux.js', 'redux-menu.js', 'redux-menu.css','redux-panels.js','redux-panels.css', 'redux.webp','archipelago-mark.png', 'scudraceredux.png', 'gt-studio.css', 'gt-studio.js', 'studio-renderer.js']) {
   assert.ok(fs.existsSync(path.join(www, 'ap', asset)), 'Missing Redux asset ' + asset);
 }
 assert.doesNotMatch(html,/singleCourse|singleVehicle|singleGearbox/);

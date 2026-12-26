@@ -54,8 +54,10 @@ async function run() {
     const demo=await page.evaluate(()=>arcadeState());
     assert(demo>=5 && demo<16);
     await tap('#start');
+    await phase('title');
+    await page.keyboard.press('Enter');
     await phase('menu');
-    await tap('#menu .row:first-child');
+    await tap('#menu [aria-label="Single Player"]');
     await phase('race');
     assert.deepEqual(await page.locator('#pitRows button').evaluateAll(btns=>btns.map(b=>b.dataset.control)),
       ['raceMode','secretCars','reverse','playerNumber','customPaint','startRace']);
@@ -135,7 +137,7 @@ async function run() {
     assert.equal(replays.items.length,1);
     assert.equal(replays.items[0].result,'retired');
     assert.equal(replays.items[0].mode,'local');
-    const ap='#menu .row:has-text("Archipelago")';
+    const ap='#menu [aria-label="Archipelago"]';
     await tap(ap);
     await tap(ap);
     await phase('race');

@@ -15,7 +15,7 @@
     ["Multi Player", "Choose how to race with other drivers.", "M2 17v-5l3-6h8l3 6v5zM2 12h14M5 14h1m6 0h1M16 7h3l3 6v4h-3"],
     ["Replays", "Watch your races or import a replay.", "M3 4h18v16H3z M10 8l6 4-6 4z M6 4v16 M18 4v16"],
     ["Ghost Battle", "Chase a Time Lap ghost and beat its time.", "M4 21V11a8 8 0 1 1 16 0v10l-4-3-4 3-4-3z M9 10v2m6-2v2"],
-    ["Archipelago", "Connect to a multiworld and race for checks.", "M9 6a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M2 18a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M16 18a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M10 9l-4 6m8-6 4 6M8 18h8"],
+    ["Archipelago", "Connect to a multiworld and race for checks.", null],
     ["GT Studio", "Customize car colors and share paint codes.", "M3 4h15v6H3z M18 7h3v6h-9v3 M10 16h4v6h-4z"],
     ["Options", "Manage your profile, graphics, sound and controls.", "M3 6h5m4 0h9M3 12h10m4 0h4M3 18h3m4 0h11M8 4h4v4H8zM13 10h4v4h-4zM6 16h4v4H6z"],
     ["Exit", "Save your settings and leave the game.", "M11 3H4v18h7M10 12h12m-5-5 5 5-5 5"]
@@ -35,7 +35,7 @@
     if (device === source) return;
     source = device;
     const keys = {
-      keyboard: ['↑ ↓', 'Enter', 'Esc', 'P'], pad: ['D-pad', 'A', 'B', 'Y'],
+      keyboard: ['← →', 'Enter', 'Esc', 'P'], pad: ['D-pad', 'A', 'B', 'Y'],
       sony: ['D-pad', '×', '○', '△'], touch: ['Tap', 'Tap again', 'Back']
     }[device];
     root.getElementById('help').innerHTML = keys.map((key, n) =>
@@ -80,37 +80,86 @@
       },60000);
     }
   }
+  const motion = matchMedia('(prefers-reduced-motion:reduce)');
+  const arrows = [-1,1].map(direction=>{
+    const arrow = document.createElement('button');
+    arrow.className = 'orbitArrow';
+    arrow.setAttribute('aria-label',direction<0?'Previous mode':'Next mode');
+    arrow.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg>';
+    arrow.style.setProperty('--dir',direction);
+    arrow.onclick = ()=>action(direction);
+    nav.append(arrow);
+    return arrow;
+  });
+  const dots = document.createElement('div');
+  dots.className = 'orbitDots';
+  dots.setAttribute('aria-hidden','true');
+  nav.append(dots);
+  let choosing = false;
   function select(n) {
-    index = (n + modes.length) % modes.length;
+    if (choosing) return;
+    const total = modes.length;
+    const step = (n-index+total)%total;
+    if (step && !motion.matches) {
+      const arrow = arrows[step>total/2 ? 0 : 1];
+      arrow.animate([{scale:'1'},{scale:'1.22',background:'#ffa122',color:'#061934',offset:.3},{scale:'1'}],{duration:280});
+    }
+    index = (n+total)%total;
     window.ScudStudioRenderer?.focus(modes[index][0] === 'GT Studio');
-    buttons.forEach((b, j) => {
-      b.setAttribute('aria-current', index === j);
-      b.tabIndex = index === j ? 0 : -1;
+    buttons.forEach((b,j)=>{
+      const slot = (j-index+total)%total;
+      const angle = slot*2*Math.PI/total;
+      const depth = (1-Math.cos(angle))/2;
+      // Offset the rear arc so the front cards never cover a neighboring label.
+      const distance = Math.min(slot,total-slot);
+      const x = Math.sign(Math.sin(angle))*[0,96,168,106,36][distance];
+      const rise = [0,6,30,75,81][distance];
+      const front = slot===0;
+      const scale = front ? 1 : .84-.43*depth;
+      b.style.transform = 'translate(-50%,-50%) translate('+x+'%,'+(-rise)+'%) scale('+scale+')';
+      b.style.zIndex = 10-Math.min(slot,total-slot);
+      b.style.opacity = 1-depth*.32;
+      b.setAttribute('aria-current',front);
+      b.tabIndex = front ? 0 : -1;
+      dots.children[j].classList.toggle('current',front);
     });
     resetIdle();
   }
   const buttons = modes.map(([label, desc, path, preview], n) => {
     const button = document.createElement('button');
     button.className = 'row';
-    button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + path + '"/></svg>' + label;
-    const text = document.createElement('div');
+    const symbol = path ? '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>'
+      : '<img alt="" src="/ap/archipelago-mark.png">';
+    button.innerHTML = symbol+'<strong>'+label.replace('Archipelago','Archi&shy;pelago')+'</strong>';
+    const text = document.createElement('span');
     text.className = 'desc';
-    text.id = 'mode-' + n;
-    button.setAttribute('aria-describedby', text.id);
-    if (preview) button.dataset.future = '';
-    text.textContent = (preview ? 'Coming soon · ' : '') + desc;
-    button.onpointermove = e => {
-      if (e.pointerType === 'mouse' && (e.movementX || e.movementY) && index !== n) select(n);
+    text.id = 'mode-'+n;
+    button.setAttribute('aria-label',label);
+    button.setAttribute('aria-describedby',text.id);
+    text.textContent = preview?'Coming soon':desc;
+    button.append(text);
+    button.onclick = e=>{
+      if (choosing) return;
+      hints(e.pointerType==='touch'?'touch':'keyboard');
+      if (index!==n) select(n);
+      else activate();
     };
-    button.onclick = e => {
-      hints(e.pointerType === 'touch' ? 'touch' : 'keyboard');
-      if (index !== n && e.pointerType === 'touch') select(n);
-      else { select(n); activate(); }
-    };
-    nav.append(button, text);
+    nav.append(button);
+    dots.append(document.createElement('i'));
     return button;
   });
-
+  let swipe;
+  nav.addEventListener('pointerdown',e=>{
+    swipe = e.pointerType==='touch' ? e.clientX : null;
+  });
+  nav.addEventListener('pointerup',e=>{
+    if (swipe==null || Math.abs(e.clientX-swipe)<35) return;
+    action(e.clientX<swipe?1:-1);
+    swipe = null;
+    const suppress = ev=>{ev.stopImmediatePropagation();ev.preventDefault();};
+    nav.addEventListener('click',suppress,{capture:true,once:true});
+    setTimeout(()=>nav.removeEventListener('click',suppress,true),350);
+  });
   function hide(keepStudio=false) {
     if (!keepStudio) window.ScudStudioRenderer?.clearCache();
     clearTimeout(idle);
@@ -162,7 +211,18 @@
       confirm.onclick = restart;
     } else restart();
   }
-  function activate() {
+  async function activate() {
+    if (choosing || !visible()) return;
+    choosing = menu.inert = true;
+    if (!motion.matches) {
+      const pulse = buttons[index].animate([{scale:1},{scale:.94,offset:.32},{scale:1.1,filter:'brightness(1.38)'}],{duration:225,easing:'ease-out'});
+      await pulse.finished.catch(()=>{});
+    }
+    choosing = menu.inert = false;
+    if (!visible()) return;
+    openMode();
+  }
+  function openMode() {
     const [label,,, preview] = modes[index];
     if (preview) return openDialog(label, preview);
     if (label === 'Exit') {
@@ -403,7 +463,7 @@
   }
   shell.openProfiles = openProfiles;
   function openProfiles() {
-    if (!profiles || profileDialog.open) return;
+    if (choosing || !profiles || profileDialog.open) return;
     clearTimeout(idle);
     refreshProfiles();
     profileDialog.showModal();
@@ -502,6 +562,7 @@
     nodes[(nodes.indexOf(focus)+d+nodes.length)%nodes.length].focus();
   }
   function action(key) {
+    if (choosing) return;
     if (profileDialog.open) return profileAction(key);
     if (dialog.open) {
       if (key === 'back') dialog.close();
@@ -546,6 +607,7 @@
     if (e.repeat && typeof key !== 'number') return;
     if (key === 'profiles') { if (!dialog.open) openProfiles(); }
     else if (key === 'select' && !dialog.open && [change, back, profileButton].includes(root.activeElement)) root.activeElement.click();
+    else if (key==='select' && arrows.includes(root.activeElement)) root.activeElement.click();
     else action(key);
   }, true);
 
@@ -561,7 +623,7 @@
     const x = pad?.axes[0] || 0;
     const side = pressed(14)||x<-.65?'left':pressed(15)||x>.65?'right':null;
     const key = profileDialog.open && pressed(4) ? 'prev' : profileDialog.open && pressed(5) ? 'next' : pressed(3) ? 'profiles' : pressed(0) || pressed(9) ? 'select' : pressed(1) ? 'back' :
-      pressed(12) || axis < -.65 ? -1 : pressed(13) || axis > .65 ? 1 : profileDialog.open ? side : side==='right' && !dialog.open ? 'profiles' : null;
+      pressed(12) || axis < -.65 ? -1 : pressed(13) || axis > .65 ? 1 : profileDialog.open ? side : side==='right' ? 1 : side==='left' ? -1 : null;
     if (key && (previous === null || (previous === undefined && key === 'profiles'))) {
       hints(/sony|dualshock|dualsense|playstation|054c/i.test(pad.id) ? 'sony' : 'pad');
       if (key === 'profiles') { if (!dialog.open && !profileDialog.open) openProfiles(); }
@@ -584,6 +646,7 @@
     if (profiles) headerDriver();
     back.textContent = pausedRace ? 'RESUME' : 'BACK';
     select(index);
+    buttons[index].focus({preventScroll:true});
     frame = requestAnimationFrame(poll);
   };
   shell.onResume = () => { if (shell.autoLaunch) return; shell.dismissLoader(); shell.fromDemo = false; shell.phase = 'play'; queueMicrotask(shell.checkVisibility); };

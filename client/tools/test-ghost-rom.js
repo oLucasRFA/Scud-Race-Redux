@@ -87,7 +87,10 @@ async function run() {
     await page.setInputFiles('#romInput',path.resolve(rom));
     await phase('attract');
     await page.locator('#start').click();
+    await phase('title');
+    await page.keyboard.press('Enter');
     await phase('menu');
+    await page.locator('#menu .row:has-text("Ghost Battle")').click();
     await page.locator('#menu .row:has-text("Ghost Battle")').click();
     await phase('ghost-menu');
     await page.locator('#gbRecord').waitFor();

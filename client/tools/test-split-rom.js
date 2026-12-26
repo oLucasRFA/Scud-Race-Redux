@@ -96,6 +96,8 @@ async function exercise(page,file,count,monitors=false,finish=false) {
   await page.setInputFiles('#romInput',path.resolve(file));
   await page.waitForFunction(()=>ScudRedux.phase==='attract',null,{timeout:90000});
   await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>ScudRedux.phase==='title');
+  await page.keyboard.press('Enter');
   await page.waitForFunction(()=>ScudRedux.phase==='menu');
   await page.evaluate(({count,monitors})=>{
     window.pads=Array.from({length:count},(_,index)=>({index,id:index?'Sony 054c':'Xbox',
@@ -110,7 +112,8 @@ async function exercise(page,file,count,monitors=false,finish=false) {
     }),[index,button,pressed]);
   }
   if(finish) await page.evaluate(driveOval);
-  await page.getByText('Multi Player',{exact:true}).first().click();
+  await page.locator('#menu [aria-label="Multi Player"]').click();
+  await page.locator('#menu [aria-label="Multi Player"]').click();
   await page.locator('[data-control=split]').click();
   const lobby=page.locator('#split');
   await tap(0,9);
