@@ -78,7 +78,7 @@
       if ((!ram && !heap.replay) || u[32] < 20) return;
       const stage = heap.replay?.phase ?? heap[ram + 0x104004];
       model = (heap.replay?.car ?? heap[ram + 0x104f47]) - 4;
-      if (stage < 19 || stage > 23 || !paintColors[model]) return;
+      if (stage < 19 || stage > 27 || !paintColors[model]) return;
     }
     const scene = new Uint32Array(heap.buffer, u[2], u[1] * 20);
     if (showroom) {
@@ -129,6 +129,11 @@
     const ram = ramAddress();
     if (!ram || heap[ram + 0x104004] !== 17) return false;
     const step = heap[ram + 0x180337];
+    // Summary reuses one full-size card at a different tile origin.
+    if (step === 8 || step === 9) {
+      const card = cardOrder.indexOf(heap[ram + 0x104f47] - 4);
+      return card < 0 ? false : 2 + card;
+    }
     return step === 3 || step === 4;
   }
   const cardOrder = [0, 2, 1, 3]; // Porsche, Ferrari, Viper, McLaren

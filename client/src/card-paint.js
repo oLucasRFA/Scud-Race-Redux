@@ -80,7 +80,13 @@ function patchCardShader(source) {
 @group(0) @binding(6) var card_mask: texture_2d<u32>;
 
 fn paint_card(uv: vec2<f32>, original: vec4<f32>) -> vec4<f32> {
-  let pos = vec2<i32>(floor(uv * vec2<f32>(496.0, 384.0)));
+  var pos = vec2<i32>(floor(uv * vec2<f32>(496.0, 384.0)));
+  let summary = pc.fill.y >= 2.0;
+  if (summary) {
+    let local = pos - vec2<i32>(304, 56);
+    if (local.x < 0 || local.x >= 110) { return original; }
+    pos = local + vec2<i32>(16 + (i32(pc.fill.y) - 2) * 118, 88);
+  }
   if (pos.y < 88 || pos.y >= 198 || original.a == 0.0) { return original; }
   let region = textureLoad(card_mask, pos - vec2<i32>(0, 88), 0).r;
   if (region == 0u) { return original; }
@@ -92,8 +98,8 @@ fn paint_card(uv: vec2<f32>, original: vec4<f32>) -> vec4<f32> {
   // to preserve the dimmed palette even when the selected paint is white.
   let edge = textureLoad(front_tex, vec2<i32>(16 + i32(card) * 118, 65), 0).rgb;
   // Reject other art during transitions between the course, car and gear menus.
-  if (edge.r != edge.g || abs(edge.b - edge.r * 0.667) > 0.06 || edge.r < 0.4) { return original; }
-  let light = select(0.57, 1.0, edge.r > 0.7);
+  if (!summary && (edge.r != edge.g || abs(edge.b - edge.r * 0.667) > 0.06 || edge.r < 0.4)) { return original; }
+  let light = select(0.57, 1.0, summary || edge.r > 0.7);
   var secondary = false;
   switch card {
     case 0u: { secondary = region == 5u; }

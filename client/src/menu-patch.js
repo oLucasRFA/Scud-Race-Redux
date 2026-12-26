@@ -408,7 +408,7 @@ async function launchRedux(options) {
     replace('this.flags = { clipHud:', `this.carSelect = (this.splitGarage || window.ScudAP?.garage)?.carSelect(heap);
     this.reduxCoin = window.ScudRedux?.demo && (${hasCoinPrompt.toString()})(heap, u32, this.gpuTilegen);
     this.flags = { clipHud:`);
-    replace('device.queue.writeBuffer(this.composeUniform, 0, cu);', `cu[9] = this.carSelect && (this.splitGarage || window.ScudAP?.garage)?.cardPaint(cu, ${cardOffset}) ? 1 : 0;
+    replace('device.queue.writeBuffer(this.composeUniform, 0, cu);', `cu[9] = this.carSelect && (this.splitGarage || window.ScudAP?.garage)?.cardPaint(cu, ${cardOffset}) ? Number(this.carSelect) : 0;
     cu[10] = window.ScudRedux?.demo && this.reduxCoin ? 1 : 0;
     device.queue.writeBuffer(this.composeUniform, 0, cu);`);
     replace("put('cpu', u32[2], u32[1] * VERTEX_BYTES);", `const painted = (this.splitGarage || window.ScudAP?.garage)?.panels(heap, u32);

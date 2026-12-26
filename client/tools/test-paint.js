@@ -141,7 +141,12 @@ function testCar(instances, car, selection, race) {
   packet[32] = 2000;
   populate(...race);
   heap[ram + 0x104f47] = car + 4;
-  for (const phase of [19, 21]) {
+  heap[ram + 0x104004] = 17;
+  for (const step of [8,9]) {
+    heap[ram + 0x180337] = step;
+    assert.equal(carSelect(heap), 2 + [0,2,1,3].indexOf(car));
+  }
+  for (const phase of [19, 21, 22, 23, 24, 25, 26, 27]) {
     heap[ram + 0x104004] = phase;
     checkUpload(draw(), 0xA1B2C3, 0);
   }
