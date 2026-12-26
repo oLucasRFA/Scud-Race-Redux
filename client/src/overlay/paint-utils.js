@@ -98,25 +98,63 @@
     return -1;
   }
 
-  // Five rows of three pixels. Keep a single font for WebGL and WebGPU.
-  const digits = ['75557','26227','71747','71717','55711','74717','74757','71111','75757','75717']
-    .map(value => parseInt(value, 8));
+  // Condensed racing numerals. Each hex triplet describes a 12-pixel row.
+  // Pack adjacent rows into one word for the fragment shader.
+  const digits = [
+    '0f0 3fc 7fe 78e f0f f0f f0f f0f f0f f0f f0f f0f 78e 7fe 3fc 0f0',
+    '038 078 0f8 3f8 7f8 738 038 038 038 038 038 038 038 038 038 038',
+    '1f8 3fc 7fe f0f f0f 00f 01e 03e 07c 0f8 1f0 3c0 780 fff fff fff',
+    '1f8 3fc 7fe f0f 00f 01e 0fc 0f8 0fc 01e 00f f0f f0f 7fe 3fc 1f8',
+    '01e 03e 07e 07e 0fe 1ee 1ce 38e 70e 70e fff fff fff 00e 00e 00e',
+    '7fe 7fe 7fe 700 700 7f8 ffc ffe f0f 00f 00f f0f f0f 7fe 3fc 1f8',
+    '0f8 3fc 7fe 787 700 e00 ef8 ffc ffe f0f f0f f0f 78f 7fe 3fc 1f8',
+    'fff fff fff 00f 01e 03c 038 078 070 0f0 0e0 1e0 1e0 1c0 1c0 1c0',
+    '1f8 3fc 7fe 70e 70e 70e 3fc 1f8 3fc 78e f0f f0f f0f 7fe 3fc 1f8',
+    '1f8 3fc 7fe f1e f0f f0f f0f 7ff 3ff 1f7 007 00e e1e 7fe 3fc 1f0',
+  ].map(rows => rows.split(' ').map(row => parseInt(row,16)));
+  const fontWords = digits.flatMap(rows => Array.from({length:8},
+    (_,i) => rows[i*2] | (rows[i*2+1] << 12)));
 
   function patchPaintShader(source) {
     if (typeof source !== 'string' || source.split(NEEDLE).length !== 2) {
       throw new Error('Unsupported r3d.wgsl: expected exactly one paint shader insertion point.');
     }
     source = source.replace('if ((flags & INVERT_RGB)', `if ((flags & 0x02000000u) != 0u) {
-      // Each side and hood plate has its own integral UV origin.
-      let uv = fract(i.uv);
+      // Keep the original 64x64 decal, including sponsor strips, outline
+      // and transparency. The unbranded 27 plate has a larger number field.
+      let uv = fract(i.uv) * 64.0;
+      let tile = (i.micro >> 16u) & 3u;
+      let wide = tile == 1u;
+      let top = select(18.0, 13.0, wide);
+      let bottom = select(45.0, 49.0, wide);
+      let halfWidth = select(22.0, 29.0, wide);
       let d = (i.micro >> 8u) & 255u;
-      let index = select(d / 10u, d % 10u, uv.x >= 0.5);
-      let font = array<u32,10>(${digits.map(n=>n+'u').join(',')});
-      let p = vec2<i32>(floor(vec2<f32>(fract(uv.x*2.0)*4.0-0.5, uv.y*8.0-1.5)));
-      let inside = p.x >= 0 && p.y >= 0 && p.x < 3 && p.y < 5;
-      let bit = u32(clamp(14 - (p.y*3 + p.x), 0, 14));
-      let ink = inside && ((font[index] >> bit) & 1u) != 0u;
-      t = vec4<f32>(select(vec3<f32>(0.98), vec3<f32>(0.018,0.035,0.06), ink), 1.0);
+      if (abs(uv.x-32.0) < halfWidth && uv.y >= top && uv.y < bottom) {
+        // Reconstruct the paper gradient from clean texels on either
+        // side of the factory ink at the same height.
+        let base = vec2<i32>(i32(i.tex & 2047u), i32((i.tex >> 11u) & 2047u));
+        let x = i32(32.0-halfWidth);
+        let l = decode(textureLoad(texture_ram, base+vec2<i32>(x,i32(uv.y)), 0).r, 0u);
+        let r = decode(textureLoad(texture_ram, base+vec2<i32>(63-x,i32(uv.y)), 0).r, 0u);
+        let paper = mix(l.rgb,r.rgb,(uv.x-f32(x)-0.5)/f32(63-2*x));
+        let index = select(d / 10u, d % 10u, uv.x >= 32.0);
+        let font = array<u32,80>(${fontWords.map(n=>n+'u').join(',')});
+        let center = 32.0 + select(-0.46,0.46,uv.x>=32.0)*halfWidth;
+        let p = vec2<f32>((uv.x-center)*14.0/halfWidth+5.5,
+                          (uv.y-top-1.0)*16.0/(bottom-top-2.0)-0.5);
+        // Bilinear coverage softens the ink at fractional camera angles.
+        var ink = 0.0;
+        for (var j=0; j<4; j++) {
+          let cell = vec2<i32>(floor(p)) + vec2<i32>(j%2,j/2);
+          if (all(cell>=vec2<i32>(0)) && cell.x<12 && cell.y<16) {
+            let row = font[index*8u + u32(cell.y/2)];
+            let bit = u32(11-cell.x+12*(cell.y%2));
+            let weight = 1.0-abs(p-vec2<f32>(cell));
+            ink += f32((row >> bit) & 1u)*weight.x*weight.y;
+          }
+        }
+        t = vec4<f32>(mix(paper, paper*0.035, ink), t.a);
+      }
     }
     if ((flags & INVERT_RGB)`);
     source = source.replace('v.micro = statics[b + 22u];', `v.micro = statics[b + 22u];
@@ -125,7 +163,7 @@
   let plate = instances[ib + 19u];
   if ((plate >> 24u) == 0xA8u && (st & 0xffffff3fu) == 0x02660400u) {
     v.flags |= 0x02000000u;
-    v.micro = (plate << 8u) | (v.micro & 255u);
+    v.micro = ((st & 192u) << 10u) | ((plate & 255u) << 8u) | (v.micro & 255u);
   }
   let rim = instances[ib + 18u];
   if ((rim >> 24u) == 0xA7u && (st == 0x74ac0080u || st == 0x74a80080u ||

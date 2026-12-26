@@ -166,6 +166,8 @@ Choose **Race number** and select **00** through **99**. Use **Restore original*
 and **Apply** to restore only the car's markings.
 
 The studio, 3D selector and race use the car's existing number plates.
+Custom digits fit inside the factory number field. The decal keeps its
+border, sponsor strips and shading. The wider plate uses larger numerals.
 Rotate the preview to see the door. The chase camera can hide the plates.
 The flat selection cards still show the original markings.
 

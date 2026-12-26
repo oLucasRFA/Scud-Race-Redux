@@ -263,7 +263,9 @@ if (fs.existsSync(pinnedShader)) {
   const realSource = fs.readFileSync(pinnedShader, 'utf8');
   const realPatched = Paint.patchPaintShader(realSource);
   assert(realPatched.includes('let plate = instances[ib + 19u];'));
-  assert(realPatched.includes('font[index] >> bit'));
+  assert(realPatched.includes('font[index*8u + u32(cell.y/2)]'));
+  assert(realPatched.includes('uv.y >= top && uv.y < bottom'));
+  assert(realPatched.includes('mix(paper, paper*0.035, ink), t.a'));
   assert(realPatched.includes('let packed_paint = i.micro >> 8u;'),
     'the pinned game shader receives the texture-aware paint branch');
   assert.equal(realPatched.split('var c = t * col;').length, 2,
@@ -314,7 +316,11 @@ for (const number of ['00', '07', '19', '85', '99']) {
 for (const invalid of ['100', '1', '-1', 'AB', '00-N01']) {
   assert.equal(Paint.parsePaintCode('SRP1-0-STOCK-STOCK-N' + invalid), null);
 }
-assert.equal(new Set(Paint.digits).size, 10);
+assert.equal(new Set(Paint.digits.map(rows => rows.join(','))).size, 10);
+for (const rows of Paint.digits) {
+  assert.equal(rows.length, 16);
+  assert(rows.every(row => Number.isInteger(row) && row > 0 && row <= 0xfff));
+}
 
 // Exercise the settings import path, including validation before storage writes.
 async function testPaintBackup() {
