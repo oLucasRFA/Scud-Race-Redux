@@ -174,10 +174,16 @@ async function run() {
     await page.evaluate(()=>{
       const client=ScudAP.client;
       client.roomInfo={seed_name:'menu-test'};
-      client.on_Connected({team:0,slot:1,slot_data:{reverse_mode:'off'}});
+      client.on_Connected({team:0,slot:1,slot_data:{starting_course:'Beginner (Day)',reverse_mode:'single_item'}});
     });
     await tap(item('enterArcade'));
     assert.equal(await page.locator(item('reverse')).getAttribute('aria-disabled'),'true');
+    await page.evaluate(()=>{
+      ScudAP.client.storeGame('Scud Race Plus',{item_name_to_id:{'Reverse Courses':2},location_name_to_id:{}});
+      ScudAP.client.on_ReceivedItems({index:0,items:[{item:2,player:0}]});
+    });
+    assert.equal(await page.locator(item('reverse')).getAttribute('aria-disabled'),'false');
+    await tap(item('reverse'));
     await tap(item('hud'));
     await panel.locator('#apShortcut').selectOption('F8');
     await page.keyboard.press('Escape');
@@ -185,6 +191,12 @@ async function run() {
     assert.equal(await page.locator(item('startRace')).getAttribute('aria-disabled'),'true');
     await tap(item('startRace'));
     assert.equal(await page.evaluate(()=>ScudRedux.phase),'race');
+    await page.evaluate(()=>ScudAP.client.on_Connected({team:0,slot:1,slot_data:{
+      starting_course:'Beginner (Day)',reverse_mode:'single_item'
+    }}));
+    assert.equal(await page.locator(item('startRace')).getAttribute('aria-disabled'),'true');
+    await tap(item('reverse'));
+    assert.equal(await page.locator(item('startRace')).getAttribute('aria-disabled'),'false');
     assert.deepEqual(errors,[]);
     console.log('ROM restore, attract, native selection, touch pause, resume, gamepad, orientation guard and AP isolation passed.');
   } finally { await browser.close(); }

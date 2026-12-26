@@ -342,6 +342,7 @@
         const hintValue = values[this.hintsKeyValue];
         this.serverHints = Array.isArray(hintValue) ? hintValue.slice()
           : Array.isArray(hintValue && hintValue.hints) ? hintValue.hints.slice() : [];
+        this.emit('hints', this.serverHints);
       }
       if (!key || !Object.prototype.hasOwnProperty.call(values, key)) return;
       const previousTotals = this.getSharedProgress().totals;
@@ -650,8 +651,9 @@
       const text = (p.data || []).map((part) => this.renderPart(part)).join('');
       if (p.type === 'Hint' && p.item && Number.isSafeInteger(Number(p.item.location))) {
         this.serverHints.push({ receiving_player: p.receiving, finding_player: p.item.player,
-          location: p.item.location, found: !!p.found, status: 30 });
+          location: p.item.location, item: p.item.item, found: !!p.found, status: 30 });
         if (this.serverHints.length > 500) this.serverHints.shift();
+        this.emit('hints', this.serverHints);
 
         // CreateHints is an official server-side record, but the AP server only
         // sends Hint PrintJSON to receiving/finding slots. Mirror its exact

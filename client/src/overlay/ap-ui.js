@@ -386,6 +386,8 @@
       <div class="row"><button class="btn" id="coinHintBtn" type="button">Create global Archipelago hint</button></div>
       <small class="muted">Hints created here are real priority hints. Archipelago broadcasts them to the server chat and records them for the multiworld tracker.</small>
       <ul class="list" id="coinHintList"></ul>
+      <h4>Room hints</h4>
+      <ul class="list" id="roomHintList"></ul>
     </div>
   </div>
   <div class="tab" data-tab="items">
@@ -619,6 +621,7 @@
     setupAction(key) {
       if (!panel.dataset.setup) return;
       if (key==='back') return ui.toggle(false);
+      if (key==='start' && panel.dataset.setup==='conn' && !client.isConnected) return doConnect();
       const tab=panel.querySelector('.tab.active');
       const controls=[...tab.querySelectorAll('input,button,select,summary')].filter(el=>
         !el.disabled && !el.readOnly && el.getClientRects().length);
@@ -647,6 +650,7 @@
     setup(tab,label) {
       document.getElementById('redux').inert=true;
       panel.dataset.setup=tab;
+      panel.setAttribute('aria-label',label);
       if (tab==='yaml') $('yamlForm').elements.namedItem('player').value ||= $('slot').value.trim().slice(0,16);
       panel.querySelector('.tab[data-tab="'+(tab==='hud'?'stats':tab)+'"]').scrollTop=0;
       panel.querySelector('.brand-copy b').textContent=label;
@@ -664,6 +668,7 @@
       if (!open && panel.dataset.setup) {
         document.getElementById('redux').inert=false;
         delete panel.dataset.setup;
+        panel.setAttribute('aria-label','Archipelago Menu');
         panel.querySelector('.brand-copy b').textContent='ARCHIPELAGO MENU';
         root.querySelector('nav button[data-tab="items"]').click();
       }
@@ -671,6 +676,7 @@
       syncTouchToggleButton(open);
       if (open) {
         ui.refresh();
+        if (options.focus!==false && activeTab!=='conn') $('closeBtn').focus({preventScroll:true});
         followChat();
         if (options.focus !== false && activeTab === 'conn' && !client.isConnected) $('slot').focus();
       } else if (root.activeElement) root.activeElement.blur(); // give the keyboard back to the game
@@ -775,7 +781,14 @@
     return false;
   };
   ScudAP.onOverlayKey = (e) => {
-    if (e.key === 'Escape') { ui.toggle(false); return; }
+    if (e.key === 'Escape') { e.preventDefault(); ui.toggle(false); return; }
+    if (e.key==='Tab' && panel.dataset.setup) {
+      const fields=[...panel.querySelectorAll('button,input,select,summary')].filter(el=>!el.disabled && el.getClientRects().length);
+      if (fields.length && ((e.shiftKey && root.activeElement===fields[0]) || (!e.shiftKey && root.activeElement===fields.at(-1)))) {
+        e.preventDefault();
+        fields[e.shiftKey?fields.length-1:0].focus();
+      }
+    }
     if (e.key !== 'Enter') return;
     const id = root.activeElement && root.activeElement.id;
     if (id === 'server' || id === 'slot' || id === 'pass') { e.preventDefault(); doConnect(); }
@@ -872,7 +885,12 @@
     document.dispatchEvent(new Event('reduxapchange'));
     ui.refresh();
   });
-  client.on('connected', () => { ui.refresh(); if (panel.dataset.setup!=='conn') ui.toast('Connected to Archipelago', 'success'); });
+  client.on('connected', () => {
+    // The status event precedes the game rebuilding the newly authenticated inventory.
+    document.dispatchEvent(new Event('reduxapchange'));
+    ui.refresh();
+    if (panel.dataset.setup!=='conn') ui.toast('Connected to Archipelago', 'success');
+  });
   client.on('items', ({ fresh }) => {
     document.dispatchEvent(new Event('reduxapchange'));
     if (fresh && fresh.length) {
@@ -944,6 +962,7 @@
   // ---------------------------------------------------------------------------
   // Items
   // ---------------------------------------------------------------------------
+  client.on('hints',()=>{ if (activeTab==='hints') ui.refresh(); });
   client.on('power', () => { if (activeTab === 'items' || activeTab === 'hints') ui.refresh(); });
   function renderItems() {
     if (!client.isConnected) { $('itemsBox').textContent = 'Connect to see your items.'; renderCoins(); return; }
@@ -962,9 +981,7 @@
     const hidden = (s.courses || []).includes(D.SUPER_BEGINNER)
       ? D.HIDDEN_VEHICLES.map((c) => `<li><span>${car}${esc(c)} <small class="muted">(Super Beginner only)</small></span>${mark(game.carUnlocked(c))}</li>`).join('')
       : '<li class="muted">Super Beginner disabled</li>';
-    const transRows = game.transmissionRandomized()
-      ? D.TRANSMISSIONS.map((t) => `<li><span>${gears}${esc(t)}</span>${mark(game.transmissionUnlocked(t))}</li>`).join('')
-      : '<li class="muted">Not randomized — both always available</li>';
+    const transRows = D.TRANSMISSIONS.map((t) => `<li><span>${gears}${esc(t)}</span>${mark(!game.transmissionRandomized() || game.transmissionUnlocked(t))}</li>`).join('');
     // Count filler items by name (Scud Coins have their own box).
     const filler = {};
     client.items.forEach((it) => { const n = client.itemName(it.item); if (D.FILLER_ITEMS.includes(n) && n !== 'Scud Coin') filler[n] = (filler[n] || 0) + 1; });
@@ -1008,6 +1025,16 @@
     $('coinInfo').innerHTML = `Owned: <b>${st.owned}</b> · Spent: ${st.spent} · Cost: ${st.perHint} per hint<br>
       Hints available now: <b>${st.available}</b> (${st.progress}/${st.perHint} toward the next) · Items left to hint: ${remaining}`;
     $('coinHintBtn').disabled = st.available < 1 || remaining < 1;
+    const room=new Map();
+    for (const h of client.serverHints || []) {
+      if (!h || !Number.isInteger(h.location)) continue;
+      const where=client.locationName(h.location,client.gameOfPlayer(h.finding_player) || undefined);
+      const what=h.item==null?'Item':client.itemName(h.item,client.gameOfPlayer(h.receiving_player) || undefined);
+      const label=what+' for '+client.playerName(h.receiving_player)+' · '+where+' ('+client.playerName(h.finding_player)+')';
+      const found=h.found || (h.finding_player===client.slot && client.checked.has(h.location));
+      room.set(h.finding_player+':'+h.location,'<li><span>'+esc(label)+'</span>'+(found?'<b class="ok">Found</b>':'<b class="warn">Open</b>')+'</li>');
+    }
+    $('roomHintList').innerHTML=[...room.values()].join('') || '<li>No room hints yet.</li>';
     const hints = game.coinHints();
     $('coinHintList').innerHTML = hints.length
       ? hints.map((h) => `<li><span>${esc(h.text)}</span>${game.has(h.item) ? '<span class="ok">FOUND</span>' : '<span class="warn">HINTED</span>'}</li>`).join('')
