@@ -124,11 +124,20 @@ if (process.env.SCUDAP_UNSAFE_WEBGPU === '1') {
 // ----------------------------------------------------------------------------
 // Single instance (prevents two windows fighting over the same port)
 // ----------------------------------------------------------------------------
-if (!app.requestSingleInstanceLock()) {
+const primaryInstance=app.requestSingleInstanceLock();
+if (!primaryInstance) {
   app.quit();
 }
 
 let mainWindow = null;
+const replayStore = require('./replay-store');
+const legacyReplays=replayStore.directory(app);
+const localData=require('./storage-manager').createStorage(USER_DIR,legacyReplays);
+let dataReady=false;
+const prepareData=primaryInstance && !SMOKE_TEST ? localData.init().then(()=>{dataReady=true;}).catch(error=>{
+  console.warn('Storage setup failed. Keeping original paths.',error);
+}) : Promise.resolve();
+
 
 // ----------------------------------------------------------------------------
 // Local HTTP server
@@ -305,7 +314,7 @@ function validateAddressDocument(value) {
 /** /ap-user/ routes: read/write the user's addresses.json. */
 function handleUserRoute(req, res, rel) {
   if (rel !== 'addresses.json') return send(res, 404, 'Not found');
-  const file = path.join(USER_DIR, 'addresses.json');
+  const file = dataReady ? localData.at('Archipelago','addresses.json') : path.join(USER_DIR, 'addresses.json');
 
   if (req.method === 'GET') {
     if (!fs.existsSync(file)) return send(res, 404, 'Not found');
@@ -406,7 +415,7 @@ function buildMenu() {
       submenu: [
         {
           label: 'Open user data folder',
-          click: () => shell.openPath(USER_DIR),
+          click: () => shell.openPath(dataReady ? localData.root : USER_DIR),
         },
         { type: 'separator' },
         { role: 'toggleDevTools', label: 'Developer tools' },
@@ -491,10 +500,16 @@ let listDisplays;
 require('electron').ipcMain.handle?.('redux-driver-files',async(event,op,file)=>{
   if (event.sender!==mainWindow?.webContents || event.senderFrame!==event.sender.mainFrame ||
       new URL(event.senderFrame.url).origin!==ORIGIN) throw Error('Invalid driver source.');
-  const folder=path.join(USER_DIR,'Profiles');
+  const folder=dataReady?localData.at('Profiles'):path.join(USER_DIR,'Profiles');
+  if (op==='usage' && dataReady) return localData.report();
+  if (op==='schedule' && dataReady && typeof file==='boolean') {
+    await localData.schedule(file);
+    return localData.report();
+  }
+  if (op==='backups' && dataReady) return !(await shell.openPath(localData.backups));
   await fs.promises.mkdir(folder,{recursive:true});
   if (op==='folder') {
-    const error=await shell.openPath(USER_DIR);
+    const error=await shell.openPath(dataReady ? localData.root : USER_DIR);
     if (error) throw Error(error);
     return true;
   }
@@ -543,7 +558,6 @@ require('electron').ipcMain.handle?.('redux-save-yaml', async (event,name,yaml) 
   await fs.promises.writeFile(result.filePath,yaml,'utf8');
   return true;
 });
-const replayStore = require('./replay-store');
 require('electron').ipcMain.handle?.('redux-replays', async (event,op,name,data) => {
   if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame ||
       new URL(event.senderFrame.url).origin !== ORIGIN) throw Error('Invalid replay source.');
@@ -557,7 +571,7 @@ require('electron').ipcMain.handle?.('redux-replays', async (event,op,name,data)
     await fs.promises.writeFile(result.filePath,data);
     return true;
   }
-  return replayStore.request(replayStore.directory(app),op,name,data);
+  return replayStore.request(dataReady?localData.at('Replays'):legacyReplays,op,name,data);
 });
 
 require('electron').ipcMain.on('scud-motion-select', (event, slot) => {
@@ -683,6 +697,7 @@ app.on('second-instance', () => {
 });
 
 app.whenReady().then(async () => {
+  await prepareData;
   if (SMOKE_TEST) smokePhase = 'Electron ready; checking packaged game resources';
   if (!fs.existsSync(path.join(GAME_DIR, 'index.html'))) {
     const message = `Could not find the game at: ${GAME_DIR}`;
