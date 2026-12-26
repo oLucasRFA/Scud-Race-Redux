@@ -264,6 +264,7 @@
     if(action)pauseAction(action);
   }
   function start() {
+    shell.arcade?.syncTheme?.();
     keys.clear();
     page.className='racing';
     window.ScudAP.client?.disconnect?.();
@@ -425,7 +426,7 @@
   $('footer button').onclick=()=>game.stage==='layout'?close():layout();
   $('.sp-confirm').onclick=confirm;
   for(const [i,b] of page.querySelectorAll('.sp-switch button').entries()) b.onclick=()=>{game.move(i?1:-1);drawLayout();};
-  shell.split={open(deviceType) {
+  shell.split={get racing(){return game?.stage==='race';},open(deviceType) {
     source=deviceType;
     shell.phase='split';
     page.hidden=host.hidden=false;

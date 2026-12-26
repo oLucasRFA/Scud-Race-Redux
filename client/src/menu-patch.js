@@ -73,6 +73,7 @@ function patch(file, source) {
   audio.setVolume(audible ? settings.volume : 0);
 }
 function syncSettings() {`);
+    replace('const unlockAudio = async () => { try { await audio.start();', 'const unlockAudio = async () => { try { await audio.start(); window.ScudRedux.arcade?.syncTheme?.();');
     replace("sessionKind = 'link';", "sessionKind = 'link'; syncCabinetVolume();");
     replace("visible && !$('experimentalPanel').hidden", "visible && !$('wheelPanel').hidden");
     // Retain the port's motion radio values for profile compatibility.
@@ -194,18 +195,28 @@ function applyDisplay() {`);
       ...(() => {
         const clips = new Map();
         let theme, themeOutput;
+        const positionKey = 'redux.menuTheme.position';
+        const menus = new Set(['menu','race','studio','options','bindings','library','ghost-menu','multiplayer']);
+        function pauseTheme() {
+          if (!theme) return;
+          theme.pause();
+          try { sessionStorage.setItem(positionKey, String(theme.currentTime)); } catch {}
+        }
+        addEventListener('pagehide', pauseTheme);
         function syncTheme() {
-          if (window.ScudRedux.phase !== 'menu' || audio.muted || !audio.context) {
-            if (theme) {
-              theme.pause();
-              theme.currentTime = 0;
-            }
-            return;
-          }
+          const shell = window.ScudRedux;
+          // The launcher is a synchronous handoff between two screens.
+          if (shell.phase === 'launcher') return;
+          const inMenu = menus.has(shell.phase) || (shell.phase === 'split' && !shell.split?.racing);
+          if (!inMenu || audio.muted || !audio.context) return pauseTheme();
           if (!theme) {
             const ctx = audio.context;
             theme = new Audio('/ap/MenuTheme.mp3');
             theme.loop = true;
+            try {
+              const position = Number(sessionStorage.getItem(positionKey));
+              if (Number.isFinite(position) && position > 0) theme.currentTime = position;
+            } catch {}
             themeOutput = ctx.createGain();
             themeOutput.gain.value = 0.65;
             ctx.createMediaElementSource(theme).connect(themeOutput).connect(uiOutput());
