@@ -28,12 +28,42 @@
     const id = registry.active;
     const keyFor = (profile, key) => profile === DEFAULT ? key : PREFIX + profile + '.' + key;
     const shared = key => key === 'scudap.lastConnection' || key === 'scudap.user.addresses.v1';
+    const files=root.reduxDriverFiles;
+    const dirty=new Set();
+    let timer,backupError=false;
+    function changed(profile,key) {
+      if (!files || (key && !transferable(key))) return;
+      dirty.add(profile);
+      if (!timer) timer=setTimeout(flush,1200);
+    }
+    async function flush() {
+      clearTimeout(timer);
+      timer=null;
+      const pending=[...dirty];
+      dirty.clear();
+      let saved=0;
+      for (const target of pending) {
+        if (!registry.profiles.some(p=>p.id===target)) continue;
+        try {
+          if (await files.request('snapshot',{id:target,driver:exportDriver(target)})) saved++;
+        } catch {
+          dirty.add(target);
+        }
+      }
+      backupError=dirty.size>0;
+      return saved;
+    }
+    function backupAll() {
+      if (!files) return;
+      for (const driver of registry.profiles) dirty.add(driver.id);
+      return flush();
+    }
     function storageFor(id) {
       if (!registry.profiles.some(p => p.id === id)) throw Error('Profile not found.');
       return Object.freeze({
         getItem: key => raw.getItem(shared(key) ? key : keyFor(id, key)),
-        setItem: (key, value) => raw.setItem(shared(key) ? key : keyFor(id, key), value),
-        removeItem: key => raw.removeItem(shared(key) ? key : keyFor(id, key)),
+        setItem: (key, value) => { raw.setItem(shared(key) ? key : keyFor(id, key), value); changed(id,key); },
+        removeItem: key => { raw.removeItem(shared(key) ? key : keyFor(id, key)); changed(id,key); },
       });
     }
     const storage = storageFor(id);
@@ -43,6 +73,7 @@
       if (registryError) throw Error('Profile registry is unavailable; existing data was left unchanged.');
       raw.setItem(REGISTRY, JSON.stringify(next));
       registry = next;
+      for (const p of next.profiles) changed(p.id);
     }
     function uniqueName(value, except) {
       const name = nameOf(value);
@@ -134,6 +165,7 @@
           lap: Math.min(previous?.lap ?? Infinity, lap) };
       }
       raw.setItem(keyFor(profile, statsKey), JSON.stringify(data));
+      changed(profile);
       return true;
     }
     function progress(mode, profile = id) {
@@ -153,17 +185,17 @@
       return portable.has(key) || /^scudredux[.]progress[.][a-z0-9-]{1,40}$/.test(key) ||
         /^scudap[.](paint[.][0-3]([.](primary|secondary|rims|number|finish))?|gtPreset[.][0-3][.][1-5])$/.test(key);
     }
-    function exportDriver() {
+    function exportDriver(profile=id) {
       if (registryError) throw Error('Profile registry unavailable.');
       const values = {};
-      const prefix = keyFor(id,'');
+      const prefix = keyFor(profile,'');
       for (let i=0;i<raw.length;i++) {
         const full=raw.key(i);
         if (!full.startsWith(prefix)) continue;
         const key=full.slice(prefix.length);
         if (transferable(key)) values[key]=raw.getItem(full);
       }
-      return {format:'scud-redux-driver',version:1,name:current().name,values};
+      return {format:'scud-redux-driver',version:1,name:registry.profiles.find(p=>p.id===profile).name,values};
     }
     function validateValue(key,value) {
       if (!transferable(key) || typeof value!=='string') return false;
@@ -210,7 +242,11 @@
       }
       return {...driver};
     }
-    return Object.freeze({ exportDriver, importDriver, id, storage, storageFor, current, list, create, rename, select, remove, cabinetName, stats, favorite, record, progress, saveProgress });
+    if (files && !registryError) {
+      for (const p of registry.profiles) changed(p.id);
+      root.addEventListener('pagehide',flush);
+    }
+    return Object.freeze({ backupAll, get backupError(){return backupError;}, exportDriver, importDriver, id, storage, storageFor, current, list, create, rename, select, remove, cabinetName, stats, favorite, record, progress, saveProgress });
   }
   if (typeof module !== 'undefined' && module.exports) module.exports = { createProfiles };
   else root.ScudReduxProfiles = createProfiles(root.localStorage);

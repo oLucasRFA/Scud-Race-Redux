@@ -501,6 +501,7 @@ require('electron').ipcMain.handle?.('redux-driver-files',async(event,op,file)=>
   if (event.sender!==mainWindow?.webContents || event.senderFrame!==event.sender.mainFrame ||
       new URL(event.senderFrame.url).origin!==ORIGIN) throw Error('Invalid driver source.');
   const folder=dataReady?localData.at('Profiles'):path.join(USER_DIR,'Profiles');
+  if (op==='snapshot' && dataReady) return localData.backup(file.id,file.driver);
   if (op==='usage' && dataReady) return localData.report();
   if (op==='schedule' && dataReady && typeof file==='boolean') {
     await localData.schedule(file);

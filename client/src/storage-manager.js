@@ -88,7 +88,35 @@ function createStorage(user,legacyReplays) {
     if (clear) await atomic(marker,'clear');
     else if (await exists(marker)) await fs.unlink(marker);
   }
-  return {root,at,backups,init,report,schedule,log};
+  let queue=Promise.resolve();
+  async function snapshot(id,file) {
+    if (!/^(default|[a-f0-9-]{36})$/.test(id) || file?.format!=='scud-redux-driver' ||
+        file.version!==1 || typeof file.name!=='string' || !file.values) throw Error('Invalid driver snapshot.');
+    const body=JSON.stringify(file,null,2);
+    if (Buffer.byteLength(body)>4*1024*1024) throw Error('Driver snapshot too large.');
+    const dir=await directory(path.join(backups,id));
+    const versions=(await fs.readdir(dir)).filter(name=>/^auto-[0-9]{13}-[a-f0-9]{12}[.]json$/.test(name)).sort();
+    const hash=createHash('sha256').update(body).digest('hex').slice(0,12);
+    const last=versions.at(-1);
+    if (last?.endsWith('-'+hash+'.json') && await fs.readFile(path.join(dir,last),'utf8')===body) return false;
+    const stamp=Math.max(Date.now(),Number(last?.slice(5,18)||0)+1);
+    const settings={},garage={};
+    for (const [k,v] of Object.entries(file.values)) {
+      if (k.startsWith('scudap.paint.') || k.startsWith('scudap.gtPreset.')) garage[k]=v;
+      else if (!k.startsWith('scudredux.')) settings[k]=v;
+    }
+    await atomic(at('Garage',id+'.json'),JSON.stringify(garage,null,2));
+    await atomic(at('Settings',id+'.json'),JSON.stringify(settings,null,2));
+    await atomic(path.join(dir,'auto-'+stamp+'-'+hash+'.json'),body);
+    for (const old of versions.slice(0,-4)) await fs.unlink(path.join(dir,old));
+    return true;
+  }
+  function backup(id,file) {
+    const result=queue.then(()=>snapshot(id,file));
+    queue=result.catch(()=>log('Profile backup failed.'));
+    return result;
+  }
+  return {root,at,backups,init,report,schedule,log,backup};
 }
 module.exports={createStorage};
 

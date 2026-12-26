@@ -36,6 +36,18 @@ const {createStorage}=require('../src/storage-manager');
     assert.equal(after.bytes.Databases,12);
     assert.equal(after.bytes.Replays,0);
     assert.equal(await fs.readFile(path.join(legacy,'sample.srr'),'utf8'),'race');
+    const driver={format:'scud-redux-driver',version:1,name:'Test',values:{'scudap.paint.0.primary':'#112233'}};
+    for(let n=1;n<=7;n++) {
+      driver.name='Driver '+n;
+      assert(await store.backup('default',driver));
+    }
+    assert.equal(await store.backup('default',driver),false);
+    await assert.rejects(store.backup('../escape',driver));
+    const dir=path.join(store.backups,'default');
+    const files=(await fs.readdir(dir)).sort();
+    assert.equal(files.length,5);
+    assert.deepEqual(JSON.parse(await fs.readFile(path.join(dir,files.at(-1)),'utf8')),driver);
+    assert.deepEqual(JSON.parse(await fs.readFile(store.at('Garage','default.json'),'utf8')),driver.values);
     console.log('Storage migration, cancellation, cache isolation and restart passed.');
   } finally {
     if(path.dirname(user)===os.tmpdir() && path.basename(user).startsWith('redux-storage-test-'))
