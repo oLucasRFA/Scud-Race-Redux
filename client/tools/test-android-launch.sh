@@ -92,9 +92,20 @@ def tap(node):
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
     adb("shell", "input", "tap", str((x1+x2)//2), str((y1+y2)//2))
 
-for _ in range(6):
-    adb("shell", "uiautomator", "dump", "/sdcard/redux.xml")
-    nodes = ET.fromstring(adb("exec-out", "cat", "/sdcard/redux.xml")).findall(".//node")
+labels = []
+for attempt in range(10):
+    # Shell-owned storage is available even before emulated storage mounts.
+    # Use a fresh path so a failed dump cannot return a stale screen.
+    path = f"/data/local/tmp/redux-{attempt}.xml"
+    status = ""
+    try:
+        status = adb("shell", "uiautomator", "dump", path)
+        xml = adb("shell", "cat", path)
+        nodes = ET.fromstring(xml).findall(".//node")
+    except (subprocess.SubprocessError, ET.ParseError) as error:
+        print("UI snapshot unavailable:", error, status)
+        time.sleep(2)
+        continue
     labels = [(n, (n.get("text", "") or n.get("content-desc", "")).upper()) for n in nodes]
     # A clean Android installation explains immersive mode above the app.
     if any("VIEWING FULL SCREEN" in label for n, label in labels):
@@ -109,7 +120,7 @@ for _ in range(6):
         print("Redux WebView: CHOOSE ROM ZIP visible")
         tap(choose)
         break
-    if any("ATUALIZE O ANDROID SYSTEM WEBVIEW" in label for n, label in labels):
+    if any("UPDATE ANDROID SYSTEM WEBVIEW" in label for n, label in labels):
         print("::warning::Verified orientation. The emulator requires a newer Android System WebView for ROM import.")
         print("Android WebView diagnostic:", [label for n, label in labels if label][:5])
         raise SystemExit(0)
