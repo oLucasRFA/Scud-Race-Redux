@@ -334,7 +334,7 @@
     cancelAnimationFrame(frame);
     session?.stop();
     clearPanels();
-    shell.loading('Returning to menu…');
+    shell.loading();
     void shell.arcade.exitSplit();
   }
   function input(deviceId,kind,key) {

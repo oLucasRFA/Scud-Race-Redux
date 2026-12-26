@@ -112,7 +112,7 @@
       const depth = (1-Math.cos(angle))/2;
       // Offset the rear arc so the front cards never cover a neighboring label.
       const distance = Math.min(slot,total-slot);
-      const x = Math.sign(Math.sin(angle))*[0,96,168,106,36][distance];
+      const x = Math.sign(Math.sin(angle))*[0,96,171,106,36][distance];
       const rise = [0,6,30,75,81][distance];
       const front = slot===0;
       const scale = front ? 1 : .84-.43*depth;
@@ -626,7 +626,7 @@
     const side = pressed(14)||x<-.65?'left':pressed(15)||x>.65?'right':null;
     const key = profileDialog.open && pressed(4) ? 'prev' : profileDialog.open && pressed(5) ? 'next' : pressed(3) ? 'profiles' : pressed(0) || pressed(9) ? 'select' : pressed(1) ? 'back' :
       pressed(12) || axis < -.65 ? -1 : pressed(13) || axis > .65 ? 1 : profileDialog.open ? side : side==='right' ? 1 : side==='left' ? -1 : null;
-    if (key && (previous === null || (previous === undefined && key === 'profiles'))) {
+    if (key && previous === null) {
       hints(/sony|dualshock|dualsense|playstation|054c/i.test(pad.id) ? 'sony' : 'pad');
       if (key === 'profiles') { if (!dialog.open && !profileDialog.open) openProfiles(); }
       else action(key);
@@ -642,7 +642,7 @@
     for (const item of menu.children) item.inert = false;
     menu.classList.remove('title');
     menu.hidden = host.hidden = false;
-    previous = undefined; // Require release of Start before accepting another press.
+    previous = anyButton() ? 'held' : null; // Consume the button that dismissed the logo.
     hints(source || (matchMedia('(pointer:coarse)').matches ? 'touch' : 'keyboard'));
     change.hidden = pausedRace;
     if (profiles) headerDriver();

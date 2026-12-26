@@ -277,7 +277,7 @@
       if (direction.disabled?.()) rules.reverse=0;
       leave();
       shell.phase='starting';
-      shell.loading('Starting race…');
+      shell.loading();
       shell.arcade.launch(rules).catch(e=>shell.arcade.error(e));
     };
     items.push({id:'startRace',icon:'play',label:local?'Start race':'Enter arcade',primary:true,run:start,
@@ -301,7 +301,7 @@
       {id:'quit',icon:'exit',label:'Exit to Menu',tip:'Leave this race and return to the main menu.',run:()=>{
         leave();
         shell.phase='starting';
-        shell.loading('Returning to menu…');
+        shell.loading();
         void shell.arcade.restartProfile();
       }}
     ],'Paused',selected);

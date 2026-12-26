@@ -348,7 +348,7 @@
     shell.phase='launcher';
     cancelHold();
     player.hidden=true;
-    shell.loading('Returning to library…');
+    shell.loading();
     void api.close().finally(()=>shell.arcade.exitReplay());
   };
   $('toggle').onclick=()=>{

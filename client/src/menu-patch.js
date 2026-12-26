@@ -51,7 +51,7 @@ function applyDisplay() {`);
         },
         onBusy(busy) {
           $('romInput').disabled = busy;
-          if (busy) window.ScudRedux.loading('Checking ROM…');
+          if (busy) window.ScudRedux.loading();
           else if (!romReady) window.ScudRedux.chooseROM($('status').textContent);
         },
         onWarning: e => console.warn(e)
@@ -66,7 +66,7 @@ function applyDisplay() {`);
           window.ScudRedux.chooseROM(stage === 'checking the ROM' ? $('status').textContent : '');
         }
       });`);
-    replace("function restartWith(intent) { pageRestarting", "function restartWith(intent) { window.ScudRedux.loading('Loading…'); pageRestarting");
+    replace("function restartWith(intent) { pageRestarting", "function restartWith(intent) { window.ScudRedux.loading(); pageRestarting");
     replace("function openMenu() {", "function openMenu() {\n  if (window.ScudRedux?.replays?.watching) return;");
     replace("function onField(h) {", "function onField(h) {\n  if (h.reduxWarmup && window.ScudRedux.demo) window.ScudRedux.onField(h);");
     replace("host.start({ M3_BACKUP:", `if (window.ScudRedux?.demo || window.ScudRedux?.autoLaunch || window.ScudRedux?.ghost?.active || window.ScudRedux?.replays?.watching) {

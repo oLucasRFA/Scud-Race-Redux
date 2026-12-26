@@ -108,7 +108,7 @@
     close();
     shell.mode='local';
     shell.phase='starting';
-    shell.loading('Starting Time Lap…');
+    shell.loading();
     shell.arcade.launch({...shell.arcade.raceRules(),raceMode:2}).catch(e=>shell.arcade.error(e));
   }
   function start() {
@@ -116,7 +116,7 @@
     if (!r || waiting) return;
     close();
     shell.phase='starting';
-    shell.loading('Opening Ghost Battle…');
+    shell.loading();
     void shell.arcade.raceGhost(r.ref,r.hash);
   }
   function pick(next) {

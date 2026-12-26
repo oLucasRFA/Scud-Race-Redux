@@ -53,12 +53,14 @@
       host.hidden = load.hidden = false;
       choose.hidden = false;
       restore.hidden = !this.replaceROM;
+      notice.removeAttribute('aria-label');
       notice.textContent = message || 'Choose your Scud Race Plus ZIP. The file stays on this device.';
       choose.focus({preventScroll:true});
     },
     loading() {
       host.hidden = load.hidden = false;
       choose.hidden = restore.hidden = true;
+      notice.setAttribute('aria-label','Loading');
       notice.textContent = '';
     },
     failed() {
@@ -94,7 +96,7 @@
       }
       if (resuming === 'single-start') {
         this.phase = 'starting';
-        this.loading('Starting race…');
+        this.loading();
         return;
       }
       if (resuming && resuming !== 'redux-profile') {
@@ -119,6 +121,7 @@
         h.reduxWarmup = false;
         h.setPaused(true);
         this.loading();
+        notice.removeAttribute('aria-label');
         notice.textContent = 'The arcade did not reach the demo.';
         restore.hidden = false;
         restore.textContent = 'RETRY';
@@ -315,7 +318,7 @@
   async function boot(openMenu = false) {
     shell.phase = 'boot';
     backToMenu = openMenu;
-    shell.loading('Starting arcade…');
+    shell.loading();
     if (!restart) {
       credits.hidden = false;
       load.hidden = true;

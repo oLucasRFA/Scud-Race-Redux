@@ -404,7 +404,7 @@
   // Both full and partial hits can use the probed renderer immediately.
   // Only a partial hit needs a background cabinet.
   async function open(ref) {
-    shell.loading('Opening replay…');
+    shell.loading();
     await write;
     let hash;
     try {
@@ -447,7 +447,7 @@
   }
   async function watch(ref) {
     shell.phase='replay-load';
-    shell.loading('Opening replay…');
+    shell.loading();
     try {
       const text=await storage.read(ref);
       const {record,next}=await format.unpack(text);

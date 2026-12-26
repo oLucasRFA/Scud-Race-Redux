@@ -57,6 +57,15 @@ async function run() {
     await phase('title');
     await page.keyboard.press('Enter');
     await phase('menu');
+    const current=page.locator('#menu .row[aria-current=true]');
+    assert.equal(await current.getAttribute('aria-label'),'Single Player');
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await current.getAttribute('aria-label'),'Exit');
+    await page.keyboard.press('Escape');
+    await phase('title');
+    await tap('#titlePrompt');
+    await phase('menu');
+    assert.equal(await current.getAttribute('aria-label'),'Single Player');
     await tap('#menu [aria-label="Single Player"]');
     await phase('race');
     assert.deepEqual(await page.locator('#pitRows button').evaluateAll(btns=>btns.map(b=>b.dataset.control)),
