@@ -108,17 +108,21 @@
     window.ScudStudioRenderer?.focus(modes[index][0] === 'GT Studio');
     buttons.forEach((b,j)=>{
       const slot = (j-index+total)%total;
-      const angle = slot*2*Math.PI/total;
-      const depth = (1-Math.cos(angle))/2;
-      // Offset the rear arc so the front cards never cover a neighboring label.
-      const distance = Math.min(slot,total-slot);
-      const x = Math.sign(Math.sin(angle))*[0,96,171,106,36][distance];
-      const rise = [0,6,30,75,81][distance];
-      const front = slot===0;
-      const scale = front ? 1 : .84-.43*depth;
+      const offset = slot>total/2 ? slot-total : slot;
+      const distance = Math.abs(offset);
+      const side = Math.sign(offset);
+      const front = distance===0;
+      // Two layers per side. Other modes travel behind the stack, out of focus.
+      const layer = Math.min(distance,3);
+      const x = side*[0,67,105,74][layer];
+      const rise = [0,4,17,22][layer];
+      const scale = [1,.83,.68,.54][layer];
       b.style.transform = 'translate(-50%,-50%) translate('+x+'%,'+(-rise)+'%) scale('+scale+')';
-      b.style.zIndex = 10-Math.min(slot,total-slot);
-      b.style.opacity = 1-depth*.32;
+      b.style.zIndex = 10-distance;
+      b.style.setProperty('--offset',side*[0,15,27,0][layer]+'%');
+      b.dataset.layer = layer;
+      b.inert = layer===3;
+      b.style.opacity = layer===3 ? 0 : 1;
       b.setAttribute('aria-current',front);
       b.tabIndex = front ? 0 : -1;
       dots.children[j].classList.toggle('current',front);
@@ -129,7 +133,15 @@
     const button = document.createElement('button');
     button.className = 'row';
     const symbol = path ? '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>'
-      : '<img alt="" src="/ap/archipelago-mark.png">';
+      : `<svg class="apMark" aria-hidden="true" viewBox="-1 -1 30 31">
+          <path d="M9.5 3.5a5 5 0 0 1 9 0Q15 5.4 14.6 10.7h-1.2Q13 5.4 9.5 3.5Z"/>
+          <g id="apLobes">
+            <path d="M1 12.4a5.25 5.25 0 1 1 10.1 0Q6 9.3 1 12.4Z"/>
+            <path d="M7 23.8A5.4 5.4 0 1 1 10.5 15.9Q6 18.1 7 23.8Z"/>
+          </g>
+          <use href="#apLobes" transform="translate(28 0) scale(-1 1)"/>
+          <circle cx="14" cy="23.5" r="5.25"/>
+        </svg>`;
     button.innerHTML = symbol+'<strong>'+label.replace('Archipelago','Archi&shy;pelago')+'</strong>';
     const text = document.createElement('span');
     text.className = 'desc';

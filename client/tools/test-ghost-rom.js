@@ -90,7 +90,7 @@ async function run() {
     await phase('title');
     await page.keyboard.press('Enter');
     await phase('menu');
-    await page.locator('#menu .row:has-text("Ghost Battle")').click();
+    for(let i=0;i<4;i++) await page.keyboard.press('ArrowRight');
     await page.locator('#menu .row:has-text("Ghost Battle")').click();
     await phase('ghost-menu');
     await page.locator('#gbRecord').waitFor();

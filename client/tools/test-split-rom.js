@@ -112,7 +112,8 @@ async function exercise(page,file,count,monitors=false,finish=false) {
     }),[index,button,pressed]);
   }
   if(finish) await page.evaluate(driveOval);
-  await page.locator('#menu [aria-label="Multi Player"]').click();
+  await tap(0,15);
+  await tap(0,15);
   await page.locator('#menu [aria-label="Multi Player"]').click();
   await page.locator('[data-control=split]').click();
   const lobby=page.locator('#split');

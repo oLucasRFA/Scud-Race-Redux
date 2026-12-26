@@ -61,6 +61,8 @@ async function run() {
     assert.equal(await cabinetVolume(),0);
     const current=page.locator('#menu .row[aria-current=true]');
     assert.equal(await current.getAttribute('aria-label'),'Single Player');
+    assert.equal(await page.locator('#menu .row:not([inert])').count(),5);
+    assert.equal(await page.locator('#menu .apMark').evaluate(el=>getComputedStyle(el).fill),'none');
     await page.keyboard.press('ArrowLeft');
     assert.equal(await current.getAttribute('aria-label'),'Exit');
     await page.keyboard.press('Escape');
@@ -151,7 +153,8 @@ async function run() {
     assert.equal(replays.items[0].result,'retired');
     assert.equal(replays.items[0].mode,'local');
     const ap='#menu [aria-label="Archipelago"]';
-    await tap(ap);
+    for (let i=0;i<4;i++) await page.keyboard.press('ArrowLeft');
+    assert.equal(await current.getAttribute('aria-label'),'Archipelago');
     await tap(ap);
     await phase('race');
     const panel=page.locator('#scudap-host .panel.open');

@@ -85,7 +85,8 @@ async function run() {
     await page.keyboard.press('Enter');
     await phase('menu');
     const library='#menu .row:has-text("Replays")';
-    await tap(library); await tap(library);
+    for(let i=0;i<3;i++) await page.keyboard.press('ArrowRight');
+    await tap(library);
     await phase('library');
     await until(()=>!document.querySelector('#redux').shadowRoot.querySelector('#library').hasAttribute('aria-busy'));
     await shot('empty');
@@ -93,7 +94,8 @@ async function run() {
     await tap('#libBack');
     const ap=process.env.SCUDAP_REPLAY_MODE==='ap';
     const menuRow=ap?'#menu [aria-label="Archipelago"]':'#menu [aria-label="Single Player"]';
-    await tap(menuRow); await tap(menuRow);
+    for(let i=0;i<(ap?2:3);i++) await page.keyboard.press(ap?'ArrowRight':'ArrowLeft');
+    await tap(menuRow);
     await phase('race');
     if (ap) {
       await page.locator('#scudap-host .panel.open').waitFor();
@@ -141,7 +143,8 @@ async function run() {
       await tap(item('quit'));
     }
     await phase('menu');
-    await tap(library); await tap(library);
+    for(let i=0;i<3;i++) await page.keyboard.press('ArrowRight');
+    await tap(library);
     await phase('library');
     await page.locator('.film').waitFor();
     await shot('library');
