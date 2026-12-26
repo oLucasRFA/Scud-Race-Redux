@@ -25,7 +25,7 @@
     "test:hud": "node tools/test-hud.js",
     "test:paint": "node tools/test-paint.js",
     "postinstall": "install-electron --no",
-    "test:profiles": "node tools/test-redux-profiles.js",
+    "test:profiles": "node tools/test-redux-profiles.js && node tools/test-storage-manager.js",
     "test:replays": "node tools/test-replays.js && node tools/test-ghost.js",
     "test:split": "node tools/test-split.js",
     "test:single": "node tools/test-redux-race.js",

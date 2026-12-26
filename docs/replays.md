@@ -6,7 +6,7 @@ Choose **Replays** in the main menu to browse races on this device. Recordings a
 
 | Platform | Location |
 |---|---|
-| Windows portable | **Scud Race Replays** beside the launched `.exe`. Keep this folder when moving the game. |
+| Windows portable | **Options → Storage → Open local data folder → Replays**. Legacy recordings beside the executable are copied on migration. |
 | Android | Select a writable folder in the Android system picker. Use **Choose folder** in Replays to change it. Changing folders leaves the old files in place. |
 | Browser test build | The current site's IndexedDB. Export a copy before clearing site data. |
 

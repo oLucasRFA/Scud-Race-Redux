@@ -164,7 +164,7 @@ Verify with the ROM whether the same opponents can be tracked and the full finis
 
 The [replay library](replays.md) uses `.srr` files. Recording follows the [engine's simulation fields](https://github.com/oLucasRFA/scudrace-plus-web/blob/8c0e87b9e846fc14cb1e6c2f6568bdc50120c925/engine-host.js). Playback starts in an isolated cabinet and checks synchronization points. Network recordings store other cabinets' responses for offline playback.
 
-- The portable Windows client saves to **Scud Race Replays** beside the executable. Android users choose a folder through the system picker.
+- Windows saves recordings under **Scud Race Redux/Replays**. Options → Storage shows disk usage, schedules cache cleanup and manages automatic driver backups. Android users choose a folder through the system picker.
 - The library supports filtering, watching, pausing, seeking in either direction, restarting, importing, exporting and confirmed deletion. Demonstrations and playback do not generate files.
 - The viewer keeps the cabinet active during navigation. Step forward or backward by one or five frames, hold to repeat, change cameras, use the free camera or hide controls.
 - Finish, timeout and retirement labels distinguish incomplete runs. Playback checks the format version, engine revision and race data.

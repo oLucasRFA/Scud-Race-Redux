@@ -82,15 +82,36 @@ the cabinet. You can rename drivers and delete inactive custom profiles.
 In the Windows main menu, open **Options → Driver**. **Export profile**
 saves the active driver's name, badge, race history, records, GT Studio designs,
 local mode progress and core display, audio and control preferences in a JSON
-file. The default folder is `%APPDATA%\ScudRaceAP\Profiles`. **Import profile**
+file. The default folder is `%APPDATA%\ScudRaceAP\Scud Race Redux\Profiles`. **Import profile**
 creates a new driver and adds a number to duplicate names. Select the imported
 driver under **Local profiles** when ready. Export again to capture later changes.
 
-**Open local data folder** opens the Electron data directory. The JSON files
+**Open local data folder** opens the organized Scud Race Redux folder. The JSON files
 are portable snapshots. Live profiles remain in Local Storage. The export
 excludes the ROM, cabinet memory, replays, music files, caches and Archipelago
-connection and seed data. The portable Windows build normally stores replays
-next to the executable in **Scud Race Replays**.
+connection and seed data.
+
+### Storage on Windows
+
+Open **Options → Storage** from the main menu. Select a size to refresh it.
+**Open local data folder** opens `%APPDATA%\ScudRaceAP\Scud Race Redux`.
+On first use the game copies legacy profile exports, Archipelago address
+mappings and recordings from the previous locations, keeping the originals.
+Check the copies before retiring any old folders. Usage excludes old copies.
+
+- **Back up profiles** saves changes immediately. Automatic backups keep the
+  five latest distinct consecutive snapshots per driver in **Profiles/Backups**.
+  To restore one, use **Open backups** to locate it, then **Driver → Import
+  profile** to load the JSON as a new driver. **Garage** and **Settings**
+  contain generated copies for reference. Editing them does not change the game.
+- **Replays** holds new recordings. **ROM** and **Music** are optional folders
+  for keeping source files. Use the normal import controls to load them.
+  Imported media remains in the browser databases counted under **Profiles &
+  databases**. Keep those databases intact.
+- **Clear caches** asks for confirmation and schedules cleanup for the next
+  launch. Select it again before quitting to cancel. Only generated web, code
+  and graphics caches are cleared. They rebuild as you play. See **Logs** for
+  cleanup results.
 
 Select a category by touch, Q and E or the controller shoulder buttons.
 Use up and down to select a row, then left and right to adjust the value.
@@ -122,7 +143,7 @@ The Android app plays in landscape and pauses local races in the background.
 
 Open **Main Menu → Replays** to play a recording or import a friend's
 `.srr` file. Each race is saved automatically. The portable app writes to
-**Scud Race Replays** next to the game executable. On Android, choose a
+**Replays** under **Options → Storage → Open local data folder**. On Android, choose a
 folder when prompted or select **Choose folder** in the library. See the
 [replay guide](replays.md) for controls, sharing and compatibility.
 
