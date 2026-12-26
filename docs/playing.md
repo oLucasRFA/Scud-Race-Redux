@@ -587,7 +587,8 @@ race numbers, glass, sponsor graphics, presets, paint codes and the team garage.
 in Single Player to use the active designs.
 
 All four GT cars support both colors. The selection screen shows each car's
-two body colors on its thumbnail, even before you highlight it. The same colors
+custom design once its showroom preview is ready. While loading, the thumbnail
+shows the two body colors. The same colors
 appear on the rotating 3D model and on your car during the race. The game
 still dims unselected cards and flashes the current choice. This lighting
 and the reflections on the 3D model can make the colors look different from
