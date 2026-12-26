@@ -145,6 +145,24 @@ function applyDisplay() {`);
       launch: launchRedux,
       finishWarmup: () => { host.reduxWarmup=false; },
       syncCabinetVolume,
+      menuSound: (() => {
+        // Optional overlay URLs keyed by move, back and confirm.
+        const clips = new Map();
+        return async key => {
+          const url = window.ScudRedux.menuClips?.[key];
+          const ctx = audio.context;
+          if (!url || !ctx || audio.muted || !settings.uiVolume) return;
+          try {
+            if (!clips.has(url)) clips.set(url, fetch(url).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)));
+            const buffer = await clips.get(url);
+            if (ctx !== audio.context || audio.muted || ctx.state !== 'running') return;
+            const sound = ctx.createBufferSource();
+            sound.buffer = buffer;
+            sound.connect(uiOutput());
+            sound.start();
+          } catch { clips.delete(url); }
+        };
+      })(),
       silence: () => audio.setVolume(0),
       error: e => showError('Could not start the arcade', 'Reload to retry.', errorText(e)),
       splitAudio: async () => {

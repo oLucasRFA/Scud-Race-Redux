@@ -100,6 +100,7 @@
     if (choosing) return;
     const total = modes.length;
     const step = (n-index+total)%total;
+    if (step) shell.arcade?.menuSound?.('move');
     if (step && !motion.matches) {
       const arrow = arrows[step>total/2 ? 0 : 1];
       arrow.animate([{scale:'1'},{scale:'1.22',background:'#ffa122',color:'#061934',offset:.3},{scale:'1'}],{duration:280});
@@ -180,6 +181,7 @@
     shell.phase = 'launcher';
   }
   function returnToArcade() {
+    shell.arcade?.menuSound?.('back');
     if (pausedRace) { hide(); void shell.arcade.resume(); }
     else { window.ScudStudioRenderer?.clearCache(); showTitle(); }
   }
@@ -225,6 +227,7 @@
   }
   async function activate() {
     if (choosing || !visible()) return;
+    shell.arcade?.menuSound?.('confirm');
     choosing = menu.inert = true;
     if (!motion.matches) {
       const flash = 'invert(1) hue-rotate(180deg) brightness(1.25)';
@@ -232,7 +235,8 @@
         {scale:1,filter:'none'}, {scale:.96,filter:flash}, {scale:1,filter:'none'},
         {scale:1.03,filter:flash}, {scale:1.06,filter:'none'}
       ],{duration:360,easing:'steps(4, end)'});
-      await pulse.finished.catch(()=>{});
+      await Promise.race([pulse.finished.catch(()=>{}),new Promise(resolve=>setTimeout(resolve,440))]);
+      pulse.cancel();
     }
     choosing = menu.inert = false;
     if (!visible()) return;

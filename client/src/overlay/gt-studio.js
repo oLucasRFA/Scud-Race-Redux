@@ -337,6 +337,7 @@
     id=car; garage.select(car); main(index);
   }
   function act(key,fast=false) {
+    shell.arcade?.menuSound?.(key==='back'?'back':['up','down','left','right','prev','next'].includes(key)?'move':'confirm');
     if (key==='inspect') {
       $('#toast').hidden=true;
       inspecting=!inspecting; toolbar(); hints(); return;

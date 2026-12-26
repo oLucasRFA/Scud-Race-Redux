@@ -443,6 +443,7 @@
     show(tab,selected);
   }
   function action(key) {
+    shell.arcade?.menuSound?.(key==='back'?'back':key==='accept'||key==='start'?'confirm':'move');
     if (key==='back') return back();
     if (key==='start' && start) return start();
     if (key==='accept' || key==='start') return activate(rows[cursor]);
