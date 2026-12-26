@@ -236,6 +236,7 @@
     startDown = down;
   };
   let heldStart = false;
+  let demoTimeout;
   function showDemo() {
     load.hidden = true;
     shell.phase = 'attract';
@@ -264,16 +265,19 @@
     host.hidden = true;
     prompt.hidden = true;
   }
-  function enterMenu() {
+  function enterMenu(direct = false) {
     if (shell.phase !== 'attract') return;
     shell.arcade.pause();
     leaveDemo();
-    shell.openMenu?.();
+    clearTimeout(demoTimeout);
+    if (direct===true) shell.openMenu();
+    else shell.showTitle();
   }
   shell.replayDemo = () => {
     if (!shell.arcade.canResume()) return boot();
     shell.arcade.resumeDemo();
     showDemo();
+    demoTimeout = setTimeout(enterMenu,60000);
   };
   let backToMenu = false;
   function reveal() {
@@ -288,7 +292,7 @@
       clearTimeout(fallback);
       if (phase !== 'boot') return;
       showDemo();
-      if (backToMenu) enterMenu();
+      if (backToMenu) enterMenu(true);
     }
     const fallback = setTimeout(unveil, 750);
     requestAnimationFrame(() => requestAnimationFrame(unveil));

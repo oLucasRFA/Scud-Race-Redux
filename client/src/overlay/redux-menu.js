@@ -6,7 +6,7 @@
   const root = host.shadowRoot;
   const template = document.createElement('template');
   template.innerHTML = `<link rel="stylesheet" href="/ap/redux-menu.css">
-<main id="menu" hidden><header><b>MAIN MENU</b><span><button id="change">CHANGE ROM</button><button id="profileButton" aria-label="Manage local profiles" title="Manage local profiles (P / Y)">PLAYER 1</button></span></header><h1>${shell.logo}</h1><nav aria-label="Main menu"></nav><footer><button id="return">BACK</button><div id=help></div></footer></main>
+<main id="menu" hidden><header><b>MAIN MENU</b><span><button id="change">CHANGE ROM</button><button id="profileButton" aria-label="Manage local profiles" title="Manage local profiles (P / Y)">PLAYER 1</button></span></header><h1>${shell.logo}</h1><button id="titlePrompt" hidden>Press any button</button><nav aria-label="Main menu"></nav><footer><button id="return">BACK</button><div id=help></div></footer></main>
 <dialog><small>MODE PREVIEW</small><h2></h2><article></article><button id="cancel">BACK</button><button id="confirm" hidden>EXIT</button></dialog>`;
   root.append(template.content);
   const modes = [
@@ -22,6 +22,7 @@
   ];
   const profiles = window.ScudReduxProfiles;
   const menu = root.getElementById('menu');
+  const prompt = root.getElementById('titlePrompt');
   const nav = menu.querySelector('nav');
   const dialog = root.querySelector('dialog');
   const confirm = root.getElementById('confirm');
@@ -40,12 +41,43 @@
     root.getElementById('help').innerHTML = keys.map((key, n) =>
       '<div><kbd>' + key + '</kbd>' + ['Move','Select','Back','Profiles'][n] + '</div>').join('');
   }
+  let heldTitle = false;
+  const anyButton = () => Array.from(navigator.getGamepads?.() || []).find(p=>p?.connected && p.buttons.some(b=>b.pressed));
+  function showTitle() {
+    cancelAnimationFrame(frame);
+    shell.phase = 'title';
+    menu.hidden = host.hidden = false;
+    menu.classList.add('title');
+    prompt.hidden = false;
+    for (const item of menu.children) item.inert = item!==prompt;
+    prompt.focus({preventScroll:true});
+    heldTitle = !!anyButton();
+    resetIdle();
+    frame = requestAnimationFrame(pollTitle);
+  }
+  shell.showTitle = showTitle;
+  function startMenu(device) {
+    if (shell.phase!=='title') return;
+    index = 0;
+    hints(device);
+    shell.openMenu();
+  }
+  function pollTitle() {
+    if (shell.phase!=='title') return;
+    const pad = anyButton();
+    if (pad && !heldTitle) return startMenu(/sony|dualshock|dualsense|playstation|054c/i.test(pad.id)?'sony':'pad');
+    heldTitle = !!pad;
+    frame = requestAnimationFrame(pollTitle);
+  }
+  prompt.onclick = e=>startMenu(e.pointerType==='touch'?'touch':'keyboard');
   function resetIdle() {
     clearTimeout(idle);
-    if (!pausedRace && !dialog.open && !profileDialog.open && !window.ScudAP?.client?.isConnected) {
-      idle = setTimeout(() => {
-        if (visible() && !dialog.open && !profileDialog.open && !window.ScudAP?.client?.isConnected) returnToArcade();
-      }, 60000);
+    if (shell.phase==='title' && !window.ScudAP?.client?.isConnected) {
+      idle = setTimeout(()=>{
+        if (shell.phase!=='title' || window.ScudAP?.client?.isConnected) return;
+        hide();
+        shell.replayDemo();
+      },60000);
     }
   }
   function select(n) {
@@ -87,9 +119,8 @@
     shell.phase = 'launcher';
   }
   function returnToArcade() {
-    hide();
-    if (pausedRace) void shell.arcade.resume();
-    else shell.replayDemo();
+    if (pausedRace) { hide(); void shell.arcade.resume(); }
+    else { window.ScudStudioRenderer?.clearCache(); showTitle(); }
   }
   function openDialog(title, body, exit = false) {
     clearTimeout(idle);
@@ -483,6 +514,13 @@
     else { select(index + key); buttons[index].focus({ preventScroll:true }); }
   }
   addEventListener('keydown', e => {
+    if (shell.phase==='title') {
+      if (e.altKey || e.ctrlKey || e.metaKey || ['Alt','Control','Shift','Meta'].includes(e.key)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (!e.repeat) startMenu('keyboard');
+      return;
+    }
     if (shell.phase === 'studio') {
       e.stopImmediatePropagation();
       shell.studio.key(e);
@@ -534,7 +572,11 @@
   }
   shell.openMenu = () => {
     if (visible()) return;
+    cancelAnimationFrame(frame);
     shell.phase = 'menu';
+    prompt.hidden = true;
+    for (const item of menu.children) item.inert = false;
+    menu.classList.remove('title');
     menu.hidden = host.hidden = false;
     previous = undefined; // Require release of Start before accepting another press.
     hints(source || (matchMedia('(pointer:coarse)').matches ? 'touch' : 'keyboard'));
