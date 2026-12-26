@@ -102,7 +102,7 @@ public final class MainActivity extends Activity {
         } catch (RuntimeException error) {
             Log.e(TAG, "WebView startup failed", error);
             if (webView != null) disposeWebView(webView, false);
-            showRecovery("Falha ao iniciar o WebView", error.toString());
+            showRecovery("Could not start WebView", error.toString());
         }
     }
 
@@ -187,8 +187,8 @@ public final class MainActivity extends Activity {
             @Override
             public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
                 final boolean active = view == webView;
-                String reason = detail.didCrash() ? "O processo gráfico do WebView falhou." :
-                    "O Android encerrou o processo do WebView.";
+                String reason = detail.didCrash() ? "The WebView renderer crashed." :
+                    "Android stopped the WebView process.";
                 Log.e(TAG, reason + " stage=" + startupStage);
                 // A dead renderer must be detached before destruction. Do not
                 // recreate it inside this callback: a GPU/heap failure may recur.
@@ -277,7 +277,7 @@ public final class MainActivity extends Activity {
         heading.setTextColor(Color.WHITE);
         layout.addView(heading);
         TextView explanation = new TextView(this);
-        explanation.setText("O aplicativo permaneceu aberto. Você pode tentar novamente ou trocar o modo gráfico sem apagar a ROM e as configurações.");
+        explanation.setText("The app is still open. You can try again or switch graphics modes. Your ROM and settings will be preserved.");
         explanation.setTextColor(Color.LTGRAY);
         explanation.setTextSize(16);
         layout.addView(explanation);
@@ -287,19 +287,19 @@ public final class MainActivity extends Activity {
         details.setTextIsSelectable(true);
         layout.addView(details);
         Button retry = new Button(this);
-        retry.setText("Tentar novamente");
+        retry.setText("Try again");
         retry.setOnClickListener(v -> createWebViewSafely());
         layout.addView(retry);
         Button switchMode = new Button(this);
-        switchMode.setText(compatibilityMode ? "Tentar modo gráfico padrão" : "Tentar modo de compatibilidade");
+        switchMode.setText(compatibilityMode ? "Try standard graphics mode" : "Try compatibility mode");
         switchMode.setOnClickListener(v -> { compatibilityMode = !compatibilityMode; createWebViewSafely(); });
         layout.addView(switchMode);
         Button copy = new Button(this);
-        copy.setText("Copiar diagnóstico");
+        copy.setText("Copy diagnostics");
         copy.setOnClickListener(v -> {
             ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             clipboard.setPrimaryClip(ClipData.newPlainText("ScudRaceAP diagnosis", report));
-            copy.setText("Diagnóstico copiado");
+            copy.setText("Diagnostics copied");
         });
         layout.addView(copy);
         scroll.addView(layout);
@@ -348,11 +348,11 @@ public final class MainActivity extends Activity {
 
     private void showWebViewUpdateMessage() {
         new AlertDialog.Builder(this)
-            .setTitle("Atualize o Android System WebView")
-            .setMessage("Esta versão do Android System WebView não oferece o isolamento necessário para SharedArrayBuffer e os threads WebAssembly usados pelo jogo. Atualize o Android System WebView pela Play Store e abra o aplicativo novamente.")
-            .setPositiveButton("Atualizar", (dialog, which) ->
+            .setTitle("Update Android System WebView")
+            .setMessage("This version of Android System WebView lacks the isolation required for SharedArrayBuffer and WebAssembly threads. Update Android System WebView in the Play Store, then reopen the app.")
+            .setPositiveButton("Update", (dialog, which) ->
                 openExternal(Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.webview")))
-            .setNegativeButton("Fechar", (dialog, which) -> finish())
+            .setNegativeButton("Close", (dialog, which) -> finish())
             .setCancelable(false)
             .show();
     }
