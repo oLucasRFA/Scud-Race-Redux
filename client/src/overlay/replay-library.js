@@ -14,7 +14,7 @@
         <small id="destination"></small>
       </div>
       <article id="raceCard">
-        <div class="poster"><span id="badge"></span><strong id="track"></strong><b id="vehicle"></b></div>
+        <div class="poster"><span id="replayBadge"></span><strong id="track"></strong><b id="vehicle"></b></div>
         <dl id="raceData"></dl>
         <div class="tools" id="commands"><button id="watch">▶︎ Play</button><button id="share">Export</button><button id="remove">Delete</button></div>
       </article>
@@ -94,7 +94,7 @@
     $('commands').hidden=!r;
     $('raceData').replaceChildren();
     if (!r) {
-      $('badge').textContent='SCUD RACE REDUX';
+      $('replayBadge').innerHTML=shell.logo;
       $('track').textContent=items.length?'No matches':'Your first race';
       $('vehicle').textContent=items.length?'Change the filter to see more races.':'Drive a race to save it here automatically.';
       if (move) focus($('import'));
@@ -106,8 +106,8 @@
     }
     $('track').textContent=course(r);
     $('vehicle').textContent=car(r);
-    $('badge').textContent=mode(r)+'  /  '+(r.rules.reverse && r.course!==4?'Reverse':'Forward');
-    $('badge').textContent+=r.cacheBytes?'  /  Cached · '+Math.ceil(r.cacheBytes/1048576)+' MiB RAM':
+    $('replayBadge').textContent=mode(r)+'  /  '+(r.rules.reverse && r.course!==4?'Reverse':'Forward');
+    $('replayBadge').textContent+=r.cacheBytes?'  /  Cached · '+Math.ceil(r.cacheBytes/1048576)+' MiB RAM':
       r.diskBytes?'  /  Quick start':'  /  Prepare on play';
     const details=[
       ['On disk',r.diskBytes?((r.fileBytes+r.diskBytes)/1e6).toFixed(2)+' MB incl. index':(r.fileBytes/1024).toFixed(1)+' KiB'],

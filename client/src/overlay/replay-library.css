@@ -49,7 +49,8 @@
   background:repeating-linear-gradient(90deg,#fff7 0 .6em,transparent .6em 1em)}
 #raceCard strong{font-size:2.02em;line-height:1.07;font-style:italic;letter-spacing:-.055em;font-weight:1000;
   text-transform:uppercase;text-shadow:0 .07em #133771,0 .12em .25em #0009}
-#badge{align-self:flex-start;color:#051839;background:var(--gold);padding:.23em .62em;transform:skew(-8deg);
+#raceCard #replayBadge:has(.redux-logo){background:none;padding:0;transform:none;width:min(20vh,22vw)}
+#replayBadge{align-self:flex-start;color:#051839;background:var(--gold);padding:.23em .62em;transform:skew(-8deg);
   text-transform:uppercase;font-size:.79em;letter-spacing:.055em;margin-bottom:.4em}
 #vehicle{margin-top:.32em;color:#ecf7ff}
 #raceData{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);font-size:.9em}

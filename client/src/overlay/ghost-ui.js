@@ -12,7 +12,7 @@
   const driver=icon('M3 17v-5a9 9 0 0 1 18 0v6H7zM21 11H10l2 4h9');
   const upload=icon('M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6');
   panel.innerHTML=sheet+`
-    <div class="gb-top"><b><i></i> SCUD RACE <em>REDUX</em></b><span>${driver}<strong></strong></span></div>
+    <div class="gb-top">${shell.logo}<span>${driver}<strong></strong></span></div>
     <div class="gb-art" aria-hidden="true"></div>
     <div class="gb-hero">
       <div class="gb-kicker"></div>

@@ -34,9 +34,8 @@
   letter-spacing:.08em;gap:2vw;
 }
 .gb-top {top:0;height:10.5vh;border-bottom:1px solid #bbdeff33}
-.gb-top b {font-weight:1000;font-style:italic;letter-spacing:-.05em;font-size:1.22em}
-.gb-top em {color:var(--gold);letter-spacing:.02em}
-.gb-top i,.gb-kicker::before {
+.gb-top .redux-logo {width:min(22vh,38vw);height:auto}
+.gb-kicker::before {
   display:inline-block;width:1.4em;height:.85em;transform:skewX(-23deg);margin-right:.5em;
   background:repeating-linear-gradient(90deg,var(--gold) 0 21%,transparent 21% 36%);
 }
