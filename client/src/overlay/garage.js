@@ -51,21 +51,29 @@
   let activeModel = -1;
   function styleInstances(heap, u, queue, buffer) {
     const paint = paintColors[activeModel];
-    if (!paintEnabled() || !paint || (!paint.rims && !paint.number) || u[32] < 8) return;
+    if (!paintEnabled() || !paint || (!paint.rims && !paint.number && !paint.ink && !paint.paper && !Paint.decals[activeModel].some((_,i)=>paint['decal'+i])) || u[32] < 8) return;
     const words = new Uint32Array(heap.buffer, u[33], u[32]*20);
     const base = Paint.vehicleBase(words, activeModel);
     if (base < 0) return;
-    queue.writeBuffer(buffer, base*4, style(words, base, paint));
+    queue.writeBuffer(buffer, base*4, style(words, base, paint, activeModel));
   }
-  function style(words, base, paint) {
+  function style(words, base, paint, model=current) {
     instanceCopy.set(words.subarray(base, base+160));
     if (paint.rims) {
       const rim = 0xa7000000 | parseInt(paint.rims.slice(1), 16);
       for (let i=4; i<8; i++) instanceCopy[i*20+18] = rim;
     }
-    if (paint.number) {
-      const number = 0xa8000000 | Number(paint.number);
-      for (let i=0; i<4; i++) instanceCopy[i*20+19] = number;
+    // The eight verified player instances each reserve words 18 and 19.
+    // Body tags identify the local palette origin. Wheel word 18 stays independent.
+    const pack = hex => hex ? 0x01000000 | parseInt(hex.slice(1),16) : 0;
+    if (paint.number || paint.ink || paint.paper || Paint.decals[model].some((_,i)=>paint['decal'+i])) {
+      for (let i=0;i<4;i++) {
+        instanceCopy[i*20+18] = ((0xb0+i*2)<<24) | pack(paint['decal'+i]);
+        instanceCopy[(4+i)*20+19] = pack(paint['decal'+(4+i)]);
+      }
+      instanceCopy[19] = 0xa8000000 | (model<<8) | (paint.number ? Number(paint.number) : 255);
+      instanceCopy[39] = pack(paint.ink);
+      instanceCopy[59] = pack(paint.paper);
     }
     return instanceCopy;
   }

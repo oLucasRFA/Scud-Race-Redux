@@ -262,10 +262,10 @@ if (fs.existsSync(pinnedShader)) {
   assert(renderer.includes('this.composeUniform = device.createBuffer({ size: ' + (offset + 32) * 4 + ','));
   const realSource = fs.readFileSync(pinnedShader, 'utf8');
   const realPatched = Paint.patchPaintShader(realSource);
-  assert(realPatched.includes('let plate = instances[ib + 19u];'));
+  assert(realPatched.includes('let plate = instances[origin + 19u];'));
   assert(realPatched.includes('font[index*8u + u32(cell.y/2)]'));
   assert(realPatched.includes('uv.y >= top && uv.y < bottom'));
-  assert(realPatched.includes('mix(paper, paper*0.035, ink), t.a'));
+  assert(realPatched.includes('mix(paper, pigment, ink), t.a'));
   assert(realPatched.includes('let packed_paint = i.micro >> 8u;'),
     'the pinned game shader receives the texture-aware paint branch');
   assert.equal(realPatched.split('var c = t * col;').length, 2,
@@ -376,4 +376,28 @@ for (const showroom of [true,false]) {
   assert.equal(Paint.panelRole(1,showroom,base+128,0x700031,0xffffffff),Paint.SECONDARY);
   assert.equal(Paint.panelRole(1,showroom,base+128,0x700031,0x80ffffff),0);
   assert.equal(Paint.panelRole(1,showroom,base,0x700031,0xffffffff),0);
+}
+
+{
+  const { g, load } = createEnv();
+  load('paint-utils.js'); load('garage.js');
+  const garage=g.ScudAP.garage, raw=new Uint32Array(160);
+  const custom={glass:'#0088ff',ink:'#000000',paper:'#ffcc00',decal0:'#010203',decal7:'#112233'};
+  assert(garage.commit(2,custom));
+  const saved=garage.preset(1,true);
+  assert.equal(Paint.parsePaintCode(saved).decal7,custom.decal7);
+  const styled=garage.style(raw,0,garage.design(2),2);
+  assert.equal(styled[19],0xa80002ff); // preserve the factory number
+  assert.equal(styled[39],0x1000000); // black is distinct from stock
+  assert.equal(styled[59],0x1ffcc00);
+  assert.equal(styled[18],0xb1010203);
+  assert.equal(styled[159],0x1112233);
+  assert(raw.every(x=>x===0));
+  assert(garage.style(raw,0,{},2).every(x=>x===0));
+  const pane=new Uint32Array(60);
+  pane[8]=0x80ffffff; pane[9]=Paint.SHOWROOM_BASES[2]+256; pane[10]=0x700531;
+  const target={primary:null,secondary:null,glass:Paint.encodeTarget(0,custom.glass)};
+  assert.equal(garage.tint(pane,2,true,target)[19],target.glass);
+  pane[8]=0xffffffff;
+  assert(!garage.tint(pane,2,true,target));
 }

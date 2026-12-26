@@ -269,7 +269,7 @@
         secondary:design.secondary ? paint.encodeTarget(0,design.secondary) : null
       };
       vertices.set(garage.tint(pose.cpu,id,true,targets,design.finish) || pose.cpu);
-      transforms.set(garage.style(pose.instances,0,design));
+      transforms.set(garage.style(pose.instances,0,design,id));
       // The projection stays fixed. Orbit about the midpoint between axles,
       // rather than recentering the silhouette as polygons enter/leave view.
       const delta=Math.atan2(Math.sin(angle-pose.angle),Math.cos(angle-pose.angle));

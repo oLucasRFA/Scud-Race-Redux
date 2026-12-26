@@ -152,6 +152,12 @@
     if (typeof source !== 'string' || source.split(NEEDLE).length !== 2) {
       throw new Error('Unsupported r3d.wgsl: expected exactly one paint shader insertion point.');
     }
+    const lookup = decals.map((rows,id)=>'case '+id+'u: { switch st { '+
+      rows.map(([,tex],i)=>'case '+tex+'u: { slot = '+i+'u; }').join(' ')+
+      ' default: {} } }').join('\n');
+    source = source.replace('@location(9) clip_w: f32,',
+      '@location(9) clip_w: f32, @location(10) @interpolate(flat) inks: vec2<u32>,');
+    source = source.replace(/  return emit\(v\);\r?\n\}/, '  var result = emit(v); result.inks = inks; return result;\n}');
     source = source.replace('if ((flags & INVERT_RGB)', `if ((flags & 0x02000000u) != 0u) {
       // Keep the original 64x64 decal, including sponsor strips, outline
       // and transparency. The unbranded 27 plate has a larger number field.
@@ -169,7 +175,15 @@
         let x = i32(32.0-halfWidth);
         let l = decode(textureLoad(texture_ram, base+vec2<i32>(x,i32(uv.y)), 0).r, 0u);
         let r = decode(textureLoad(texture_ram, base+vec2<i32>(63-x,i32(uv.y)), 0).r, 0u);
-        let paper = mix(l.rgb,r.rgb,(uv.x-f32(x)-0.5)/f32(63-2*x));
+        let stockPaper = mix(l.rgb,r.rgb,(uv.x-f32(x)-0.5)/f32(63-2*x));
+        let paper = select(stockPaper,unpack4x8unorm(i.inks.y).bgr * stockPaper, i.inks.y != 0u);
+        let pigment = select(paper*0.035, unpack4x8unorm(i.inks.x).bgr * stockPaper, i.inks.x != 0u);
+        if (d == 255u) {
+          // Preserve the factory font, including red digits.
+          let coverage = 1.0-smoothstep(0.20,0.75,t.g/max(stockPaper.g,0.01));
+          let original = select(t.rgb, pigment, i.inks.x != 0u);
+          t = vec4<f32>(mix(paper,original,coverage),t.a);
+        } else {
         let index = select(d / 10u, d % 10u, uv.x >= 32.0);
         let font = array<u32,80>(${fontWords.map(n=>n+'u').join(',')});
         let center = 32.0 + select(-0.46,0.46,uv.x>=32.0)*halfWidth;
@@ -186,25 +200,53 @@
             ink += f32((row >> bit) & 1u)*weight.x*weight.y;
           }
         }
-        t = vec4<f32>(mix(paper, paper*0.035, ink), t.a);
+        t = vec4<f32>(mix(paper, pigment, ink), t.a);
+        }
       }
     }
     if ((flags & INVERT_RGB)`);
     source = source.replace('v.micro = statics[b + 22u];', `v.micro = statics[b + 22u];
   // The pinned instance layout reserves words 18 and 19. Tag player
   // body plates and rims separately, leaving tyre textures untouched.
-  let plate = instances[ib + 19u];
-  if ((plate >> 24u) == 0xA8u && (st & 0xffffff3fu) == 0x02660400u) {
-    v.flags |= 0x02000000u;
-    v.micro = ((st & 192u) << 10u) | ((plate & 255u) << 8u) | (v.micro & 255u);
-  }
   let rim = instances[ib + 18u];
+  var inks = vec2<u32>(0u);
+  if ((rim >> 27u) == 22u) {
+    let origin = ib - ((rim >> 25u) & 3u)*20u;
+    let plate = instances[origin + 19u];
+    if ((plate >> 24u) == 0xA8u) {
+      let model = (plate >> 8u) & 3u;
+      if ((st & 0xffffff3fu) == 0x02660400u) {
+        inks = vec2<u32>(instances[origin+39u],instances[origin+59u]);
+        if ((plate & 255u) < 100u || any(inks != vec2<u32>(0u))) {
+          v.flags |= 0x02000000u;
+          v.micro = ((st & 192u) << 10u) | ((plate & 255u) << 8u) | (v.micro & 255u);
+        }
+      } else {
+        var slot = 8u;
+        switch model {
+          ${lookup}
+          default: {}
+        }
+        if (slot < 8u) {
+          let swatch = instances[origin + 20u*slot + select(18u,19u,slot>=4u)];
+          if ((swatch & 0x01000000u) != 0u) {
+            v.flags |= 0x01000000u;
+            v.color = vec4<f32>(unpack4x8unorm(swatch).bgr, v.color.a);
+          }
+        }
+      }
+    }
+  }
   if ((rim >> 24u) == 0xA7u && (st == 0x74ac0080u || st == 0x74a80080u ||
        st == 0x74a80000u || st == 0x74ac0000u)) {
     v.flags |= 0x04000000u;
     v.micro = (rim << 8u) | (v.micro & 255u);
   }`);
     return source.replace(NEEDLE, `var c = t * col;
+  if ((flags & 0x01000000u) != 0u) {
+    let value = dot(t.rgb, vec3<f32>(0.30,0.59,0.11));
+    c = vec4<f32>(col.rgb * (0.24 + 0.76*value), c.a);
+  }
   // ScudAP paint targets travel in the unused upper 24 bits of micro. The
   // low byte remains untouched for the game's micro-texture selection.
   if ((flags & 0x04000000u) != 0u) {
