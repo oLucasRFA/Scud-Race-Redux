@@ -444,7 +444,7 @@
           run:()=>shell.music.importMusic(message=>{
             if (rows[cursor]?.id==='importMusic') { update(); $('#pitTip').textContent=message; }
           })},
-        slider('uiVolumeIntensity','Interface volume','Menu effects, lobby chat and ready signals.'),
+        slider('uiVolumeIntensity','Interface volume','Menu music, effects, lobby chat and ready signals.'),
         {id:'preview',label:'Test sound',icon:'play',tip:'Play a sample at the current interface volume.',run:()=>element('previewUISound').click()}
       ]],
       ['Controls','pad',[

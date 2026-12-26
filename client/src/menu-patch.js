@@ -24,6 +24,7 @@ function patch(file, source) {
   const phase = window.ScudRedux.phase;
   const audible = phase === 'play' || phase === 'attract' || phase === 'watch' ||
     (phase === 'setup' && sessionKind === 'link');
+  window.ScudRedux.arcade?.syncTheme?.();
   audio.setVolume(audible ? settings.volume : 0);
 }
 function syncSettings() {`);
@@ -147,6 +148,25 @@ function applyDisplay() {`);
       syncCabinetVolume,
       ...(() => {
         const clips = new Map();
+        let theme, themeOutput;
+        function syncTheme() {
+          if (window.ScudRedux.phase !== 'menu' || audio.muted || !audio.context) {
+            if (theme) {
+              theme.pause();
+              theme.currentTime = 0;
+            }
+            return;
+          }
+          if (!theme) {
+            const ctx = audio.context;
+            theme = new Audio('/ap/MenuTheme.mp3');
+            theme.loop = true;
+            themeOutput = ctx.createGain();
+            themeOutput.gain.value = 0.65;
+            ctx.createMediaElementSource(theme).connect(themeOutput).connect(uiOutput());
+          }
+          if (theme.paused) theme.play().catch(e => console.warn('Menu theme unavailable', e));
+        }
         function load(key, ctx) {
           const url = window.ScudRedux.menuClips?.[key];
           if (!url || !ctx) return;
@@ -163,6 +183,7 @@ function applyDisplay() {`);
         }
         let last = '', at = -Infinity;
         return {
+          syncTheme,
           preloadMenuSounds() {
             for (const key of Object.keys(window.ScudRedux.menuClips || {})) load(key, audio.context);
           },
