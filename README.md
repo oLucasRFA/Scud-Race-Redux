@@ -40,7 +40,7 @@ The project grew out of [Scud Race Plus Archipelago](https://github.com/oLucasRF
 
 **Drive the Porsche from the gallery.** In **GT Studio → Paint Code**, import `SRP1-0-99AA00-FF0011-M-W33BBFF-N24` to try the matte finish, blue wheels and race number 24. Save your current design to **My Liveries** first if you want to keep it.
 
-Choose any number from **00** to **99**. Only the digits change on the 3D car, so the original decal keeps its border, sponsor strips and shading. To bring back the factory number without changing the paint, choose **Race Number → Restore original → Apply**.
+Choose any number from **00** to **99**. Adjust the number ink and plate color separately while keeping the original border and sponsor strips. Tint the windows or pick a logo in **Decals** to recolor it across the car. To bring back the factory number without changing the paint, choose **Race Number → Digits → Restore original → Apply**.
 
 <img src="readme/divider.svg" width="100%" alt="">
 

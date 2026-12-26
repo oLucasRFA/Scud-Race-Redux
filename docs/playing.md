@@ -583,16 +583,16 @@ using Y or C. The studio uses the game's own Real3D models and shaders.
 
 Each profile has five saved liveries per GT in addition to the active design.
 See the [GT Studio guide](paint-customization.md) for finishes, wheel colors,
-race numbers, presets, paint codes and the team garage. Enable **Custom Paint**
+race numbers, glass, sponsor graphics, presets, paint codes and the team garage. Enable **Custom Paint**
 in Single Player to use the active designs.
 
 All four GT cars support both colors. The selection screen shows each car's
-saved paint on its thumbnail, even before you highlight it. The same colors
+two body colors on its thumbnail, even before you highlight it. The same colors
 appear on the rotating 3D model and on your car during the race. The game
 still dims unselected cards and flashes the current choice. This lighting
 and the reflections on the 3D model can make the colors look different from
 the swatches. **Factory reset** resets the selected car’s body, finish,
-wheels, number and thumbnail. Hidden vehicles and other players' clients stay unchanged.
+wheels, number, plate colors, window tint, decals and thumbnail. Hidden vehicles and other players' clients stay unchanged.
 
 Factory color references are approximations from Scud Race Plus gameplay
 captures: Porsche 911 GT2 yellow/red, Ferrari F40 GTE yellow/blue, Dodge Viper

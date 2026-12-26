@@ -33,7 +33,7 @@ mouse or touchscreen, drag across the color square and hue strip, tap a
 swatch or type six HEX digits. The left sample shows the starting color.
 The right one follows the edit. Rotate by dragging the car. **Inspect**
 expands the preview without applying the draft. Compare and rotate in this
-view, then go back to continue editing. In **Race number**, use left and
+view, then go back to continue editing. In **Race number → Digits**, use left and
 right or type two digits on the keyboard.
 
 Single Player's **Custom Paint** switch controls whether saved overrides
@@ -71,12 +71,14 @@ During selection the texture pair identifies the model. During the race
 the player uses a shared pair, so the client reads the active GT car from
 RAM. The studio preview uses the same mapping as selection.
 
-The client tags only opaque, textured, specular body triangles in a copy
-of the CPU vertex stream. It packs RGB into the upper 24 bits of the
+The client tags opaque, textured body triangles in a copy of the CPU vertex
+stream. The Viper's front bumper continues the stripe with a non-specular
+material (`0x700031`) that also follows **Secondary**. It packs RGB into the upper 24 bits of the
 micro-texture field and preserves the low byte. The shader replaces the
 factory hue while retaining reflection brightness, highlights and scene
-lighting. Static geometry, the third reflection map (glass) and protected
-materials such as lights keep their original appearance. With no override
+lighting. Glass uses the third reflection map. The F40 and McLaren share that
+map with lamp covers, which the client filters by opacity or local position.
+Decal and number colors apply to the selected car's model instances. With no override
 the renderer uploads the original data.
 
 ## Selection thumbnails
@@ -118,7 +120,7 @@ the ROM out of the repository and CI artifacts.
 Highlight a saved slot in **My liveries** to preview the design without
 changing the active paint. Choose an empty slot and **Save here** to keep
 the active design. Overwriting or deleting a
-saved design requires confirmation. **Load** applies all five attributes.
+saved design requires confirmation. **Load** applies the entire design.
 **Delete** keeps the active design. Undo and redo affect the active car's
 edits only. The undo history lasts for the current page session.
 
@@ -127,6 +129,12 @@ paste the code or select **Paste**, then choose **Import** and confirm the
 vehicle. Clipboard access depends on the browser. For example,
 `SRP1-0-FFD330-STOCK` sets the Porsche primary to yellow and restores the
 factory secondary. No login, seed, unlock or ROM data is part of the code.
+
+An optional `-X` suffix stores each edited detail as a one-digit hexadecimal
+index followed by six RGB digits. Indices 0, 1 and 2 identify windows, ink and
+plate. The remaining indices follow the car's decal list. For example,
+`SRP1-1-STOCK-FF2970-X00EBBFF` gives the Viper pink stripes and cyan windows.
+Earlier codes load with stock detail colors.
 
 ## Team garage
 
@@ -162,8 +170,10 @@ and the flat selection cards keep their original appearance.
 
 ## Race numbers
 
-Choose **Race number** and select **00** through **99**. Use **Restore original**
-and **Apply** to restore only the car's markings.
+Choose **Race number → Digits** and select **00** through **99**. Use
+**Restore original** and **Apply** to restore the factory digits. Choose
+**Number ink** or **Plate color** to change either color independently,
+even with the factory number.
 
 The studio, 3D selector and race use the car's existing number plates.
 Custom digits fit inside the factory number field. The decal keeps its
@@ -176,10 +186,23 @@ For example, `SRP1-0-STOCK-STOCK-N07` gives the Porsche number 07 with
 factory paint and wheels. Codes without the number suffix restore the
 original race number.
 
+## Windows and decals
+
+Use **Window tint** to color the glass while keeping its transparency.
+Open **Decals** and pick a thumbnail. Each GT has seven editable graphics
+including the windshield banner, except the F40 which has eight. Changing
+one graphic affects every copy of that design on the car. For example, the
+Viper's Cica logos on the hood and doors share a color. Use **Stock** and
+**Apply** to undo just that tint. Flat selection cards show body colors only.
+
+In split screen, open **Customize cars → Glass & decals**. Use left and right
+on **Decal** to choose a graphic, then adjust **Decal tint**. The same page
+includes **Windows**, **Ink** and **Plate**. Save with **Apply & return**.
+
 ## Back up your designs
 
 Use **Settings backup → Export backup** to keep the saved paint colors,
-finish, wheel color, race number and up to five presets per car.
+finish, wheel color, number, ink, plate, glass, decals and five presets per car.
 **Import backup** applies the saved settings immediately. Import only
 updates fields present in the file, so older backups leave newer options
 untouched. An invalid number or a preset for the wrong car cancels the import.

@@ -9,8 +9,8 @@ Scud Race Redux aims to make the arcade game feel at home on a console. The cabi
 | Status | Area | Result or next test |
 | --- | --- | --- |
 | Implemented | Menu | Titles keep their line breaks. Selections flash twice. The logo and loading ring are centered together. The interface adds a blue highlight to REDUX. |
-| Implemented | GT Studio | The car rotates slowly by default. Pause with the on-screen button, Space, Xbox X or PlayStation Square. Manual rotation is continuous. Profile showroom styles are isolated. |
-| Under review | Paint | The Porsche kept its paint on the selection summary and timeout results screen in ROM tests. Automated tests cover all four models. Verify a normal finish after the final lap. |
+| Implemented | GT Studio | The car rotates slowly by default. Pause with the on-screen button, Space, Xbox X or PlayStation Square. Manual rotation is continuous. The animated editor includes decal previews, window tint and separate number and plate colors. Preset save, reset and reload passed on all four GTs with a simulated controller. |
+| Under review | Paint | The Porsche kept its paint on the selection summary and timeout results screen in ROM tests. The Viper kept its custom stripes and windows at the end of a six-lap Super Beginner test with extra time. Check the remaining GTs at the finish and test the compact editor on physical controllers. |
 | Implemented | Audio | MoveMenu, ConfirmMenu and BackMenu follow the interface volume and mute setting. An Electron test with the ROM confirmed one sound per main menu action with cabinet volume at zero. All three WAV files were verified in the Android WebView bundle. |
 | Implemented | Branding | Both README logos use the menu lettering and its blue highlight. Refresh both captures when the menu logo changes. |
 | Under review | Multiplayer | Repeat the three- and four-driver tests, including the spectator view and individual results. Test Online and LAN between two machines. |
@@ -61,7 +61,7 @@ The race overlay opens only during Archipelago play. It includes inventory, next
 
 The main menu opens a garage with all four GTs from the ROM, even before the first race. Highlighting GT Studio starts loading models. The local cache prioritizes the selected car. A blue and orange ring indicates any remaining wait.
 
-The car rotates around the midpoint between the axles with fixed projection and smooth reflection changes between adjacent angles. The directional pad adjusts hue, saturation and brightness. The right stick rotates the car. Edit two body colors, wheels, finish and number. Compare against factory paint, undo and redo edits, save five designs per vehicle per profile and import SRP1 codes. See the [GT Studio guide](paint-customization.md) for controls.
+The car rotates around the midpoint between the axles with fixed projection and smooth reflection changes between adjacent angles. The directional pad adjusts hue, saturation and brightness. The right stick rotates the car. Edit two body colors, wheels, finish, windows, number, ink, plate and individual decals. Compare against factory paint, undo and redo edits, save five designs per vehicle per profile and import SRP1 codes. See the [GT Studio guide](paint-customization.md) for controls.
 
 ## Startup and navigation design
 
@@ -110,7 +110,7 @@ Mark features under development and keep all setup paths within Redux.
 - **Single Player** offers Standard, Endurance and Time Lap. **Grand Prix** has its own main menu entry.
 - Reuse **Secret Cars** across all courses and support **Reverse Tracks**. Keep Super Beginner forward-only and display the restriction until ROM compatibility is verified.
 - Keep the profile name, cabinet player number (1–8) and Archipelago slot independent. Verify how the ROM selects factory paint and whether changing it requires restarting the cabinet.
-- **Custom Paint** switches between factory paint and the selected GT's active design without deleting it. Preserve both body colors, wheels, finish, number, five designs per GT and share codes. Compare the thumbnail, 3D model and race appearance. Evaluate secret cars separately.
+- **Custom Paint** switches between factory paint and the selected GT's active design without deleting it. Preserve body colors, wheels, finish, number, glass, plate colors, decals, five designs per GT and share codes. Compare the thumbnail, 3D model and race appearance. Evaluate secret cars separately.
 - **Options** covers profiles, graphics, resolution, audio, controls and gyroscope. Accessibility and storage management are future work.
 - **Archipelago** reuses race setup controls with its own connection and unlocks. Separate progress by room, team and slot. Local and Grand Prix races must never generate checks. Archipelago races must leave local campaigns, points and records unchanged. Locks and unlocks must stay within their mode. Test switching modes under one profile and returning after disconnection.
 
