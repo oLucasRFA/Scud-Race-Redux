@@ -488,6 +488,38 @@ function resetMotion() {
 }
 const lan = require('./lan').createLan();
 let listDisplays;
+require('electron').ipcMain.handle?.('redux-driver-files',async(event,op,file)=>{
+  if (event.sender!==mainWindow?.webContents || event.senderFrame!==event.sender.mainFrame ||
+      new URL(event.senderFrame.url).origin!==ORIGIN) throw Error('Invalid driver source.');
+  const folder=path.join(USER_DIR,'Profiles');
+  await fs.promises.mkdir(folder,{recursive:true});
+  if (op==='folder') {
+    const error=await shell.openPath(USER_DIR);
+    if (error) throw Error(error);
+    return true;
+  }
+  const filters=[{name:'Scud Race Redux driver',extensions:['json']}];
+  const limit=4*1024*1024;
+  if (op==='export' && file?.format==='scud-redux-driver' && typeof file.name==='string') {
+    const name='Driver-'+file.name.replace(/[^a-zA-Z0-9 _-]/g,'_').slice(0,24)+'.json';
+    const text=JSON.stringify(file,null,2);
+    if (Buffer.byteLength(text)>limit) throw Error('Profile too large.');
+    const result=await dialog.showSaveDialog(mainWindow,{defaultPath:path.join(folder,name),filters});
+    if (result.canceled || !result.filePath) return false;
+    if (path.extname(result.filePath).toLowerCase()!=='.json') throw Error('Choose a JSON file.');
+    await fs.promises.writeFile(result.filePath,text,'utf8');
+    return true;
+  }
+  if (op==='import') {
+    const result=await dialog.showOpenDialog(mainWindow,{defaultPath:folder,filters,properties:['openFile']});
+    if (result.canceled || !result.filePaths.length) return null;
+    const selected=result.filePaths[0];
+    if (path.extname(selected).toLowerCase()!=='.json' || (await fs.promises.stat(selected)).size>limit)
+      throw Error('Invalid profile file.');
+    return JSON.parse(await fs.promises.readFile(selected,'utf8'));
+  }
+  throw Error('Invalid driver operation.');
+});
 require('electron').ipcMain.handle?.('redux-displays',event=>{
   if (event.sender!==mainWindow?.webContents || event.senderFrame!==event.sender.mainFrame ||
       new URL(event.senderFrame.url).origin!==ORIGIN) throw Error('Invalid display source.');

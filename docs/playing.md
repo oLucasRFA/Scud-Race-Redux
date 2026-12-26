@@ -79,6 +79,19 @@ presets per GT, video, audio, controls, cabinet saves and records. Player 1
 retains previous preferences. Switching requires confirmation and reloads
 the cabinet. You can rename drivers and delete inactive custom profiles.
 
+In the Windows main menu, open **Options → Driver**. **Export profile**
+saves the active driver's name, badge, race history, records, GT Studio designs,
+local mode progress and core display, audio and control preferences in a JSON
+file. The default folder is `%APPDATA%\ScudRaceAP\Profiles`. **Import profile**
+creates a new driver and adds a number to duplicate names. Select the imported
+driver under **Local profiles** when ready. Export again to capture later changes.
+
+**Open local data folder** opens the Electron data directory. The JSON files
+are portable snapshots. Live profiles remain in Local Storage. The export
+excludes the ROM, cabinet memory, replays, music files, caches and Archipelago
+connection and seed data. The portable Windows build normally stores replays
+next to the executable in **Scud Race Replays**.
+
 Select a category by touch, Q and E or the controller shoulder buttons.
 Use up and down to select a row, then left and right to adjust the value.
 **Graphics** controls display, render scale and motion. **Resolution** has

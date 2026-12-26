@@ -458,8 +458,33 @@
     ];
     if (shell.mode==='ap' && element('raceHaptics')) pages[3][2].splice(5,0,
       toggle('raceHaptics','Race haptics','Vibrate the device on Archipelago race events.'));
+    let fileBusy=false;
+    function driverAction(op,label,tip,icon) {
+      return {id:'driver-'+op,label,tip,icon,disabled:()=>fileBusy,async run(){
+        if (fileBusy) return;
+        fileBusy=true;
+        const profiles=window.ScudReduxProfiles;
+        let message='';
+        try {
+          const result=await window.reduxDriverFiles.request(op,op==='export'?profiles.exportDriver():undefined);
+          if (!result) return;
+          if (op==='import') message='Imported '+profiles.importDriver(result).name+'. Select it in Local profiles.';
+          else message=op==='folder'?'Opened local data. Driver exports default to Profiles.':'Profile exported.';
+        } catch {
+          message=op==='import'?'Import failed. Check the file and available storage.':'Could not access the selected folder or file.';
+        } finally {
+          fileBusy=false;
+          if (rows[cursor]?.id==='driver-'+op && message) $('#pitTip').textContent=message;
+        }
+      }};
+    }
     if (!fromPause && !returnToLobby) pages.push(['Driver','driver',[
-      {id:'profiles',label:'Local profiles',icon:'driver',tip:'Switch drivers, rename a profile or review your records.',run:shell.openProfiles}
+      {id:'profiles',label:'Local profiles',icon:'driver',tip:'Switch drivers, rename a profile or review your records.',run:shell.openProfiles},
+      ...(window.reduxDriverFiles ? [
+        driverAction('export','Export profile','Save the active driver, records, GT Studio designs and preferences as JSON.','driver'),
+        driverAction('import','Import profile','Add a saved driver without replacing an existing profile.','driver'),
+        driverAction('folder','Open local data folder','Open the game data folder in File Explorer.','tune')
+      ]:[])
     ]]);
     function show(n,index=0) {
       tab=n;
