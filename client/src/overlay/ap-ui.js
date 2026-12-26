@@ -267,6 +267,42 @@
 
   .panel[data-setup]{inset:0;margin:auto;width:min(580px,94vw);height:min(610px,94vh);resize:none;box-shadow:0 0 0 100vmax #01091dcf;outline:1px solid #4770a0}
   .panel[data-setup] nav,.panel[data-setup=hud] .tab.active>:not(.scud-hud-settings){display:none!important}
+
+  .panel{background:linear-gradient(125deg,#142849,#0c182e 64%);border:1px solid #46628c;border-radius:10px}
+  .panel::before{background:linear-gradient(90deg,#efe393 0 16%,#ce7887 16% 33%,#79c47d 33% 50%,#c994bf 50% 67%,#e0a17f 67% 84%,#858dd1 84%)}
+  .panel-header,.panel nav{background:#0a1630;border-color:#304d74}
+  .panel .brand-copy{flex-direction:column-reverse}
+  .panel .brand-copy small{color:#90d4ff}
+  .panel .brand-copy b{font:italic 900 clamp(14px,3vw,21px)/1.15 Arial}
+  .panel[data-setup] .brand-mark,.panel[data-setup=conn] .info-card{display:none}
+  .panel[data-setup] .panel-header{padding:17px 4% 13px;background:transparent}
+  .panel[data-setup] .tab{padding:12px 4% 20px}
+  .panel .field-grid{grid-template-columns:1fr;gap:6px}
+  .panel label,.panel #yamlForm legend{font:700 13px/1.4 Arial;letter-spacing:normal;color:#e0edff;text-transform:none}
+  .panel input:not([type=checkbox]),.panel select,.panel .log{background:#09162b;border-color:#36517a;font-size:14px}
+  .panel input::placeholder{color:#9fb5d5}
+  .panel .info-card,.panel #yamlForm fieldset,.panel nav button,.panel .btn.sec{background:#152c50;border-color:#355880;color:#d9eeff;border-radius:6px}
+  .panel nav button.active{background:#504576;border-color:#ca9fd3;box-shadow:inset 0 -3px #efad86;color:white}
+  .panel .btn:not(.sec){background:linear-gradient(112deg,#ffd06c,#ff8a24);color:#071531;border:1px solid #ffcb83;box-shadow:none}
+  .panel .btn:hover:not(:disabled),.panel nav button:hover{filter:brightness(1.18)}
+  .panel .btn[hidden],.panel .toggle-row[hidden]{display:none}
+  .panel .action-row{margin-top:18px}
+  .panel .action-row .btn,#yamlForm .btn{min-height:42px;font:bold 14px Arial}
+  #linkResult{display:flex;gap:8px;align-items:center;min-height:24px;font-weight:700;color:#9fd6ff}
+  #linkResult[data-state=ok]{color:#77efaa}
+  #linkResult[data-state=error]{color:#ff848f}
+  #linkResult[data-state=ok]:before{content:"✔";font-size:18px}
+  #linkResult[data-state=error]:before{content:"✖";font-size:18px}
+  #connectBtn[aria-busy=true]:before{display:inline-block;content:"";vertical-align:middle;margin-right:8px;width:22px;height:22px;border-radius:50%;
+    background:conic-gradient(from 32deg,transparent 6%,#207ff4 38%,#9becff 55%,#fff4bf 57%,#ffbc42 72%,#ff6512 96%,transparent 97%);
+    mask:radial-gradient(circle,transparent 44%,black 47%);animation:apSpin .85s linear infinite}
+  @keyframes apSpin{to{transform:rotate(360deg)}}
+  @media(max-height:510px) and (min-width:540px){
+    .panel .field-grid{grid-template-columns:1fr 1fr}
+    .panel .field:first-child{grid-column:1/-1}
+    .panel .action-row{margin:10px 0 4px}
+  }
+  @media(max-width:440px){.panel .brand-mark,.panel .connection-state small{display:none}}
 </style>
 <div class="toasts" aria-live="polite"></div>
 <div id="cardLocks" hidden></div>
@@ -275,7 +311,7 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
 <section class="panel" role="dialog" aria-label="Archipelago panel">
   <header class="panel-header">
     <div class="brand-mark"><img src="/ap/arcade-wheel.png" alt="Scud Race Plus application icon"></div>
-    <div class="brand-copy"><b>SCUD RACE <span>PLUS</span></b><small>ARCHIPELAGO MULTIWORLD</small></div>
+    <div class="brand-copy"><b>ARCHIPELAGO MENU</b><small>ARCHIPELAGO</small></div>
     <span class="sp"></span>
     <div class="connection-state" aria-live="polite"><span class="dot" id="dot"></span><small id="hdrStatus">disconnected</small></div>
     <button class="btn small sec" id="closeBtn" type="button" aria-label="Close panel">✕</button>
@@ -290,12 +326,13 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
 
   <div class="tab active" data-tab="conn">
     <div class="field-grid">
-      <div class="field"><label for="server">Archipelago server</label><input id="server" placeholder="archipelago.gg:38281" autocomplete="off"></div>
-      <div class="field"><label for="slot">Player slot</label><input id="slot" autocomplete="off" placeholder="Racer"></div>
-      <div class="field"><label for="pass">Password (optional)</label><input id="pass" type="password" autocomplete="off"></div>
+      <div class="field"><label for="server">Server</label><input id="server" placeholder="archipelago.gg:38281" autocomplete="off"></div>
+      <div class="field"><label for="slot">Slot name</label><input id="slot" autocomplete="off" placeholder="Enter your slot name"></div>
+      <div class="field"><label for="pass">Password</label><input placeholder="Optional" id="pass" type="password" autocomplete="off"></div>
     </div>
     <div class="row action-row"><button class="btn" id="connectBtn" type="button">Connect</button>
       <button class="btn sec" id="disconnectBtn" type="button">Disconnect</button></div>
+    <div role="status" id="linkResult"></div>
     <label class="toggle-row"><input type="checkbox" id="deathLink" disabled> DeathLink <span class="muted">Share timeouts and deaths</span></label>
     <section class="info-card">
       <div class="card-heading"><h4>Session status</h4><span>LIVE LINK</span></div>
@@ -652,8 +689,8 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
     if (e.key === 'Escape') { ui.toggle(false); return; }
     if (e.key !== 'Enter') return;
     const id = root.activeElement && root.activeElement.id;
-    if (id === 'server' || id === 'slot' || id === 'pass') doConnect();
-    if (id === 'sayInput') doSay();
+    if (id === 'server' || id === 'slot' || id === 'pass') { e.preventDefault(); doConnect(); }
+    if (id === 'sayInput') { e.preventDefault(); doSay(); }
   };
 
   // ---------------------------------------------------------------------------
@@ -679,6 +716,8 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
   } catch (_) { /* */ }
 
   function doConnect() {
+    if ($('connectBtn').disabled || client.isConnected) return;
+    if (!$('server').value.trim()) { $('server').focus(); ui.toast('Enter a server address.', 'warn'); return; }
     const slot = $('slot').value.trim();
     if (!slot) { ui.toast('Enter the slot name.', 'warn'); $('slot').focus(); return; }
     client.connect({ server: $('server').value, slot, password: $('pass').value });
@@ -688,7 +727,21 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
 
   function renderHeader() {
     const st = client.state;
-    $('hdrStatus').textContent = st;
+    const retry=st.startsWith('reconnecting');
+    const busy=st.endsWith('…') && !retry;
+    const failed=retry || st==='connection failed' || st==='connection refused';
+    $('hdrStatus').textContent = busy ? 'Connecting' : retry ? 'Retrying' : st;
+    $('connectBtn').disabled=busy;
+    $('connectBtn').hidden=client.isConnected;
+    $('connectBtn').setAttribute('aria-busy',String(busy));
+    $('connectBtn').textContent=busy?'Connecting…':failed?'Retry':'Connect  ›';
+    $('disconnectBtn').hidden=!client.isConnected && !busy && !retry;
+    $('disconnectBtn').textContent=client.isConnected?'Disconnect':'Cancel';
+    $('deathLink').parentElement.hidden=!client.isConnected;
+    for (const id of ['server','slot','pass']) $(id).readOnly=busy || client.isConnected;
+    $('linkResult').dataset.state=client.isConnected?'ok':failed?'error':'idle';
+    $('linkResult').textContent=client.isConnected?'Connection established':failed?'Connection problem'+(retry?' · '+st:''):'';
+
     $('dot').className = `dot ${st === 'connected' ? 'on' : (/…/.test(st) ? 'wait' : '')}`;
   }
 

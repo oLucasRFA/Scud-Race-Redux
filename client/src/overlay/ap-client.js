@@ -116,8 +116,15 @@
       let ws;
       try { ws = new WebSocket(url); } catch (e) { this.tryUrls(urls, i + 1); return; }
       this.ws = ws;
-      ws.onopen = () => { opened = true; this.reconnectDelay = 2000; this.setState('waiting for RoomInfo…'); };
-      ws.onmessage = (ev) => this.onRaw(ev.data);
+      // An open socket does not guarantee an authenticated slot.
+      clearTimeout(this.handshakeTimer);
+      this.handshakeTimer=setTimeout(()=>{
+        if (this.ws!==ws || this.isConnected) return;
+        this.disconnect();
+        this.setState('connection failed');
+      },30000);
+      ws.onopen = () => { if (this.ws!==ws) return; opened = true; this.reconnectDelay = 2000; this.setState('waiting for RoomInfo…'); };
+      ws.onmessage = (ev) => { if (this.ws===ws) this.onRaw(ev.data); };
       ws.onerror = () => { /* handled in onclose */ };
       ws.onclose = () => {
         if (this.ws !== ws) return;
@@ -143,6 +150,7 @@
     }
 
     disconnect() {
+      clearTimeout(this.handshakeTimer);
       const wasConnected = this.isConnected;
       this.manualClose = true;
       clearTimeout(this.reconnectTimer);
@@ -228,6 +236,7 @@
     }
 
     on_ConnectionRefused(p) {
+      clearTimeout(this.handshakeTimer);
       this.manualClose = true; // do not keep retrying with wrong credentials
       clearTimeout(this.reconnectTimer);
       const ws = this.ws;
@@ -265,6 +274,7 @@
       const last = this.lastConnection();
       const seed = this.roomInfo && this.roomInfo.seed_name;
       if (seed) LS.setItem('scudap.lastConnection', JSON.stringify({ ...last, seed }));
+      clearTimeout(this.handshakeTimer);
       this.setState('connected');
       if (this.deathLink) this.send({ cmd: 'ConnectUpdate', tags: ['DeathLink'] });
       this.emit('connected', { slot: p.slot, team: p.team, slotData: this.slotData, seed: this.roomInfo && this.roomInfo.seed_name });
