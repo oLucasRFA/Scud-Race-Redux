@@ -438,6 +438,11 @@
         {id:'remasteredMusic',icon:'sound',label:'Remastered Music',
           value:()=>shell.music.enabled?'On':'Off',adjust:()=>shell.music.toggle(),
           tip:'Use the local MP3 soundtrack. Engine sounds and arcade effects stay active.'},
+        {id:'importMusic',icon:'sound',label:'Import MP3s',
+          tip:'Select local tracks numbered 01 to 10. Missing tracks use arcade audio.',
+          run:()=>shell.music.importMusic(message=>{
+            if (rows[cursor]?.id==='importMusic') { update(); $('#pitTip').textContent=message; }
+          })},
         slider('uiVolumeIntensity','Interface volume','Menu effects, lobby chat and ready signals.'),
         {id:'preview',label:'Test sound',icon:'play',tip:'Play a sample at the current interface volume.',run:()=>element('previewUISound').click()}
       ]],

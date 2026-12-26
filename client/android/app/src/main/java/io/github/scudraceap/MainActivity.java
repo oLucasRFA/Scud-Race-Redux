@@ -226,6 +226,7 @@ public final class MainActivity extends Activity {
                 fileChooserCallback = callback;
                 try {
                     Intent intent = params.createIntent();
+                    intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
                     startActivityForResult(intent, FILE_CHOOSER_REQUEST);
                     return true;
                 } catch (Exception error) {
@@ -528,6 +529,11 @@ public final class MainActivity extends Activity {
         if (requestCode != FILE_CHOOSER_REQUEST) return;
         if (fileChooserCallback != null) {
             Uri[] result = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+            if (resultCode == RESULT_OK && data != null && data.getClipData() != null) {
+                android.content.ClipData clips = data.getClipData();
+                result = new Uri[clips.getItemCount()];
+                for (int i = 0; i < result.length; i++) result[i] = clips.getItemAt(i).getUri();
+            }
             fileChooserCallback.onReceiveValue(result);
             fileChooserCallback = null;
         }

@@ -9,6 +9,36 @@
   // Refuse to write if the mixer doesn't have its expected default multiplier.
   const gainOffset = 3677292, original = Math.fround(.8 * 32767);
   let enabled = storage.getItem(key)==='on', current, request, mixer, memory, failed;
+  const library='redux-local-music-v1';
+  const url=id=>'/ap/music/'+encodeURIComponent(String(id).padStart(2,'0')+'. '+tracks[id]+'.mp3');
+  function importMusic(report) {
+    const picker=document.createElement('input');
+    picker.type='file';
+    picker.multiple=true;
+    picker.accept='.mp3,audio/mpeg';
+    picker.onchange=async()=>{
+      let saved=0;
+      try {
+        const cache=await caches.open(library);
+        for (const file of picker.files) {
+          const match=/^(0[1-9]|10)[. _-].*[.]mp3$/i.exec(file.name);
+          if (!match || !file.size) continue;
+          await cache.put(url(Number(match[1])),new Response(file,{headers:{'Content-Type':'audio/mpeg'}}));
+          saved++;
+        }
+        if (!saved) return report('Choose MP3 files starting with 01 to 10, e.g. 02. Stage Select.mp3.');
+        enabled=true;
+        storage.setItem(key,'on');
+        stop();
+        failed=null;
+        sync();
+        report('Saved '+saved+' track(s) locally. Remastered Music is on.');
+      } catch {
+        report('Could not finish importing. Check available storage. Saved tracks: '+saved);
+      }
+    };
+    picker.click();
+  }
   function cue(phase,course) {
     if (phase>=4 && phase<=15) return 1;
     if (phase===17 || phase===18) return 2;
@@ -33,8 +63,8 @@
     const entry=current={id,audio,host};
     const controller=request=new AbortController();
     try {
-      const name=String(id).padStart(2,'0')+'. '+tracks[id]+'.mp3';
-      const response=await fetch('/ap/music/'+encodeURIComponent(name),{signal:controller.signal});
+      const local=await window.caches?.match(url(id),{cacheName:library}).catch(()=>null);
+      const response=local || await fetch(url(id),{signal:controller.signal});
       if (!response.ok) throw Error('Track unavailable');
       const data=await response.arrayBuffer();
       if (current!==entry) return;
@@ -75,6 +105,7 @@
     if (id && !current && !failed) void play(id,audio,host);
   }
   window.ScudRedux.music={
+    importMusic,
     get enabled(){return enabled;},
     toggle(){enabled=!enabled;storage.setItem(key,enabled?'on':'off');sync();}
   };

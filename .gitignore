@@ -26,3 +26,6 @@ client/android/build/
 client/android/app/build/
 client/android/app/src/main/assets/
 client/android/dist/
+
+# Personal soundtracks
+/client/src/overlay/music/
