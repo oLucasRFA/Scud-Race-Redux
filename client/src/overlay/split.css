@@ -57,7 +57,7 @@
 .sp-seat .sp-rows [aria-current=true] {color:#051739;background:var(--gold);box-shadow:inset 0 0 0 1px #fff6a0,0 .15em #ad4b09}
 .sp-seat.ready .sp-rows [aria-current=true] {background:linear-gradient(#a4ffbd,#23dc9c);box-shadow:none}
 .sp-seat.studio .sp-rows {width:55%;gap:.68cqh;font-size:clamp(8px,min(2.45cqw,4.25cqh),23px)}
-.sp-seat.studio button {height:8cqh;padding:0 .52em}
+.sp-seat.studio button {height:7cqh;padding:0 .52em}
 .sp-seat.studio i {padding:0 .1em}
 .sp-bay {position:relative;width:40%;display:grid;place-items:center;background:radial-gradient(ellipse at center,#3c699b9c,transparent 75%)}
 .sp-bay canvas {position:absolute;width:100%;height:100%}

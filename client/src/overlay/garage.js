@@ -104,18 +104,34 @@
 
     activeModel = model;
     if (!paintEnabled()) return;
-    return tint(scene, model, showroom, targets[model], paintColors[model].finish);
+    const body = targets[model].glass !== null && model>=2 && u[32]>=8
+      ? new Uint32Array(heap.buffer,u[33],u[32]*20) : null;
+    return tint(scene, model, showroom, targets[model], paintColors[model].finish, body);
   }
-  function tint(scene, model, showroom, {primary, secondary, glass=null}, finish) {
+  function tint(scene, model, showroom, {primary, secondary, glass=null}, finish, body=null) {
     if (primary === null && secondary === null && glass === null) return;
     const primaryFlag = Paint.panelFlags(model, Paint.PRIMARY, finish);
     const secondaryFlag = Paint.panelFlags(model, Paint.SECONDARY, finish);
     const windowMap=(showroom ? Paint.SHOWROOM_BASES[model] : Paint.RACE_BASE)+0x100;
+    // The F40 and F1 use window glass on their front lamp covers too.
+    // Compare longitudinal position in the local frame, independent of camera.
+    const base = body && glass!==null && model>=2 ? Paint.vehicleBase(body,model) : -1;
+    const transform = base<0 ? null : new Float32Array(body.buffer,body.byteOffset+base*4,12);
+    const points = transform && new Float32Array(scene.buffer,scene.byteOffset,scene.length);
     let copy;
     for (let i = 0; i < scene.length; i += 60) {
       const role = Paint.panelRole(model, showroom, scene[i + 9], scene[i + 10], scene[i + 8]);
       const windowPane=glass!==null && scene[i+9]===windowMap && (scene[i+8]>>>24)<255 && (scene[i+10]&0x800001)===1;
       if (!role && !windowPane) continue;
+      if (windowPane && model>=2) {
+        if (model===2 && (scene[i+8]>>>24)===0x68) continue;
+        if (model===3) {
+          if (!transform) continue;
+          const z=(points[i]-transform[9])*transform[6]+(points[i+1]-transform[10])*transform[7]+
+            (points[i+2]-transform[11])*transform[8];
+          if (z < -1.28) continue;
+        }
+      }
       const target = windowPane ? glass : role === Paint.PRIMARY ? primary : secondary;
       if (target === null) continue; // zero is a valid target (black)
       if (!copy) {

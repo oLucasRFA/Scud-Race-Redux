@@ -63,6 +63,8 @@ console.log('Redux profiles: legacy preferences, unique names, isolated settings
 storage.setItem('scudap.lastConnection','private server');
 storage.setItem('scudredux.avatar.v1',JSON.stringify({badge:'Bolt',color:'#123456'}));
 storage.setItem('scudap.gtPreset.1.5','paint-code');
+storage.setItem('scudap.paint.1.glass','#336699');
+storage.setItem('scudap.paint.1.decal6','#abcdef');
 const backup=JSON.parse(JSON.stringify(first.exportDriver()));
 assert(!JSON.stringify(backup).includes('private server'));
 assert(!Object.keys(backup.values).some(k=>k.includes('seed') || k.includes('profiles.v1')));
@@ -78,6 +80,8 @@ assert.equal(restored.name,'Lucas (2)');
 assert.equal(first.current().name,'Lucas');
 assert.deepEqual(first.stats(restored.id),first.stats());
 assert.equal(first.storageFor(restored.id).getItem('scudap.gtPreset.1.5'),'paint-code');
+assert.equal(first.storageFor(restored.id).getItem('scudap.paint.1.glass'),'#336699');
+assert.equal(first.storageFor(restored.id).getItem('scudap.paint.1.decal6'),'#abcdef');
 assert.deepEqual(first.progress('grand-prix',restored.id),{round:1});
 assert.deepEqual(JSON.parse(first.storageFor(restored.id).getItem('scudredux.avatar.v1')).badge,'Bolt');
 assert.deepEqual(first.exportDriver(),backup);

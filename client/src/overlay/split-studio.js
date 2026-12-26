@@ -42,6 +42,7 @@
     const resize=new ResizeObserver(()=>{dirty=true;});
     resize.observe(canvas);
     function rotate(d){angle+=d*.25;dirty=true;}
+    let details=false, logo=0;
     function rows() {
       const draft=drafts[s.car],car=g.cars[s.car];
       const color=(name,key)=>[name,draft[key]?.toUpperCase()||'Stock',d=>{
@@ -51,8 +52,15 @@
       },draft[key]||car[key]];
       bay.lastChild.style.background='linear-gradient(110deg,'+(draft.primary||car.primary)+' 55%,'+
         (draft.secondary||car.secondary)+' 55% 84%,'+(draft.rims||car.rims)+' 84%)';
+      const decals=window.ScudAPPaint.decals[s.car];
+      if (details) return [
+        color('Windows','glass'),color('Ink','ink'),color('Plate','paper'),
+        ['Decal',decals[logo][0],d=>{logo=split.cycle(logo,d,decals.length);}],
+        color('Decal tint','decal'+logo),
+        ['Back to design',null,()=>{details=false;s.row=6;}]
+      ];
       return [
-        ['GT',car.name,d=>{s.car=split.cycle(s.car,d,4);dirty=true;}],
+        ['GT',car.name,d=>{s.car=split.cycle(s.car,d,4);logo=0;dirty=true;}],
         color('Body','primary'),color('Accent','secondary'),color('Rims','rims'),
         ['Finish',draft.finish,d=>{draft.finish=finishes[split.cycle(finishes.indexOf(draft.finish),d,3)];dirty=true;}],
         ['Number',draft.number||'Stock',d=>{
@@ -60,6 +68,7 @@
           draft.number=n?String(n-1).padStart(2,'0'):'';
           dirty=true;
         }],
+        ['Glass & decals',null,()=>{details=true;s.row=0;}],
         ['Apply & return',null,()=>{
           for(const [i,draft] of drafts.entries()) {
             if(JSON.stringify(draft)!==JSON.stringify(g.design(i))&&!g.commit(i,draft)) throw Error('Invalid paint');

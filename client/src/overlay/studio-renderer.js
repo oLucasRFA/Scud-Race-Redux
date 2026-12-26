@@ -268,7 +268,7 @@
         primary:design.primary ? paint.encodeTarget(0,design.primary) : null,
         secondary:design.secondary ? paint.encodeTarget(0,design.secondary) : null
       };
-      vertices.set(garage.tint(pose.cpu,id,true,targets,design.finish) || pose.cpu);
+      vertices.set(garage.tint(pose.cpu,id,true,targets,design.finish,pose.instances) || pose.cpu);
       transforms.set(garage.style(pose.instances,0,design,id));
       // The projection stays fixed. Orbit about the midpoint between axles,
       // rather than recentering the silhouette as polygons enter/leave view.

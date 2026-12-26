@@ -398,6 +398,21 @@ for (const showroom of [true,false]) {
   pane[8]=0x80ffffff; pane[9]=Paint.SHOWROOM_BASES[2]+256; pane[10]=0x700531;
   const target={primary:null,secondary:null,glass:Paint.encodeTarget(0,custom.glass)};
   assert.equal(garage.tint(pane,2,true,target)[19],target.glass);
+  pane[8]=0x68ffffff;
+  assert(!garage.tint(pane,2,true,target),'Ferrari headlamp lens');
+  const body=new Uint32Array(160), t=new Float32Array(body.buffer);
+  t[0]=t[4]=t[8]=1; body[96]=42;
+  for (let i=0;i<4;i++) {
+    t[89+i*20]=i%2?.72:-.72;
+    t[91+i*20]=i<2?-1.14:1.59;
+  }
+  pane[9]=Paint.SHOWROOM_BASES[3]+256;
+  const coords=new Float32Array(pane.buffer);
+  coords[2]=-1.6;
+  assert(!garage.tint(pane,3,true,target,'standard',body),'McLaren headlamp lens');
+  coords[2]=-.6;
+  assert.equal(garage.tint(pane,3,true,target,'standard',body)[19],target.glass);
+  pane[9]=Paint.SHOWROOM_BASES[2]+256;
   pane[8]=0xffffffff;
   assert(!garage.tint(pane,2,true,target));
 }
