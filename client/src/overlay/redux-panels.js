@@ -436,14 +436,6 @@
         settings('mute','Mute sound','Silence all audio without changing your mix.',sound,
           ()=>sound.getAttribute('aria-pressed')==='true'?'On':'Off',()=>sound.click()),
         slider('volumeIntensity','Game volume','Arcade music, engines and effects.'),
-        {id:'remasteredMusic',icon:'sound',label:'Remastered Music',
-          value:()=>shell.music.enabled?'On':'Off',adjust:()=>shell.music.toggle(),
-          tip:'Play numbered tracks from Music or imported MP3s. Missing tracks use arcade audio.'},
-        {id:'importMusic',icon:'sound',label:'Import MP3s',
-          tip:'Select local tracks numbered 01 to 10. Missing tracks use arcade audio.',
-          run:()=>shell.music.importMusic(message=>{
-            if (rows[cursor]?.id==='importMusic') { update(); $('#pitTip').textContent=message; }
-          })},
         slider('uiVolumeIntensity','Interface volume','Menu music, effects, lobby chat and ready signals.'),
         {id:'preview',label:'Test sound',icon:'play',tip:'Play a sample at the current interface volume.',run:()=>element('previewUISound').click()}
       ]],
@@ -522,7 +514,7 @@
         status:()=>amount(...keys),run:()=>refreshStorage()});
       storageRows=[
         usageRow('Profiles & databases','driver',()=>usage?'Profiles '+amount('Profiles')+' · Garage '+amount('Garage')+' · Local databases '+amount('Databases'):'Measuring…','Profiles','Garage','Databases'),
-        usageRow('Replays & media','car',()=>usage?'Replays '+amount('Replays')+' · Music '+amount('Music')+' · ROM '+amount('ROM'):'Measuring…','Replays','Music','ROM'),
+        usageRow('Replays & ROM','car',()=>usage?'Replays '+amount('Replays')+' · ROM '+amount('ROM'):'Measuring…','Replays','ROM'),
         usageRow('Settings & logs','tune','Includes Archipelago mappings. Select any size to refresh.','Settings','Logs','Archipelago'),
         {id:'clearCaches',label:'Clear caches',icon:'tune',disabled:()=>storageBusy||!usage,
           status:()=>usage?.pending?'Cancel cleanup':amount('Cache'),run:()=>refreshStorage('schedule'),

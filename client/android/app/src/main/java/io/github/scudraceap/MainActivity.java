@@ -107,21 +107,8 @@ public final class MainActivity extends Activity {
     }
 
     private void createWebView() {
-        java.io.File[] media = getExternalMediaDirs();
-        java.io.File music = media.length == 0 || media[0] == null ? null : new java.io.File(media[0], "Music");
-        if (music != null) music.mkdirs();
         WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
             .setDomain(ASSET_HOST)
-            .addPathHandler("/ap/music/", name -> {
-                if (music == null || !name.matches("(?i)(0[1-9]|10)[.] [a-z ]+[.]mp3")) return null;
-                java.io.File track = new java.io.File(music, name);
-                try {
-                    if (!track.isFile() || track.length() == 0 || !track.getCanonicalFile().equals(track.getAbsoluteFile())) return null;
-                    return new WebResourceResponse("audio/mpeg", null, new java.io.FileInputStream(track));
-                } catch (java.io.IOException | SecurityException unavailable) {
-                    return null;
-                }
-            })
             .addPathHandler("/", new WebViewAssetLoader.AssetsPathHandler(getApplicationContext()))
             .build();
         configureServiceWorkerLoader(assetLoader);

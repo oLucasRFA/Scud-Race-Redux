@@ -88,7 +88,7 @@ driver under **Local profiles** when ready. Export again to capture later change
 
 **Open local data folder** opens the organized Scud Race Redux folder. The JSON files
 are portable snapshots. Live profiles remain in Local Storage. The export
-excludes the ROM, cabinet memory, replays, music files, caches and Archipelago
+excludes the ROM, cabinet memory, replays, caches and Archipelago
 connection and seed data.
 
 ### Storage on Windows
@@ -104,10 +104,9 @@ Check the copies before retiring any old folders. Usage excludes old copies.
   To restore one, use **Open backups** to locate it, then **Driver → Import
   profile** to load the JSON as a new driver. **Garage** and **Settings**
   contain generated copies for reference. Editing them does not change the game.
-- **Replays** holds new recordings. **ROM** and **Music** are optional folders
-  for keeping source files. Use the normal import controls to load them.
-  Imported media remains in the browser databases counted under **Profiles &
-  databases**. Keep those databases intact.
+- **Replays** holds new recordings. **ROM** is an optional folder for your source ZIP.
+  The game keeps the imported ROM in the local databases counted under
+  **Profiles & databases**. Keep those databases intact.
 - **Clear caches** asks for confirmation and schedules cleanup for the next
   launch. Select it again before quitting to cancel. Only generated web, code
   and graphics caches are cleared. They rebuild as you play. See **Logs** for
@@ -671,11 +670,3 @@ by course, direction, vehicle, gearbox and lap count. Equal times share
 a rank. The gap is relative to the leader. Best lap can come from another
 race in that class. The comparison uses the existing synchronized history
 and refreshes every 30 seconds while Stats is visible. It awards no checks.
-
-## Remastered music
-
-Use **Options → Sound → Import MP3s** to choose your own tracks. Successful imports enable **Remastered Music**. Files stay on your device. Import a track again to replace it. Turn the option off to restore arcade music. Missing or unreadable tracks use the original sound.
-
-Start each filename with the two-digit number and a separator, for example `02. Stage Select.mp3`.
-
-01 Attract Mode · 02 Stage Select · 03 Beginner Day · 04 Beginner Night · 05 Medium · 06 Expert · 07 Super Beginner · 08 Goal · 09 Name Entry · 10 Ending

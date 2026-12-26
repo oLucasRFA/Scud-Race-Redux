@@ -2,7 +2,7 @@
 const fs=require('node:fs/promises');
 const path=require('node:path');
 const {randomUUID,createHash}=require('node:crypto');
-const folders=['Profiles','Replays','Music','Garage','ROM','Settings','Archipelago','Logs','Cache'];
+const folders=['Profiles','Replays','Garage','ROM','Settings','Archipelago','Logs','Cache'];
 const caches=['Code Cache','Cache','GPUCache','DawnWebGPUCache','DawnGraphiteCache','ShaderCache','GrShaderCache'];
 const exists=async file=>fs.lstat(file).catch(e=>{if(e.code!=='ENOENT') throw e;return null;});
 async function directory(dir) {

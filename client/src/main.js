@@ -9,7 +9,7 @@
  *  2. Sends the COOP/COEP headers the game needs (SharedArrayBuffer +
  *     WebAssembly threads). With them, the game's coi-register.js sees a
  *     cross-origin isolated page and never installs its service worker.
- *  3. Injects <script src="/ap/redux-profiles.js"></script><script src="/ap/redux-race.js"></script><script src="/ap/redux.js"></script><script src="/ap/remastered.js"></script><script src="/ap/ap-inject.js"> at the top of index.html's
+ *  3. Injects <script src="/ap/redux-profiles.js"></script><script src="/ap/redux-race.js"></script><script src="/ap/redux.js"></script><script src="/ap/ap-inject.js"> at the top of index.html's
  *     <head>. Nothing else of the game is modified: the overlay observes the
  *     engine worker's messages and reads its shared memory from the page.
  *  4. Opens a Chromium window (BrowserWindow) pointing at that server.
@@ -260,7 +260,7 @@ function serveFile(req, res, filePath) {
     if (filePath.startsWith(GAME_DIR) && ext === '.html') {
       const html = readPreparedFile(filePath, st, value => {
         let injected = require('./menu-patch').patchReduxRaceHtml(require('./menu-patch').patchBuildVersionHtml(value, app.getVersion()));
-        const tag = `<script src="/ap/redux-profiles.js"></script><script src="/ap/redux-race.js"></script><script src="/ap/redux.js"></script><script src="/ap/remastered.js"></script><script src="/ap/redux-menu.js"></script><script src="/ap/redux-panels.js"></script><script src="/ap/split-lobby.js"></script><script src="/ap/split-studio.js"></script><script src="/ap/split-race.js"></script><script src="/ap/split-ui.js"></script><script src="/ap/replay-format.js"></script><script src="/ap/replay-storage.js"></script><script src="/ap/replay-cache.js"></script><script src="/ap/replay-frames.js"></script><script src="/ap/replay-camera.js"></script><script src="/ap/redux-replays.js"></script><script src="/ap/replay-library.js"></script><script src="/ap/ghost-track.js"></script><script src="/ap/ghost-renderer.js"></script><script src="/ap/ghost-battle.js"></script><script src="/ap/ghost-ui.js"></script><script src="/ap/ap-inject.js" data-client-version="${app.getVersion()}"></script><link rel="stylesheet" href="/ap/menu.css"><style id="scudap-build-version-style">#buildVersion time{display:none!important}</style><script defer src="/ap/motion.js"></script>`;
+        const tag = `<script src="/ap/redux-profiles.js"></script><script src="/ap/redux-race.js"></script><script src="/ap/redux.js"></script><script src="/ap/redux-menu.js"></script><script src="/ap/redux-panels.js"></script><script src="/ap/split-lobby.js"></script><script src="/ap/split-studio.js"></script><script src="/ap/split-race.js"></script><script src="/ap/split-ui.js"></script><script src="/ap/replay-format.js"></script><script src="/ap/replay-storage.js"></script><script src="/ap/replay-cache.js"></script><script src="/ap/replay-frames.js"></script><script src="/ap/replay-camera.js"></script><script src="/ap/redux-replays.js"></script><script src="/ap/replay-library.js"></script><script src="/ap/ghost-track.js"></script><script src="/ap/ghost-renderer.js"></script><script src="/ap/ghost-battle.js"></script><script src="/ap/ghost-ui.js"></script><script src="/ap/ap-inject.js" data-client-version="${app.getVersion()}"></script><link rel="stylesheet" href="/ap/menu.css"><style id="scudap-build-version-style">#buildVersion time{display:none!important}</style><script defer src="/ap/motion.js"></script>`;
         injected = /<head[^>]*>/i.test(injected)
           ? injected.replace(/<head[^>]*>/i, (m) => `${m}\n${tag}`)
           : tag + injected;
@@ -377,21 +377,9 @@ function startServer() {
           return serveFile(req, res, path.join(__dirname, 'icon.png'));
         }
 
-        if (p.startsWith('/ap/music/')) {
-          const name = decodeURIComponent(p.slice('/ap/music/'.length));
-          if (!/^(0[1-9]|10)[.] [a-z ]+[.]mp3$/i.test(name)) return send(res,404,'Unknown track');
-          const portable = process.env.PORTABLE_EXECUTABLE_DIR;
-          const folders = [portable && path.join(portable,'Music'), dataReady && localData.at('Music')];
-          for (const dir of folders) {
-            if (!dir) continue;
-            const track = path.join(dir,name);
-            const info = fs.lstatSync(track,{throwIfNoEntry:false});
-            if (info?.isFile() && info.size) return serveFile(req,res,track);
-          }
-        }
-
         if (p.startsWith('/ap/')) {
           const f = safeJoin(OVERLAY_DIR, p.slice(4));
+          if (f && path.relative(OVERLAY_DIR, f).split(path.sep)[0].toLowerCase() === 'music') return send(res, 404, 'Not found');
           return f ? serveFile(req, res, f) : send(res, 403, 'Forbidden');
         }
 
