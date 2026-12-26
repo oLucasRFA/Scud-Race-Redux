@@ -64,11 +64,19 @@
   }
   shell.showTitle = showTitle;
   function startMenu(device) {
-    if (shell.phase!=='title') return;
-    shell.arcade?.menuSound?.('confirm');
+    if (shell.phase!=='title' || prompt.disabled) return;
+    clearTimeout(idle);
+    prompt.disabled = true;
+    shell.arcade?.menuSound?.('course');
+    const pulse = motion.matches ? null : prompt.animate(
+      [{opacity:1},{opacity:0},{opacity:1}], {duration:150, iterations:3, easing:'steps(1,end)'});
     index = 0;
     hints(device);
-    shell.openMenu();
+    setTimeout(()=>{
+      pulse?.cancel();
+      prompt.disabled = false;
+      if (shell.phase==='title') shell.openMenu();
+    }, pulse ? 450 : 0);
   }
   function pollTitle() {
     if (shell.phase!=='title') return;

@@ -1,6 +1,49 @@
 'use strict';
 const { hasCoinPrompt } = require('./attract-prompt');
 const { createCardMask } = require('./card-paint');
+// Read only the SCSP bank from a verified standard ZIP. No ROM data is bundled.
+async function courseChime(file) {
+  const view = async (offset, size) => new DataView(await file.slice(offset, offset + size).arrayBuffer());
+  const tail = await view(Math.max(0, file.size - 65557), 65557);
+  let end = tail.byteLength - 22;
+  while (end >= 0 && tail.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) return;
+  const size = tail.getUint32(end + 12, true);
+  if (size > 4194304) return;
+  const entries = await view(tail.getUint32(end + 16, true), size);
+  for (let i = 0; i + 46 <= size;) {
+    if (entries.getUint32(i, true) !== 0x02014b50) return;
+    const u16 = n => entries.getUint16(i + n, true);
+    const u32 = n => entries.getUint32(i + n, true);
+    if (u32(16) === 0x66d1e31f && u32(24) === 4194304) {
+      const local = u32(42), header = await view(local, 30);
+      const start = local + 30 + header.getUint16(26, true) + header.getUint16(28, true);
+      let stream = file.slice(start, start + u32(20)).stream();
+      if (u16(10) === 8) stream = stream.pipeThrough(new DecompressionStream('deflate-raw'));
+      else if (u16(10) !== 0) return;
+      // The two 22.05 kHz signed PCM channels are adjacent, with swapped word bytes.
+      const offset = 5807446 - 4194304, frames = 37486;
+      const bytes = new Int8Array(offset + 2 * frames);
+      const reader = stream.getReader();
+      try {
+        for (let pos = 0; pos < bytes.length;) {
+          const {done, value} = await reader.read();
+          if (done) return;
+          bytes.set(value.subarray(0, bytes.length - pos), pos);
+          pos += value.length;
+        }
+      } finally { await reader.cancel(); }
+      const buffer = new AudioBuffer({numberOfChannels:2, length:frames, sampleRate:22050});
+      for (let channel = 0; channel < 2; channel++) {
+        const samples = buffer.getChannelData(channel);
+        for (let j = 0; j < frames; j++) samples[j] = bytes[(offset + channel * frames + j) ^ 1] / 128;
+      }
+      return buffer;
+    }
+    i += 46 + u16(28) + u16(30) + u16(32);
+  }
+}
+
 // Adapt only the pinned host modules. Keep the fetched game tree disposable.
 function patch(file, source) {
   function replace(needle, replacement, required = true) {
@@ -19,6 +62,8 @@ function patch(file, source) {
     source = source.replace(/\r\n?/g, '\n'); // Windows checkouts also use the pinned hooks.
     // The UI and the arcade have separate outputs. Never restore cabinet
     // sound just because a menu changed a preference or restarted the ROM.
+    replace("romLoaded('ROM verified.');", `window.ScudRedux.courseChime = (${courseChime.toString()})(file).catch(() => null);
+  romLoaded('ROM verified.');`);
     replace('audio.setVolume(settings.volume);', 'syncCabinetVolume();');
     replace('function syncSettings() {', `function syncCabinetVolume() {
   const phase = window.ScudRedux.phase;
@@ -192,7 +237,7 @@ function applyDisplay() {`);
             if (!ctx || audio.muted || !settings.uiVolume || (key === last && now - at < 40)) return;
             last = key;
             at = now;
-            const buffer = await load(key, ctx);
+            const buffer = key === 'course' ? (await window.ScudRedux.courseChime || await load('confirm', ctx)) : await load(key, ctx);
             if (!buffer || ctx !== audio.context || audio.muted || !settings.uiVolume || ctx.state !== 'running') return;
             const sound = ctx.createBufferSource();
             sound.buffer = buffer;
