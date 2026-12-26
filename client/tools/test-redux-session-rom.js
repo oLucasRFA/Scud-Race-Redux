@@ -57,6 +57,8 @@ async function run() {
     await phase('title');
     await page.keyboard.press('Enter');
     await phase('menu');
+    const cabinetVolume=()=>page.evaluate(()=>__scud.audio.volume);
+    assert.equal(await cabinetVolume(),0);
     const current=page.locator('#menu .row[aria-current=true]');
     assert.equal(await current.getAttribute('aria-label'),'Single Player');
     await page.keyboard.press('ArrowLeft');
@@ -82,6 +84,7 @@ async function run() {
     await tap('[data-category=sound]');
     await tap(item('volumeIntensity')+' [data-step="-1"]');
     assert.equal(await page.locator('#volumeIntensity').inputValue(),'95');
+    assert.equal(await cabinetVolume(),0);
     await tap('[data-category=pad]');
     await tap(item('input'));
     await page.getByText('Edit on game screen',{exact:true}).tap();
@@ -142,6 +145,7 @@ async function run() {
     await tap(item('quit'));
     await phase('menu');
     assert.equal(await page.locator('#volumeIntensity').inputValue(),'95');
+    assert.equal(await cabinetVolume(),0);
     const replays=await page.evaluate(()=>ScudReplayStorage.list());
     assert.equal(replays.items.length,1);
     assert.equal(replays.items[0].result,'retired');

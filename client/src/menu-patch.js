@@ -17,6 +17,17 @@ function patch(file, source) {
   }
   if (file === 'main.js') {
     source = source.replace(/\r\n?/g, '\n'); // Windows checkouts also use the pinned hooks.
+    // The UI and the arcade have separate outputs. Never restore cabinet
+    // sound just because a menu changed a preference or restarted the ROM.
+    replace('audio.setVolume(settings.volume);', 'syncCabinetVolume();');
+    replace('function syncSettings() {', `function syncCabinetVolume() {
+  const phase = window.ScudRedux.phase;
+  const audible = phase === 'play' || phase === 'attract' || phase === 'watch' ||
+    (phase === 'setup' && sessionKind === 'link');
+  audio.setVolume(audible ? settings.volume : 0);
+}
+function syncSettings() {`);
+    replace("sessionKind = 'link';", "sessionKind = 'link'; syncCabinetVolume();");
     replace("visible && !$('experimentalPanel').hidden", "visible && !$('wheelPanel').hidden");
     // Retain the port's motion radio values for profile compatibility.
     // Older Smooth profiles already ran at the display's refresh rate.
@@ -132,15 +143,16 @@ function applyDisplay() {`);
       pause: openMenu,
       raceRules: storedRace,
       launch: launchRedux,
-      finishWarmup: () => { host.reduxWarmup=false; audio.setVolume(settings.volume); },
-      sound: () => audio.setVolume(settings.volume),
+      finishWarmup: () => { host.reduxWarmup=false; },
+      syncCabinetVolume,
+      silence: () => audio.setVolume(0),
       error: e => showError('Could not start the arcade', 'Reload to retry.', errorText(e)),
       splitAudio: async () => {
         host.setPaused(true);
         controls.enabled=false;
         await window.ScudRedux.replays?.flush();
         try { await audio.start(); } catch {}
-        audio.setVolume(settings.volume);
+        if (window.ScudRedux.phase === 'split') audio.setVolume(settings.volume);
         return audio;
       },
       exitSplit: () => restartRedux({view:'redux-profile',mode:'local'}),

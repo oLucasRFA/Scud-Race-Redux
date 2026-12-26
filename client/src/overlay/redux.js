@@ -37,6 +37,7 @@
     get phase() { return phase; },
     set phase(next) {
       phase = next;
+      this.arcade?.syncCabinetVolume();
       document.documentElement.classList.toggle('redux-ap', this.apPanel);
       host.toggleAttribute('data-connection', this.apPanel && next === 'race');
       if (!this.apPanel) window.ScudAP?.ui?.toggle(false);
@@ -58,6 +59,7 @@
       choose.focus({preventScroll:true});
     },
     loading() {
+      this.arcade?.silence();
       host.hidden = load.hidden = false;
       choose.hidden = restore.hidden = true;
       notice.setAttribute('aria-label','Loading');
@@ -283,13 +285,12 @@
     host.hidden = true;
     prompt.hidden = true;
   }
-  function enterMenu(direct = false) {
+  function enterMenu() {
     if (shell.phase !== 'attract') return;
     shell.arcade.pause();
     leaveDemo();
     clearTimeout(demoTimeout);
-    if (direct===true) shell.openMenu();
-    else shell.showTitle();
+    shell.showTitle();
   }
   shell.replayDemo = () => {
     if (!shell.arcade.canResume()) return boot();
@@ -300,7 +301,6 @@
   let backToMenu = false;
   function reveal() {
     if (!shell.demoReady || !credits.hidden || phase !== 'boot') return;
-    shell.arcade.sound();
     // Give the first frame time to paint. A minimized window may suspend
     // animation callbacks even though the engine has reached the demo.
     let done = false;
@@ -309,8 +309,12 @@
       done = true;
       clearTimeout(fallback);
       if (phase !== 'boot') return;
-      showDemo();
-      if (backToMenu) enterMenu(true);
+      if (backToMenu) {
+        // Never enter an audible attract frame on the way back from a race.
+        shell.arcade.pause();
+        load.hidden = true;
+        shell.openMenu();
+      } else showDemo();
     }
     const fallback = setTimeout(unveil, 750);
     requestAnimationFrame(() => requestAnimationFrame(unveil));
