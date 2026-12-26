@@ -1,144 +1,152 @@
 # Scud Race Redux
 
-Acompanhamento das entregas • Branch `main` • Base inicial `a938839`
+Development roadmap • Branch `main` • Starting revision `a938839`
 
-## Última revisão
+Scud Race Redux aims to make the arcade game feel at home on a console. The cabinet runs in the background, and Archipelago is one of several ways to play. A driver should be able to start a race and return to the menu using only a controller. New cars and courses need stable identifiers so that adding content preserves saved championships, paint designs and older replays.
 
-| Estado | Área | Resultado ou próximo teste |
+## Latest review
+
+| Status | Area | Result or next test |
 | --- | --- | --- |
-| Implementado | Menu | Quebras fixas nos títulos, confirmação com dois flashes, logo e anel centralizados em conjunto. O reflexo azul do REDUX é aplicado na interface. |
-| Implementado | GT Studio | Giro lento ao abrir, pausa pelo botão, espaço ou X no Xbox e quadrado no PlayStation. Rotação manual contínua. Estilos da vitrine de perfis isolados. |
-| Em revisão | Pintura | Resumo da escolha e resultado por tempo esgotado conferidos com o Porsche na ROM. Testes automatizados cobrem os quatro modelos. Conferir a chegada por voltas na ROM. |
-| Implementado | Áudio | MoveMenu, ConfirmMenu e BackMenu usam o volume da interface e respeitam o modo mudo. Teste no Electron com ROM confirmou um disparo por ação no menu principal e áudio do gabinete em zero. Os três WAV foram verificados no pacote WebView do Android. |
-| Pendente | Identidade | Incorporar o reflexo azul ao PNG compartilhado com o README. |
-| Em revisão | Multiplayer | Repetir a validação com três e quatro pilotos, inclusive espectador e resultados individuais. Conferir Online e LAN entre duas máquinas. |
-| Pendente | Android | Testar em aparelho físico com ROM, toque, áudio e replays. |
-| Planejado | Grand Prix | Definir catálogo, regulamento, pontuação e progresso salvo. Novas pistas dependem de colisão e IA. |
+| Implemented | Menu | Titles keep their line breaks. Selections flash twice. The logo and loading ring are centered together. The interface adds a blue highlight to REDUX. |
+| Implemented | GT Studio | The car rotates slowly by default. Pause with the on-screen button, Space, Xbox X or PlayStation Square. Manual rotation is continuous. Profile showroom styles are isolated. |
+| Under review | Paint | The Porsche kept its paint on the selection summary and timeout results screen in ROM tests. Automated tests cover all four models. Verify a normal finish after the final lap. |
+| Implemented | Audio | MoveMenu, ConfirmMenu and BackMenu follow the interface volume and mute setting. An Electron test with the ROM confirmed one sound per main menu action with cabinet volume at zero. All three WAV files were verified in the Android WebView bundle. |
+| Pending | Branding | Add the blue highlight to the PNG shared with the README. |
+| Under review | Multiplayer | Repeat the three- and four-driver tests, including the spectator view and individual results. Test Online and LAN between two machines. |
+| Pending | Android | Test the ROM, touch controls, audio and replays on a physical device. |
+| Planned | Grand Prix | Define the course list, rules, scoring and saved progress. New courses require collision and AI support. |
 
-O objetivo é abrir o jogo como um título de corrida de console, com o arcade rodando por trás e o Archipelago como uma das formas de jogar. A primeira entrega deve permitir sair da abertura, iniciar uma corrida e voltar ao menu usando apenas o controle. O nome será **Scud Race Redux**. O catálogo deve permitir novos carros e pistas sem invalidar campeonatos salvos, pinturas ou replays antigos. Usar identificadores estáveis para veículos e pistas.
+## Startup and main menu
 
-## Abertura e menu implementados
+On first launch, **Choose ROM ZIP** opens the file picker. After verification, the client automatically restores the local ROM copy and the driver's NVRAM on subsequent launches. **Change ROM** lets the player replace the file or return to the previous copy. The app does not include a ROM.
 
-Na primeira execução, **Choose ROM ZIP** abre o seletor de arquivos. Depois da verificação, a cópia local da ROM e a NVRAM do piloto voltam automaticamente nas próximas aberturas. **Change ROM** permite substituir o arquivo ou voltar à cópia anterior. A ROM não faz parte do aplicativo.
+The cabinet starts behind skippable credits. Attract mode begins with the track already visible. Tap **Press Start** or press Enter, Space or controller Start to reach the title screen without spending a credit. The client hides the ROM's INSERT COIN(S) prompt during this phase. Press any button to open the carousel. Back or Esc returns to the title screen, where the attract mode timer runs.
 
-O gabinete inicializa por trás dos créditos, que podem ser pulados. A demonstração aparece com a pista já visível. **Press Start** aceita toque, Enter, Espaço ou Start do controle e abre o menu sem gastar créditos. Esc ou Voltar retorna à demonstração. O texto INSERT COIN(S) da ROM fica oculto nessa fase. Após 60 segundos de inatividade no menu principal sem conexão, a demonstração volta automaticamente.
+**Single Player** opens the five local race settings. **Multi Player** offers network and split-screen modes. **Archipelago** starts a separate session. **GT Studio** opens the garage and **Options** opens settings. **Replays** opens the local library. **Ghost Battle** accepts a completed Time Lap run or another driver's imported run. Grand Prix remains a preview and the final development milestone.
 
-**Single Player** abre as cinco regras da corrida local. **Multi Player** abre a seleção de modos de rede e tela dividida. **Archipelago** abre a conexão de uma sessão separada. **GT Studio** e **Options** abrem a garagem e as configurações. **Replays** abre a biblioteca local. **Ghost Battle** permite desafiar um Time Lap completo ou importar o de outro piloto. Grand Prix continua como prévia e permanece na última etapa do roadmap.
+## Local profiles
 
-## Perfis locais implementados
+Select the driver's name at the top right of the main menu, press P on the keyboard or Y on a controller, or open **Options → Driver → Local profiles**. Player 1 keeps the settings and garage from the previous installation. New profiles start empty and require unique names. Confirm **Switch** to restart the cabinet, restore the saved ROM and load the driver's preferences before the menu opens.
 
-Acesse o nome do piloto no canto superior direito do menu principal, pressione P no teclado ou Y no controle, ou use **Options → Driver → Local profiles**. O primeiro perfil, Player 1, conserva as configurações e a garagem da instalação anterior. Crie outros perfis com um nome único e alterne usando Switch (com confirmação). A troca reinicia o gabinete, restaura a ROM salva e carrega as preferências do piloto antes de disponibilizar o menu.
+Each profile stores the active paint and five presets per GT, video, audio, controls, gyroscope, HUD and race settings, NVRAM, race counts and personal records. The profile screen shows attempts, finishes, wins, podiums, laps, overtakes and available official times. Recent results are limited to 100 entries. Personal records are retained. Demonstrations and online multiplayer do not count toward local results. A timeout counts as an attempt without a record time. The local progress API can store future modes separately for each driver.
 
-Cada perfil tem pintura ativa e cinco presets por GT, opções de vídeo, áudio, controles, giroscópio, HUD, configurações de corrida, NVRAM própria, contadores de corridas e recordes pessoais. A tela de perfis mostra tentativas, chegadas, vitórias, pódios, voltas, ultrapassagens e tempos oficiais disponíveis. Resultados recentes ficam limitados aos últimos 100 sem apagar recordes pessoais. A demonstração e o multiplayer online não somam aos resultados locais. Resultados incompletos por tempo esgotado contam como tentativa, sem tempo de recorde. Outros modos ainda serão implementados; a API de progresso local permite salvar seu estado por perfil e modo.
+Archipelago uses a separate cabinet and server connection. Single Player runs locally without Archipelago locks or checks. Changing modes or profiles closes any active connection. Reconnect manually when needed. Archipelago progress stays in the client's seed and slot storage. All profiles share the ROM file and memory map. Drivers can rename profiles and confirm deletion of an inactive, noninitial profile. The original profile is protected to preserve legacy data.
 
-Passe por Archipelago no menu para abrir um gabinete separado e conectar ao servidor. Single Player inicia um gabinete local, livre dos bloqueios e checks do Archipelago. Trocar o modo ou perfil encerra uma eventual conexão e exige reconectar manualmente quando necessário. O progresso de Archipelago existente continua separado no sistema de seed/slot do cliente. O arquivo da ROM e o mapa técnico da memória são compartilhados pela instalação. Perfis novos começam vazios; o primeiro preserva a instalação anterior. É possível renomear um perfil e excluir um perfil novo inativo com confirmação. A exclusão do perfil inicial está desabilitada para preservar os dados legados.
+The startup, attract mode and menu layouts may change as development continues.
 
-O layout de abertura, demonstração e menu é provisório e poderá mudar com as próximas etapas do Redux.
+## Single Player race rules
 
-## Single Player: regras de corrida
+Choose Standard (Sprint), native Endurance or Time Lap. The client automatically holds Start during transmission confirmation for Time Lap. Grand Prix has a separate menu entry reserved for championships. Select a player number from 1 to 8, Secret Cars, course direction and Custom Paint. Turning off Custom Paint restores factory visuals while preserving the editable garage. Settings belong to the active profile.
 
-O novo formulário local oferece Standard (Sprint), Endurance nativo do gabinete e Time Lap (Start na confirmação de câmbio, automatizado). Grand Prix continua sendo a entrada reservada ao futuro campeonato Redux. Escolha o número de jogador de 1 a 8, Secret Cars, sentido e Custom Paint. Desligar Custom Paint desativa as intervenções gráficas sem apagar a garagem; o GT Studio permanece editável. Preferências ficam no perfil ativo. O número e o modo de jogo são aplicados ao EEPROM local por meio dos campos validados no TEST da ROM; o Archipelago e as salas ligadas não recebem essas novas regras. O modo Endurance segue as regras de duração da ROM (a prova Medium exibiu 40 voltas no teste). Comparações do mesmo GT com os números 1 e 8 em um gabinete single mostraram a mesma pintura de fábrica: os números foram configurados no EEPROM, mas as oito variações gráficas distintas ainda não foram validadas. Custom Paint continua disponível independentemente do número. Os recordes de Time Lap são separados dos de Standard, sem creditar vitórias e pódios fictícios. Tempos oficiais de provas com mais de seis voltas ainda precisam de mapeamento.
+The client writes the player number and game mode to local EEPROM using fields verified in the ROM's TEST menu. These rules do not apply to Archipelago or linked rooms. Endurance uses the ROM's race length. Medium showed 40 laps during testing.
 
-### Seleção do arcade e pausa
+The same GT with player numbers 1 and 8 displayed the same factory paint in a single cabinet. EEPROM values were set, but the eight distinct liveries remain unverified. Custom Paint works independently of player number. Time Lap records are separate from Standard and do not award wins or podiums. Official times for races longer than six laps still need mapping.
 
-**Start race** insere um crédito e aciona Start. O jogador escolhe circuito, carro e câmbio na ROM. Os campos antigos de seleção direta são ignorados ao carregar um perfil. **Secret cars** permite usar os carros secretos em Super Beginner ou em todas as pistas. Segure Start na seleção de carro. Super Beginner continua no sentido normal.
+### Arcade selection and pause
 
-Durante a seleção ou a prova, use Esc, o botão de menu do jogo ou Voltar no Android. Na pista, Start do controle também pausa. A pausa interrompe os campos da emulação e libera os comandos de direção. **Continue** retoma a sessão. **Options** mantém a pausa até mesmo ao editar os controles sobre a imagem da corrida. **Exit to Menu** abandona a prova e volta ao menu principal. A sessão em rede continua seguindo as regras do lobby.
+**Start race** inserts a credit and presses Start. Choose the course, car and transmission in the ROM. The client ignores legacy direct selection fields when loading profiles. **Secret Cars** can cover Super Beginner alone or every course. Hold Start during car selection. Super Beginner always runs in the forward direction.
 
-### Options e Android
+During selection or racing, pause with Esc, the in-game menu button or Android Back. Controller Start also pauses on track. Pausing stops emulation and releases driving inputs. **Continue** resumes play. **Options** keeps the game paused while editing controls over the race image. **Exit to Menu** abandons the race and returns to the main menu. Network sessions follow lobby rules.
 
-Escolha Graphics, Resolution, Sound, Controls ou Driver por toque, com Q e E ou pelos botões superiores do controle. As preferências usam o perfil atual. A troca de piloto fica disponível fora da pausa. O Android inicia em paisagem e permite os dois lados. Se uma janela forçada a retrato for detectada, o jogo local pausa e pede a rotação do aparelho. A ida para segundo plano também pausa a partida local.
+### Options and Android
 
-F9, o aviso de atalho, a HUD e o botão AP de toque ficam restritos à preparação e à partida do modo Archipelago.
+Use touch, Q and E or controller shoulder buttons to switch between Graphics, Resolution, Sound, Controls and Driver. Settings apply to the current profile. Switch drivers outside the pause menu. Android starts in landscape and supports either orientation. A forced portrait window pauses local play and asks the player to rotate the device. Backgrounding the app also pauses local play.
 
-## GT Studio implementado
+F9, its shortcut hint, the Archipelago HUD and the touch AP button are available only during Archipelago setup and play.
 
-O GT Studio tem uma tela própria no menu principal. A garagem abre os quatro GTs da ROM sem exigir uma corrida anterior. Ao destacar o GT Studio, o cliente antecipa a leitura dos modelos. O cache local prioriza o carro selecionado. Quando ainda é preciso aguardar, um anel azul e laranja indica a preparação. O modelo gira em torno do ponto médio entre os eixos, com projeção fixa e transição dos reflexos entre ângulos adjacentes. O direcional controla matiz, saturação e brilho. O analógico direito gira o carro. A edição inclui dois canais da carroceria, rodas, acabamento e número. É possível comparar com a pintura original, desfazer e refazer, manter cinco pinturas por veículo e perfil e importar códigos SRP1. O [guia do GT Studio](paint-customization.md) detalha os comandos.
+## GT Studio
 
-## Abertura e navegação
+The main menu opens a garage with all four GTs from the ROM, even before the first race. Highlighting GT Studio starts loading models. The local cache prioritizes the selected car. A blue and orange ring indicates any remaining wait.
 
-1. Sobre preto, mostrar em sequência os créditos do jogo original e da SEGA, do port e do Redux. Usar transições curtas, permitir pular e identificar o Redux como projeto de fãs. Conferir nomes e atribuições no [NOTICE do port](https://github.com/oLucasRFA/scudrace-plus-web/blob/8c0e87b9e846fc14cb1e6c2f6568bdc50120c925/NOTICE) antes da arte final.
-2. Preparar o motor enquanto os créditos aparecem. Na primeira execução, pedir a ROM antes da demonstração. Nas seguintes, recuperar a cópia local. Se ela estiver ausente ou inválida, oferecer nova seleção. Se o motor falhar, exibir o erro e permitir tentar de novo.
-3. Rodar o attract mode real em loop com **Press Start**. Consumir o comando até a soltura do botão. Abrir o menu sem inserir crédito, iniciar corrida, gravar replay ou gerar checks.
-4. Proposta para inatividade no menu principal: voltar à demonstração após 60 segundos e recuperar a opção anterior no próximo Start. Suspender o temporizador em submenus, importações, salas e sessões conectadas.
+The car rotates around the midpoint between the axles with fixed projection and smooth reflection changes between adjacent angles. The directional pad adjusts hue, saturation and brightness. The right stick rotates the car. Edit two body colors, wheels, finish and number. Compare against factory paint, undo and redo edits, save five designs per vehicle per profile and import SRP1 codes. See the [GT Studio guide](paint-customization.md) for controls.
 
-Usar os menus de Daytona USA de Dreamcast, PS3 e Xbox 360 como referência de ritmo e legibilidade. Criar arte e ícones próprios para Scud Race. O fundo do menu será um papel de parede estático. Usar provisoriamente a imagem enviada com os quatro GTs, escurecida e com uma camada laranja independente. Preservar a imagem original. A prévia experimenta a lista de nove modos à direita para manter o carro azul e laranja visível à esquerda. Usar faixas em gradiente azul e laranja no topo e no rodapé.
+## Startup and navigation design
 
-A opção em foco ganha destaque de cor e um ícone. Sua descrição curta surge do título, desce suavemente e ganha opacidade em cerca de 180 ms. Reservar espaço para duas linhas sem deslocar as outras opções. Ao navegar rapidamente, cancelar a animação anterior. Oferecer movimento reduzido.
+1. Show credits on black for the original game and SEGA, the port and Redux. Use short, skippable transitions and identify Redux as a fan project. Check names and attributions against the [port's NOTICE](https://github.com/oLucasRFA/scudrace-plus-web/blob/8c0e87b9e846fc14cb1e6c2f6568bdc50120c925/NOTICE) before finalizing the artwork.
+2. Prepare the engine during credits. Request the ROM before the first demonstration and restore the local copy on later launches. Offer the picker again for missing or invalid files. Show engine errors with a retry option.
+3. Loop the actual arcade demonstration with **Press Start**. Wait for button release before accepting another input. Opening the menu must never insert a credit, start a race, record a replay or generate checks.
+4. The original proposal called for a 60-second main menu timeout and restoring the previous selection on Start. The current design restricts the attract loop to the title screen. Keep it inactive in submenus, imports, rooms and connected sessions.
 
-O rodapé acompanha a última entrada intencional. Teclado usa setas, Enter e Esc. Controle usa direcional, confirmar e voltar com os símbolos do mapeamento ativo. Ignorar deriva analógica. No Android, oferecer alvos de toque e retorno visível. Em telas baixas, rolar a lista mantendo o foco, a descrição e o rodapé visíveis.
+Use the Dreamcast, PS3 and Xbox 360 Daytona USA menus as references for timing and legibility. Use original Scud Race artwork and icons. Preserve the supplied four-GT wallpaper, darken it with a separate orange overlay and use blue and orange gradient bars at the top and bottom. The early nine-mode list on the right kept the blue and orange car visible on the left. The current layout uses a carousel.
 
-## Menu principal
+Highlight the focused item with color and an icon. Fade its description in and slide it down from the title over about 180 ms. Leave room for two lines without shifting other items. Cancel previous animations during rapid navigation and support reduced motion.
 
-| Opção | Ícone sugerido | Texto ao selecionar |
-|---|---|---|
-| Single Player | Capacete | Choose the rules and start the arcade. |
-| Grand Prix | Taça | Choose a championship and race for the title. |
-| Multi Player | Dois carros | Race online, over a local network or in split screen. |
-| Replays | Filme | Watch your races or import a friend's replay. |
-| Ghost Battle | Carro em contorno | Chase a Time Lap ghost and beat its time. |
-| Archipelago | Ilhas conectadas | Connect to a multiworld and race for checks. |
-| GT Studio | Pistola de pintura | Design, save and share your liveries. |
-| Options | Engrenagem | Manage your profile, graphics, sound and controls. |
-| Exit | Porta | Save your settings and exit the game. |
+The footer should reflect the last intentional input. Show arrows, Enter and Esc for keyboards and the directional pad, confirm and back symbols for the active controller mapping. Ignore analog drift. Provide touch targets and a visible back control on Android. On short screens, scroll lists while keeping the selection, description and footer visible.
 
-Sinalizar as opções em desenvolvimento e manter todos os caminhos de configuração no Redux.
+## Main menu
 
-## Etapas e critérios de conclusão
+| Option | Proposed icon | Selection text |
+| --- | --- | --- |
+| Single Player | Helmet | Choose the rules and start the arcade. |
+| Grand Prix | Trophy | Choose a championship and race for the title. |
+| Multi Player | Two cars | Race online, over a local network or in split screen. |
+| Replays | Film | Watch your races or import a friend's replay. |
+| Ghost Battle | Car outline | Chase a Time Lap ghost and beat its time. |
+| Archipelago | Connected islands | Connect to a multiworld and race for checks. |
+| GT Studio | Spray gun | Design, save and share your liveries. |
+| Options | Gear | Manage your profile, graphics, sound and controls. |
+| Exit | Door | Save your settings and exit the game. |
 
-| Etapa | Entrega | Como validar |
-|---|---|---|
-| 1. Abertura e menu | Créditos, ROM, attract mode, Start, navegação, Options por perfil e Exit. Iniciar a corrida pelo Redux. | Abrir com e sem ROM salva, repetir dois ciclos da demonstração, segurar Start, trocar de dispositivo, correr e voltar ao mesmo item. |
-| 2. Single Player e GT Studio | Corrida local, seleção do arcade, pausa e garagem implementadas. A verificação das oito variações originais continua pendente. | Testar as pinturas de fábrica por número de jogador, carregar os cinco espaços por GT e conferir a corrida. |
-| 3. Archipelago | Conexão, preparação de corrida, progressão e retorno ao menu. | Testar com um slot restrito, desconectar, reconectar e confirmar que uma corrida livre não altera o progresso. |
-| 4. Replays | Gravação automática, biblioteca, reprodução, importação, exportação e exclusão implementadas. | Reabrir o aplicativo e reproduzir uma prova completa. Importar em outra instalação compatível e comparar voltas, tempo e resultado. |
-| 5. Ghost Battle | Seleção e importação de Time Lap, fantasma 3D, parciais e revanche implementados. | Comparar o fantasma ao replay de origem em pontos conhecidos e na chegada. Verificar que ele não interfere em posição, física ou checks. |
-| 6a. Split Screen | Layouts para 2–4 pilotos, múltiplos monitores, GT Studio individual, pausa sincronizada e resultados por perfil. Dois controles físicos e dois monitores validados no Windows. | Validar uma sessão prolongada com quatro controles físicos e medir a estabilidade do áudio e dos quadros no Windows e no Android. |
-| 6b. Online e LAN | Lobby privado e LAN no desktop implementados. | Validar uma corrida completa entre dois aparelhos. Teste com celular adiado. |
-| 7. Grand Prix | Planejado após a expansão do catálogo de pistas. Inclui campeonatos, calendários próprios, pontuação e classificação. | Completar dois calendários sem misturar progresso e retomar uma etapa sem duplicar pontos. |
+Mark features under development and keep all setup paths within Redux.
 
-### Corrida, perfil e pintura
+## Milestones and acceptance criteria
 
-- **Single Player** oferece Standard, Endurance e Time Lap. **Grand Prix** tem entrada própria no menu principal.
-- Reaproveitar **Secret Cars** em todas as pistas e **Reverse Tracks**. A base atual mantém Super Beginner no sentido normal. Mostrar a limitação até verificar a compatibilidade com a ROM.
-- Separar o nome do perfil, o número de jogador de 1 a 8 que determina a pintura original e o slot do Archipelago. Validar como a ROM seleciona essas pinturas e se a troca exige reiniciar o arcade.
-- **Custom Paint** desligado recupera a pintura do jogador sem apagar seu desenho. Ligado aplica a pintura ativa do GT escolhido. Manter as cores primária e secundária, rodas, acabamento, número, cinco pinturas por GT e código compartilhável. Verificar a correspondência entre miniatura, modelo 3D e corrida. Avaliar carros secretos separadamente.
-- **Options** reúne perfis, gráficos, resolução, áudio, controles e giroscópio. Acessibilidade e gerenciamento de armazenamento ficam para etapas futuras.
-- **Archipelago** reutiliza os controles de preparação de corrida e mantém conexão e desbloqueios próprios. Separar o progresso por sala, equipe e slot. Nenhuma corrida local ou do Grand Prix gera checks. Nenhuma corrida de Archipelago altera a campanha, pontos ou recordes locais. Um desbloqueio ou bloqueio em um modo não afeta o outro. Testar a troca de modo com o mesmo perfil e o retorno após desconexão.
+| Milestone | Deliverable | Validation |
+| --- | --- | --- |
+| 1. Startup and menu | Credits, ROM selection, attract mode, Start, navigation, per-profile Options and Exit. | Start with and without a saved ROM, run two demonstration cycles, hold Start, switch input devices, race and return to the same item. |
+| 2. Single Player and GT Studio | Local racing, arcade selection, pause and garage are implemented. Eight factory variants remain unverified. | Test factory paint by player number, load all five slots per GT and check the car in a race. |
+| 3. Archipelago | Connection, race setup, progression and return to the menu. | Test a restricted slot, disconnect, reconnect and verify that free play leaves progress unchanged. |
+| 4. Replays | Automatic recording, library, playback, import, export and deletion are implemented. | Restart the app and play a full race. Import it on another compatible installation and compare laps, time and result. |
+| 5. Ghost Battle | Time Lap selection and import, 3D ghost, splits and rematch are implemented. | Compare the ghost with the source replay at known points and the finish. Verify that it cannot affect position, physics or checks. |
+| 6a. Split Screen | Layouts for 2–4 drivers, multiple monitors, individual GT Studio, shared pause and per-profile results. Two physical controllers and two monitors verified on Windows. | Run an extended session with four physical controllers and measure audio and frame stability on Windows and Android. |
+| 6b. Online and LAN | Private lobby and desktop LAN implemented. | Complete a race between two devices. Phone testing was postponed. |
+| 7. Grand Prix | Planned after the course catalog expands. Includes championships, individual schedules, scoring and standings. | Complete two schedules with separate progress and resume a round without awarding points twice. |
 
-### Multiplayer Online
+### Racing, profiles and paint
 
-**Multi Player → Online** abre o lobby de salas privadas para dois a oito pilotos. Escolha o nome de piloto e use **Create Private Room** para receber solicitações ou **Join** para entrar por convite ou código. O anfitrião controla a admissão e as regras da prova. O painel reúne os lugares no grid, o estado de prontidão, os convites e o chat. Em telas compactas, use as abas **Room** e **Chat**. Voltar da entrada online retorna à seleção de modos.
+- **Single Player** offers Standard, Endurance and Time Lap. **Grand Prix** has its own main menu entry.
+- Reuse **Secret Cars** across all courses and support **Reverse Tracks**. Keep Super Beginner forward-only and display the restriction until ROM compatibility is verified.
+- Keep the profile name, cabinet player number (1–8) and Archipelago slot independent. Verify how the ROM selects factory paint and whether changing it requires restarting the cabinet.
+- **Custom Paint** switches between factory paint and the selected GT's active design without deleting it. Preserve both body colors, wheels, finish, number, five designs per GT and share codes. Compare the thumbnail, 3D model and race appearance. Evaluate secret cars separately.
+- **Options** covers profiles, graphics, resolution, audio, controls and gyroscope. Accessibility and storage management are future work.
+- **Archipelago** reuses race setup controls with its own connection and unlocks. Separate progress by room, team and slot. Local and Grand Prix races must never generate checks. Archipelago races must leave local campaigns, points and records unchanged. Locks and unlocks must stay within their mode. Test switching modes under one profile and returning after disconnection.
 
-O diretório público permanece desativado. O teste opcional `tools/test-redux-online.js` usa Playwright com os arquivos Android servidos em localhost e dados simulados. A validação com dois aparelhos conectados continua pendente.
+### Online multiplayer
 
-### Local Network no desktop
+**Multi Player → Online** opens the private room lobby for two to eight drivers. Choose a driver name and select **Create Private Room** to receive requests or **Join** to use an invitation or code. The host controls admission and race rules. The lobby shows grid slots, ready status, invitations and chat. Compact displays use **Room** and **Chat** tabs. Back returns to mode selection.
 
-Em **Multi Player → Local Network**, escolha **Create LAN Room**. No segundo PC, abra o mesmo modo e escolha a sala em **Nearby Rooms** ou digite o código. O anfitrião aprova a solicitação. Com todos prontos, use **Start Game**. A sala usa o grid, o chat e as regras do lobby Online.
+The public directory remains disabled. The optional `tools/test-redux-online.js` test uses Playwright, locally served Android assets and simulated data. Validation with two connected devices is pending.
 
-O anfitrião aceita uma sala por máquina. A descoberta envia consultas UDP na sub-rede e a conexão usa WebSocket direto na porta 47832 TCP. Ambos os protocolos usam a porta 47832 no anfitrião. A descoberta e a entrada por código exigem que o broadcast IPv4 alcance o anfitrião. Use a mesma rede privada de confiança, sem isolamento de clientes Wi-Fi. O tráfego local não é criptografado. Nenhum servidor externo é necessário para entrar ou jogar. A versão Android ainda não possui a integração de rede local.
+### Local Network on desktop
 
-Para validar, execute `node tools/test-lan.js` no diretório client. Com os arquivos Android atualizados servidos em localhost na porta 47814, Playwright e Chromium instalados, execute `node tools/test-lan-room.js`. O teste usa a implementação de rede desktop em dois contextos e bloqueia requisições HTTP externas. Para testar também a comunicação entre dois gabinetes com o motor ativo, acrescente o caminho do arquivo ZIP da sua ROM ao comando.
+Under **Multi Player → Local Network**, select **Create LAN Room**. On the second PC, open the same mode and select a room under **Nearby Rooms** or enter its code. The host approves the request. Once everyone is ready, select **Start Game**. LAN uses the Online lobby's grid, chat and rules.
 
-### Perfis locais e tela dividida
+Each host machine supports one room. Discovery sends UDP queries on the subnet. Connections use direct WebSockets over TCP. Both protocols use host port 47832. Discovery and joining by code require IPv4 broadcasts to reach the host. Use the same trusted private network with Wi-Fi client isolation disabled. Local traffic is unencrypted. Joining and racing require no external server. Android LAN integration is pending.
 
-Cada perfil possui garagem, cinco pinturas por GT, estatísticas, configurações, recordes pessoais e progresso próprios. Trocar de perfil deve restaurar tudo antes da próxima corrida. Validar com dois perfis que usam o mesmo carro com pinturas diferentes, inclusive após fechar o jogo. A progressão local pode evoluir independentemente do Archipelago. O GT Studio continua livre.
+Run `node tools/test-lan.js` from `client`. With updated Android assets served on localhost port 47814 and Playwright and Chromium installed, run `node tools/test-lan-room.js`. The test runs desktop networking in two contexts and blocks external HTTP requests. Append the path to your ROM ZIP to test communication between two running cabinets.
 
-**Multi Player → Split Screen** aceita de dois a quatro participantes. Cada controle entra com Start. Um teclado também pode entrar com Enter. P1 define a divisão vertical ou horizontal para dois, o destaque de qualquer piloto ou a grade com Live TV para três, ou a grade igual para quatro. Live TV alterna as câmeras dos três participantes. No desktop, a opção de uma janela por piloto aparece quando há monitores estendidos suficientes.
+### Local profiles and split screen
 
-Cada participante confirma um perfil exclusivo ou convidado, configura Use GT Studio e pode editar as quatro pinturas na própria área. Voltar cancela a preparação de todos. Todos em Ready iniciam gabinetes ligados localmente em sincronia, com áudio de P1. Durante a corrida, o Start de qualquer controle ou Esc pausa todos os gabinetes. O menu oferece retomar ou confirmar a saída do grupo. Segurar Back ou Esc encerra a sessão. Gravação de replays simultâneos e remapeamento individual de controles ficam pendentes.
+Each profile has its own garage, five designs per GT, statistics, settings, records and progress. Switching profiles should restore everything before the next race. Test two profiles using different designs on the same car, including after restarting the game. Local progression can evolve independently of Archipelago. GT Studio remains unrestricted.
 
-Testes locais com ROM e controles simulados chegaram à corrida com dois, três e quatro gabinetes. No Windows, uma corrida com dois controles físicos e dois monitores estendidos confirmou imagem independente e áudio de P1, com uma breve queda de quadros no início. Testes com controles simulados confirmaram a pausa compartilhada em duas janelas e com quatro pilotos. Uma corrida no Super Beginner com dois perfis e tempo extra de teste confirmou seis voltas, vitória e melhor tempo para a Ferrari. O Porsche registrou cinco voltas e uma tentativa sem chegada. Os dois históricos permaneceram separados após recarregar. A validação de quatro controles físicos e os testes prolongados de desempenho no Windows e no Android continuam pendentes.
+**Multi Player → Split Screen** supports two to four participants. Press Start on each controller. One keyboard can join with Enter. P1 chooses a vertical or horizontal split for two, a larger view for any driver or a grid with Live TV for three, or an equal grid for four. Live TV cycles through the three drivers' cameras. Desktop users can open a window per driver when enough extended displays are available.
 
-Os gabinetes locais agora trocam dados por memória compartilhada. A preparação de gráficos e do próximo gabinete se sobrepõe ao carregamento da ROM, mantendo uma descompactação por vez. Para quatro pilotos em máquinas com até 12 processadores lógicos, o motor limita a criação simultânea de cenas. No teste de 30 segundos em 1080p com quatro controles simulados, cada tela ficou entre 56,7 e 56,8 FPS em média, com cerca de 3,8 GB de memória e duas interrupções curtas de áudio. A pausa e a retomada permaneceram sincronizadas.
+Each participant selects a unique profile or a guest, sets **Use GT Studio** and can edit all four designs in their own area. Back cancels setup for everyone. When everyone selects **Ready**, locally linked cabinets start in sync with P1 audio. During a race, Start on any controller or Esc pauses all cabinets. Resume or confirm a group exit from the menu. Holding Back or Esc ends the session. Simultaneous replay recording and per-driver control remapping are pending.
 
-Para repetir a validação, sirva os arquivos Android atualizados em localhost na porta 47811 e execute `node tools/test-split-rom.js CAMINHO_DO_ZIP 2 --results` em `client` com Playwright e Chromium. O teste usa perfis descartáveis, controles simulados e tempo extra no contador regressivo. A ROM calcula as voltas, os tempos e a classificação. O teste de navegador acelera a simulação e desenha apenas parte dos quadros, por isso não mede FPS.
+**Validation results**
+
+- Local ROM tests reached racing with two, three and four simulated controllers. On Windows, two physical controllers and two extended monitors confirmed independent views and P1 audio, with a brief frame drop at startup. Simulated controllers confirmed shared pause in two windows and with four drivers.
+- A Super Beginner test with two profiles and extra time recorded six laps, a win and the best time for the Ferrari. The Porsche recorded five laps and an unfinished attempt. Both histories remained separate after reloading. Four physical controllers and extended Windows and Android performance tests remain pending.
+- Local cabinets exchange data through shared memory. Graphics preparation and setup of the next cabinet overlap ROM loading, with one decompression at a time. For four drivers on machines with up to 12 logical processors, the engine limits concurrent scene creation. In a 30-second 1080p test with four simulated controllers, each view averaged 56.7–56.8 FPS. Memory use was about 3.8 GB. Audio briefly dropped twice. Pause and resume stayed synchronized.
+
+To repeat the results test, serve updated Android assets on localhost port 47811. From `client`, with Playwright and Chromium installed, run `node tools/test-split-rom.js PATH_TO_ZIP 2 --results`. This uses disposable profiles, simulated controllers and extra countdown time. The ROM determines laps, times and standings. The browser test speeds up simulation and renders only some frames, so it cannot measure FPS.
 
 ### Grand Prix
 
-Fica para a última etapa, após a expansão do catálogo de pistas. **Main Menu → Grand Prix** abrirá uma seleção de campeonatos. Cada GP terá identificador estável e calendário próprio. Ao começar um GP, vincular o progresso ao perfil, ao campeonato e à versão do calendário. Adicionar pistas no futuro deve preservar os resultados dos GPs em andamento.
+Grand Prix is the final milestone, scheduled after the course catalog expands. **Main Menu → Grand Prix** will open championship selection. Each GP needs a stable identifier and schedule. Bind progress to the driver profile, championship and schedule version at the start. Future course additions must preserve ongoing results.
 
-Escolher um carro uma única vez para todo o campeonato. Mostrar o calendário e o carro antes da primeira largada. O calendário inicial segue os [nomes de pista do cliente](../client/src/overlay/ap-data.js).
+Choose one car for the entire championship. Show the schedule and car before the first race. The initial schedule follows the [client's course names](../client/src/overlay/ap-data.js).
 
 1. Super Beginner
 2. Beginner (Day)
@@ -146,34 +154,36 @@ Escolher um carro uma única vez para todo o campeonato. Mostrar o calendário e
 4. Medium
 5. Expert
 
-Ao terminar cada prova, apresentar posição e pontos da etapa, atualizar a classificação geral e mostrar o próximo circuito. Após a última prova de cada GP, exibir a classificação final, o campeão e os resultados por etapa. Proposta: salvar automaticamente após cada prova no perfil ativo, registrando a etapa uma única vez.
+After each race, show the finishing position and points for the round, update the overall standings and preview the next course. After the final race, display the standings, champion and results by round. The proposed autosave writes each round once to the active profile after the race.
 
-Provar com a ROM se é possível acompanhar os mesmos adversários e obter a ordem de chegada completa nas cinco provas. A classificação precisa de identidades persistentes. Uma posição de largada ou um modelo de carro por si só não identifica um piloto. Definir a regra para ausências e abandonos antes de fechar a tabela de pontos.
+Verify with the ROM whether the same opponents can be tracked and the full finishing order retrieved across all five races. Standings need persistent driver identities. A grid position or car model alone cannot identify a driver. Define how to handle absences and retirements before finalizing scoring.
 
-### Replays e fantasmas
+### Replays and ghosts
 
-A [biblioteca de replays](replays.md) usa arquivos `.srr`. A gravação acompanha os campos da simulação do [motor](https://github.com/oLucasRFA/scudrace-plus-web/blob/8c0e87b9e846fc14cb1e6c2f6568bdc50120c925/engine-host.js). A reprodução começa em um gabinete isolado e verifica pontos de sincronização. Corridas em rede guardam as respostas dos outros gabinetes para permitir a reprodução offline.
+The [replay library](replays.md) uses `.srr` files. Recording follows the [engine's simulation fields](https://github.com/oLucasRFA/scudrace-plus-web/blob/8c0e87b9e846fc14cb1e6c2f6568bdc50120c925/engine-host.js). Playback starts in an isolated cabinet and checks synchronization points. Network recordings store other cabinets' responses for offline playback.
 
-- O Windows portátil salva em **Scud Race Replays** ao lado do executável. No Android o jogador escolhe a pasta pelo seletor do sistema.
-- A biblioteca permite filtrar, assistir, pausar, avançar, voltar, reiniciar, importar, exportar e excluir com confirmação. Demonstrações e reproduções não geram arquivos.
-- O visor mantém o gabinete ativo durante a navegação. Permite passos de 1 ou 5 quadros nos dois sentidos, repetição ao segurar, troca de câmera, câmera livre e ocultação dos controles.
-- A indicação de chegada, tempo esgotado ou abandono separa as provas incompletas. A versão do formato, a revisão do motor e os dados da corrida são verificados antes da reprodução.
-- **Ghost Battle** aceita Time Lap local concluído com tempos oficiais consistentes. **New Time Lap** inicia uma prova para gravar o primeiro fantasma. **Import .srr** aceita uma gravação compatível de outro piloto.
-- A largada reproduz a seleção do gabinete original. Pista, sentido, regras, carro, câmbio e número de voltas coincidem. Vence o menor tempo total. O painel mostra uma estimativa da diferença na mesma volta e a parcial ao cruzar a linha. A tela de resultado compara cada volta pelo relógio do arcade e permite revanche.
-- O fantasma é desenhado apenas na cena 3D, sem colisão, posição na classificação, gravação de outra corrida, progresso de perfil ou checks. Arquivos novos incluem a trajetória. Um gabinete temporário verifica os arquivos antigos e prepara a trajetória antes da largada. A última trajetória preparada fica disponível na sessão enquanto houver espaço.
+- The portable Windows client saves to **Scud Race Replays** beside the executable. Android users choose a folder through the system picker.
+- The library supports filtering, watching, pausing, seeking in either direction, restarting, importing, exporting and confirmed deletion. Demonstrations and playback do not generate files.
+- The viewer keeps the cabinet active during navigation. Step forward or backward by one or five frames, hold to repeat, change cameras, use the free camera or hide controls.
+- Finish, timeout and retirement labels distinguish incomplete runs. Playback checks the format version, engine revision and race data.
+- **Ghost Battle** accepts completed local Time Lap runs with consistent official times. **New Time Lap** starts a run to record the first ghost. **Import .srr** accepts another driver's compatible recording.
+- The start reproduces the original cabinet selection, matching course, direction, rules, car, transmission and lap count. The lowest total time wins. The panel estimates the gap on the same lap and shows a split at the line. Results compare each lap using the arcade clock and offer a rematch.
+- The ghost appears only in the 3D scene. It has no collisions or ranking and generates no additional race recording, profile progress or checks. New files include the trajectory. For older files, a temporary cabinet verifies the replay and prepares the trajectory before the start. The session caches the most recent trajectory while space permits.
 
-### Testes técnicos antecipados
+### Early technical investigations
 
-Logo após a primeira corrida pelo menu novo, investigar em paralelo ao planejamento dos modos:
+Following the first race through the new menu, investigate these questions alongside mode planning.
 
-1. Como iniciar e encerrar cada modo e selecionar pinturas 1 a 8 na revisão atual do motor.
-2. Se a reprodução permanece sincronizada ao mudar FPS e resolução. Medir também o espaço ocupado por minuto e o custo de gravar.
-3. Se a rede atual permite LAN sem serviços externos e se duas vistas independentes podem compartilhar uma simulação. Medir memória, tempo por quadro, áudio e latência dos controles antes de prometer quantidade de jogadores ou suporte móvel em tela dividida.
+1. How does the current engine revision start and stop each mode and select factory liveries 1–8?
+2. Does playback stay synchronized across frame rates and resolutions? Measure storage per minute and recording overhead.
+3. Can LAN work without external services, and can two independent views share a simulation? Measure memory, frame time, audio and input latency before committing to player counts or mobile split-screen support.
 
-## Decisões para a próxima conversa
+## Open decisions
 
-- Grand Prix: quantos pilotos pontuam, qual o critério de desempate e o que acontece quando o tempo acaba?
-- Endurance usa inicialmente a regra nativa do arcade. Avaliar uma duração personalizada em etapa futura.
-- Split Screen deve oferecer ajuste de resolução por janela e replays individuais?
+- **Grand Prix** — How many drivers score points? How should ties and timeouts work?
+- **Endurance** — Start with native arcade rules. Consider custom duration later.
+- **Split Screen** — Should each window have its own resolution setting? Should each driver get a separate replay?
 
-A base inicial permanece WebAssembly e WebGPU. Avaliar uma versão nativa separadamente se os testes identificarem uma limitação concreta. Cada implementação deve ter seu próprio commit, atualizar o guia e ser testada com a ROM antes da validação. Referências: [arquitetura](architecture.md), [guia do jogador](playing.md), [GT Studio](paint-customization.md) e [mapeamento de memória](memory-mapping.md).
+The initial platform uses WebAssembly and WebGPU. Evaluate a native version separately if testing reveals a specific limitation. Give each implementation its own commit, update the guide and test with the ROM before marking it verified.
+
+See the [architecture](architecture.md), [player guide](playing.md), [GT Studio guide](paint-customization.md) and [memory map](memory-mapping.md).
