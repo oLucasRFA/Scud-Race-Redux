@@ -265,6 +265,8 @@
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
   }
 
+  .panel[data-setup]{inset:0;margin:auto;width:min(580px,94vw);height:min(610px,94vh);resize:none;box-shadow:0 0 0 100vmax #01091dcf;outline:1px solid #4770a0}
+  .panel[data-setup] nav,.panel[data-setup=hud] .tab.active>:not(.scud-hud-settings){display:none!important}
 </style>
 <div class="toasts" aria-live="polite"></div>
 <div id="cardLocks" hidden></div>
@@ -527,11 +529,24 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
       box.innerHTML = `<small>${esc(menu.key.toUpperCase())}</small> · <strong>${esc(menu.current || 'Selecting…')}</strong>
         <div><small>LOCKED</small>${names.join('')}</div>`;
     },
+    setup(tab,label) {
+      document.getElementById('redux').inert=true;
+      panel.dataset.setup=tab;
+      panel.querySelector('.brand-copy b').textContent=label;
+      root.querySelector('nav button[data-tab="'+(tab==='hud'?'stats':tab)+'"]').click();
+      ui.toggle(true);
+    },
     toggle(force, options = {}) {
       const open = typeof force === 'boolean' ? force : !panel.classList.contains('open');
       if (open && !panelEnabled()) return;
       const wasOpen = panel.classList.contains('open');
       panel.classList.toggle('open', open);
+      if (!open && panel.dataset.setup) {
+        document.getElementById('redux').inert=false;
+        delete panel.dataset.setup;
+        panel.querySelector('.brand-copy b').textContent='ARCHIPELAGO MENU';
+        root.querySelector('nav button[data-tab="items"]').click();
+      }
       if (wasOpen && !open) document.dispatchEvent(new Event('reduxapclosed'));
       syncTouchToggleButton(open);
       if (open) {
@@ -627,8 +642,9 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
   }
 
   // Keyboard (see ap-inject.js)
-  ScudAP.isOverlayEvent = (e) => panelEnabled() && (e.composedPath().includes(host) || (panel.classList.contains('open') && !!root.activeElement));
+  ScudAP.isOverlayEvent = (e) => panelEnabled() && (panel.dataset.setup || e.composedPath().includes(host) || (panel.classList.contains('open') && !!root.activeElement));
   ScudAP.onGlobalKey = (e) => {
+    if (window.ScudRedux?.phase==='race') return false;
     if (panelEnabled() && e.key === 'F9' && !e.repeat) { ui.toggle(); return true; }
     return false;
   };
@@ -710,11 +726,13 @@ ${window.ScudRedux?.mode === 'local' ? '' : '<div class="hint">F9 · Archipelago
   }, 1000);
 
   client.on('status', () => {
+    document.dispatchEvent(new Event('reduxapchange'));
     renderHeader();
     if (activeTab === 'conn' && panel.classList.contains('open')) renderConn();
   });
   client.on('connected', () => { ui.refresh(); ui.toast('Connected to Archipelago', 'success'); });
   client.on('items', ({ fresh }) => {
+    document.dispatchEvent(new Event('reduxapchange'));
     if (fresh && fresh.length) {
       const names = fresh.slice(0, 3).map((item) => client.itemName(item.item)).join(', ');
       ui.toast(`📦 Received ${fresh.length} item(s): ${names}${fresh.length > 3 ? '…' : ''}`, 'success');

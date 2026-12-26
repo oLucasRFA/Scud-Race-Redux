@@ -120,3 +120,7 @@
   font:900 .52em Arial;letter-spacing:.04em;color:white;background:#081d40;border-left:3px solid #68cdff;
 }
 #pit[data-page=multiplayer] #pitTip{min-height:4em}
+
+#pit[data-page=race] .primary[aria-disabled=true]{background:#101c34;color:#b6c6dc;opacity:.88;cursor:not-allowed}
+#pit[data-page=race] .primary[aria-disabled=true] .go{width:auto;font:700 .62em Arial;color:#ffc684;white-space:nowrap}
+#pit[data-page=race] .primary[aria-disabled=true]:before{background:#101c34;border-color:#597090;box-shadow:none}

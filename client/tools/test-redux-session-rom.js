@@ -158,11 +158,13 @@ async function run() {
     await tap(ap);
     await phase('race');
     const panel=page.locator('#scudap-host .panel.open');
-    await panel.waitFor({state:'visible'});
     await page.keyboard.press('F9');
+    assert(!await panel.isVisible());
+    assert.equal(await page.locator(item('enterArcade')).getAttribute('aria-disabled'),'true');
+    await tap(item('connection'));
+    await panel.waitFor({state:'visible'});
+    await page.keyboard.press('Escape');
     await panel.waitFor({state:'hidden'});
-    await page.keyboard.press('F9');
-    await panel.waitFor({state:'visible'});
     assert.deepEqual(errors,[]);
     console.log('ROM restore, attract, native selection, touch pause, resume, gamepad, orientation guard and AP isolation passed.');
   } finally { await browser.close(); }

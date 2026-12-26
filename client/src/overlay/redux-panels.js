@@ -68,6 +68,7 @@
     for (const row of rows) {
       const disabled=!!row.disabled?.();
       row.node.setAttribute('aria-disabled',disabled);
+      if (row.status) row.node.querySelector('.go').textContent=row.status();
       if (!row.value) continue;
       const value=row.value();
       row.node.querySelector('output').textContent=value;
@@ -238,51 +239,81 @@
     rows[0].node.focus({preventScroll:true});
     hints(device);
   }
-  function race(device,error='') {
-    const local=shell.mode==='local';
+  function multiworld(device,error,arcade=false) {
+    const connected=()=>!!window.ScudAP?.client?.isConnected;
+    const reverse=()=>connected() && !!window.ScudAP.game?.reverseAllowed();
     const rules=shell.arcade.raceRules();
-    device=open('race',local?'Single Player':'Archipelago',device,()=>{leave();shell.openMenu();});
+    if (!reverse()) rules.reverse=0;
+    device=open('race','Archipelago',device,()=>{
+      if (arcade) return multiworld(device,'');
+      leave();shell.openMenu();
+    });
+    const screen=(id,icon,label,tab,tip)=>({id,icon,label,tip,run:()=>{
+      if (!window.ScudAP?.ui) return $('#pitTip').textContent='Please wait for Archipelago.';
+      window.ScudAP.ui.setup(tab,label);
+    }});
+    const warning='⚠ Not connected';
+    if (!arcade) {
+      caption('Multiworld','Connect to your room or create a player file for a new seed.');
+      draw([
+        screen('connection','link','Connection','conn','Enter your server, slot name and password.'),
+        screen('yaml','tune','Generate YAML','yaml','Choose a goal and export your player file.'),
+        {id:'enterArcade',icon:'play',label:'Enter Arcade',primary:true,disabled:()=>!connected(),
+          status:()=>connected()?'›':warning,tip:()=>connected()?'Review your unlocks and race settings.':'Connect to Archipelago first.',
+          run:()=>multiworld(device,'',true)}
+      ],'Archipelago');
+    } else {
+      caption('Arcade','Review your inventory and set up the race HUD.');
+      const blocked=()=>!connected() || (!!rules.reverse && !reverse());
+      start=()=>{
+        if (blocked()) return update();
+        leave();
+        shell.phase='starting';
+        shell.loading();
+        shell.arcade.launch(rules).catch(e=>shell.arcade.error(e));
+      };
+      draw([
+        screen('inventory','car','Inventory','items','Check available courses, cars and transmissions.'),
+        {id:'reverse',icon:'direction',label:'Direction',value:()=>rules.reverse?'Reverse':reverse()?'Normal':'Normal · 🔒',
+          disabled:()=>!reverse() && !rules.reverse,adjust:()=>{rules.reverse=rules.reverse?0:Number(reverse());},
+          tip:()=>reverse()?'Super Beginner always runs forward.':'Reverse is locked. Normal direction is available.'},
+        screen('hud','tune','Configure HUD','hud','Choose your race widgets, colors and layout.'),
+        {id:'startRace',icon:'play',label:'Start Game',primary:true,disabled:blocked,run:start,
+          status:()=>!connected()?warning:blocked()?'🔒 Reverse':'›',tip:'Select your course, car and transmission in the arcade.'}
+      ],'Race settings',3);
+    }
+    if (error) $('#pitTip').textContent=error;
+    hints(device);
+  }
+  function race(device,error='') {
+    if (shell.mode==='ap') return multiworld(device,error);
+    const rules=shell.arcade.raceRules();
+    device=open('race','Single Player',device,()=>{leave();shell.openMenu();});
     const formats=['Standard','Endurance','Time Lap'];
     const descriptions=['Race the clock and finish ahead of the pack.','Go the distance in a longer arcade race.','Run solo and set a new personal best.'];
     function describe() {
-      if (local) caption(formats[rules.raceMode],descriptions[rules.raceMode]);
-      else caption('Multiworld','Connect to a room to race for checks.');
+      caption(formats[rules.raceMode],descriptions[rules.raceMode]);
+
     }
     function rule(id,label,name,choices,tip,offset=0) {
       return {id,icon:name,label,tip,value:()=>choices[rules[id]-offset],
         adjust:d=>{rules[id]=cycle(rules[id]-offset,d,choices.length)+offset;describe();}};
     }
     const items=[];
-    if (local) items.push(rule('raceMode','Race mode','mode',formats,'Choose the format for this session.'));
-    else {
-      const connect=()=>{
-        const ap=window.ScudAP;
-        if (!ap?.ui) { $('#pitTip').textContent='Connecting panel is still loading. Try again.';return; }
-        document.getElementById('scudap-host').shadowRoot.querySelector('nav button[data-tab="conn"]').click();
-        ap.ui.toggle(true);
-      };
-      items.push({id:'connection',icon:'link',label:'Connection',run:connect,tip:'Open the Archipelago connection panel.'});
-      if (window.ScudAP?.ui) connect();
-      else document.addEventListener('reduxapready',()=>{if (shell.phase==='race' && shell.apPanel) connect();},{once:true});
-    }
+    items.push(rule('raceMode','Race mode','mode',formats,'Choose the format for this session.'));
     const direction=rule('reverse','Track direction','direction',['Forward','Reverse'],'Super Beginner always runs forward.');
-    if (!local) {
-      direction.disabled=()=>window.ScudAP?.game?.reverseAllowed()===false;
-      direction.value=()=>direction.disabled()?'Locked':rules.reverse?'Reverse':'Forward';
-    }
     items.push(rule('secretCars','Secret cars','car',['Arcade','All tracks'],'Hold Start at car selection to reveal secret cars.'),direction);
-    if (local) items.push(
+    items.push(
       rule('playerNumber','Player number','driver',Array.from({length:8},(_,i)=>String(i+1)),'Choose the arcade player number, independent of your profile.',1),
       rule('customPaint','Custom paint','paint',['Off','On'],'Use your active GT Studio designs. Turning this off keeps your saves.'));
     start=()=>{
-      if (direction.disabled?.()) rules.reverse=0;
       leave();
       shell.phase='starting';
       shell.loading();
       shell.arcade.launch(rules).catch(e=>shell.arcade.error(e));
     };
-    items.push({id:'startRace',icon:'play',label:local?'Start race':'Enter arcade',primary:true,run:start,
-      tip:local?'Choose the track, car and transmission in the arcade.':'Insert a credit and press Start inside the arcade.'});
+    items.push({id:'startRace',icon:'play',label:'Start race',primary:true,run:start,
+      tip:'Choose the track, car and transmission in the arcade.'});
     draw(items,'Race settings',items.length-1);
     describe();
     if (error) $('#pitTip').textContent=error;
@@ -487,7 +518,7 @@
     }
     held=key;
   }
-  document.addEventListener('reduxapclosed',()=>{
+  for (const event of ['reduxapclosed','reduxapchange','reduxapready']) document.addEventListener(event,()=>{
     if (shell.phase==='race' && shell.apPanel) update();
   });
   root.getElementById('profiles').addEventListener('close',()=>{
