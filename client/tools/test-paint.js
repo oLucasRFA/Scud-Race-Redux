@@ -23,6 +23,46 @@ assert.match(garage, /if \(!Paint\) \{[\s\S]*?return;/,
   'a missing paint dependency must not throw an exception that aborts garage initialization');
 assert.match(garage, /paintColors\[id\]\[channel\]/, 'each car should retain separate paint values per channel');
 assert.match(garage, /key\(id, channel\)/, 'primary and secondary paint should persist independently per vehicle');
+// A failed multi-channel edit must not damage the previous livery or move
+// selection to the target of an imported code.
+{
+  const {g,load,store}=createEnv();
+  load('paint-utils.js');
+  load('garage.js');
+  const studio=g.ScudAP.garage;
+  const original='SRP1-0-000000-111111-WFFEEDD';
+  assert(studio.applyCode(original));
+  const saved=new Map(store);
+  const oldDesign=studio.design(0);
+  const colors=new Float32Array(32);
+  studio.cardPaint(colors,0);
+  studio.select(1);
+  const storage=g.localStorage, set=storage.setItem;
+  let failureInjected=false;
+  storage.setItem=(k,v)=>{
+    if (k==='scudap.paint.0.secondary') {
+      assert.equal(store.get('scudap.paint.0.primary'),'#ff0000');
+      assert(!store.has('scudap.paint.0.rims'));
+      failureInjected=true;
+      throw new DOMException('Storage is full','QuotaExceededError');
+    }
+    set(k,v);
+  };
+  const incoming='SRP1-0-FF0000-00FF00-M';
+  assert.strictEqual(studio.applyCode(incoming),false);
+  assert(failureInjected);
+  assert.deepStrictEqual(store,saved);
+  assert.deepStrictEqual(studio.design(0),oldDesign);
+  assert.equal(studio.current,1);
+  const after=new Float32Array(32);
+  studio.cardPaint(after,0);
+  assert.deepStrictEqual(after,colors);
+  storage.setItem=set;
+  load('garage.js');
+  assert.equal(g.ScudAP.garage.currentCode(),original);
+  assert(g.ScudAP.garage.applyCode(incoming));
+  assert.equal(g.ScudAP.garage.currentCode(),incoming);
+}
 // Exercise the same garage operations as GT Studio and the WebGPU renderer.
 function testCar(instances, car, selection, race) {
   const { g, load, store } = createEnv();

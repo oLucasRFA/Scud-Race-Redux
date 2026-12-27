@@ -201,11 +201,14 @@
     details('Decals',paint.decals[id].map(([name],i)=>[name,'decal'+i,tagPath]),0,
       'Select a logo to recolor every copy of that decal. Stock restores the original artwork.');
   }
+  function saveFailed() {
+    toast('Could not save. Check available storage and try again.');
+  }
   function apply(next,message='Design applied',car=id) {
     const previous=garage.design(car);
     const changed=paint.paintCode(car,previous)!==paint.paintCode(car,next);
     if (changed) {
-      garage.commit(car,next);
+      if (!garage.commit(car,next)) return saveFailed();
       const stack=history[car];
       stack.undo.push(previous); if (stack.undo.length>30) stack.undo.shift();
       stack.redo.length=0;
@@ -215,8 +218,11 @@
   function undo(key) {
     const stack=history[id];
     if (!stack[key].length) return;
-    stack[key==='undo'?'redo':'undo'].push(garage.design(id));
-    garage.commit(id,stack[key].pop()); main(index);
+    const previous=garage.design(id);
+    if (!garage.commit(id,stack[key].at(-1))) return saveFailed();
+    stack[key].pop();
+    stack[key==='undo'?'redo':'undo'].push(previous);
+    main(index);
     toast(key==='undo'?'Edit undone':'Edit restored');
   }
   function confirmChange(title,detail,yes,no) {
@@ -245,10 +251,17 @@
   }
   function slotActions(j,p) {
     preset=j;
-    const back=()=>slots(j), save=()=>{garage.preset(j+1,true);back();toast('Livery saved');};
+    const back=()=>slots(j);
+    const writeSlot=save=>{
+      try { garage.preset(j+1,save); }
+      catch { return saveFailed(); }
+      back();
+      toast(save?'Livery saved':'Livery deleted');
+    };
+    const save=()=>writeSlot(true);
     const handlers=[p?()=>confirmChange('Overwrite slot '+num(j+1)+'?', 'Replace this saved livery with the active design.', save, back):save];
     if (p) handlers.push(()=>apply(p,'Livery loaded'),()=>confirmChange('Delete slot '+num(j+1)+'?', 'The active design will stay on the car.',()=>{
-      garage.preset(j+1,false); back(); toast('Livery deleted');
+      writeSlot(false);
     },back));
     screen('slot','Slot '+num(j+1),button(0,icon(items[7][1])+(p?'Overwrite':'Save here'))+(p?button(1,icon('M5 3h14v18H5zM12 6v10m-4-4 4 4 4-4')+'Load')+button(2,icon('M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7')+'Delete'):''),handlers,p?1:0);
   }

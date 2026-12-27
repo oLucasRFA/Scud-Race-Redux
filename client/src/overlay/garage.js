@@ -26,8 +26,12 @@
     if (channel === 'primary') {
       const legacy = profileStorage.getItem(legacyKey(id));
       if (valid(legacy)) {
-        profileStorage.setItem(key(id, channel), legacy);
-        profileStorage.removeItem(legacyKey(id));
+        try {
+          profileStorage.setItem(key(id, channel), legacy);
+          profileStorage.removeItem(legacyKey(id));
+        } catch {
+          // A full store can still load the old color. Retry on a later save.
+        }
         return legacy;
       }
     }
@@ -228,14 +232,35 @@
     const code = Paint.paintCode(id, paint);
     const parsed = Paint.parsePaintCode(code);
     if (!parsed || (paint.number && paint.number !== parsed.number)) return false;
-    select(id);
+    const next = {};
+    const writes = [];
     for (const channel of Object.keys(paintColors[id])) {
       const value = paint[channel] || (channel === 'finish' ? 'standard' : channel === 'number' ? '' : null);
-      if (value && value !== 'standard') profileStorage.setItem(key(id, channel), value);
-      else profileStorage.removeItem(key(id, channel));
-      paintColors[id][channel] = value;
+      next[channel] = value;
+      writes.push([key(id,channel),value && value !== 'standard' ? String(value) : null]);
     }
-    profileStorage.removeItem(legacyKey(id));
+    writes.push([legacyKey(id),null]);
+    // Web Storage commits one key at a time. Record only successful changes
+    // and unwind in reverse order so quota is released before restoring keys.
+    const undo = [];
+    const write = (name,value) => value === null
+      ? profileStorage.removeItem(name) : profileStorage.setItem(name,value);
+    try {
+      for (const [name,value] of writes) {
+        const before = profileStorage.getItem(name);
+        if (before === value) continue;
+        write(name,value);
+        undo.push([name,before]);
+      }
+    } catch {
+      for (const [name,before] of undo.reverse()) {
+        try { write(name,before); }
+        catch { console.error('[GT Studio] Could not restore a saved paint channel.'); }
+      }
+      return false;
+    }
+    select(id);
+    paintColors[id] = next;
     updatePaint();
     return true;
   }
