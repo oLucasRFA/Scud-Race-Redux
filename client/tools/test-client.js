@@ -37,25 +37,26 @@ assert.strictEqual(retries.length,1,'manual disconnect does not reconnect');
 
 // Connected to seed A, then the connection drops and two checks are made offline.
 connected('AAA', [10, 11, 12]);
+const teamQueue = c.queueKey();
 c.setState('disconnected');
 assert.strictEqual(c.sendChecks([10, 11]), 2);
-assert(env.store.has('scudap.pending.AAA.Player'), 'queued under seed + slot');
+assert(env.store.has(teamQueue), 'queued under seed + slot');
 assert(!env.store.has('scudap.pendingChecks'), 'no global queue any more');
 
 // A different seed of the same game must not receive them.
 sent.length = 0;
 connected('BBB', [10, 11, 12]);
 assert.strictEqual(checkPackets().length, 0, 'seed B receives nothing from seed A');
-assert(env.store.has('scudap.pending.AAA.Player'), 'seed A queue is kept');
+assert(env.store.has(teamQueue), 'seed A queue is kept');
 
 // Back to seed A: they are sent.
 c.setState('disconnected');
 sent.length = 0;
 connected('AAA', [10, 11, 12]);
 assert.strictEqual(JSON.stringify(checkPackets().map((p) => p.locations)), '[[10,11]]', 'seed A receives its own checks');
-assert(env.store.has('scudap.pending.AAA.Player'), 'checks remain pending until server acknowledgement');
+assert(env.store.has(teamQueue), 'checks remain pending until server acknowledgement');
 c.on_RoomUpdate({ checked_locations: [10, 11] });
-assert(!env.store.has('scudap.pending.AAA.Player'), 'queue clears only after server acknowledgement');
+assert(!env.store.has(teamQueue), 'queue clears only after server acknowledgement');
 console.log('ok: offline queue is per seed and slot');
 
 // The v0.5 global queue is discarded, never replayed into another seed.
@@ -86,7 +87,7 @@ assert(sent.some(packet => packet.cmd === 'SetNotify' && packet.keys.includes('_
 assert(getPacket, 'connect requests shared progress');
 assert.strictEqual(getPacket.keys[0], 'scudrace_progress_SYNC-SEED_0_1');
 c.recordRace({ id: 'early1', variant: 'Beginner', position: 3, laps: 1, overtakes: 1 });
-assert(env.store.has('scudap.SYNC-SEED.1.sharedProgress'), 'race is persisted before the first DataStorage response');
+assert(env.store.has(c.saveKey('sharedProgress')), 'race is persisted before the first DataStorage response');
 c.on_Retrieved({ keys: { [getPacket.keys[0]]: { remote1: { id: 'remote1', variant: 'Expert', position: 1, laps: 2, overtakes: 3, recordedAt: 100 } } } });
 assert.strictEqual(c.getSharedProgress().races, 2, 'early local race merges with server history');
 assert.strictEqual(c.getSharedProgress().wins, 1);
@@ -200,3 +201,37 @@ assert.equal(c.consumePower('DeathLink Shield'), true);
 c.items = [{item:31}];
 assert.equal(c.consumePower('DeathLink Shield'), false, 'replay cannot replenish a charge');
 console.log('ok: one use per synchronized inventory index');
+
+// Two teams may have the same seed and slot number. Never import ambiguous
+// completion flags, shared caches or offline checks into either team's save.
+{
+  const e = createEnv();
+  e.load('ap-data.js');
+  e.load('ap-client.js');
+  const ap = e.g.ScudAP.client;
+  ap.roomInfo = {seed_name:'same'};
+  ap.creds = {server:'localhost',slot:'Driver'};
+  const join = team => ap.on_Connected({slot:1, team, missing_locations:[23]});
+  e.store.set('scudap.same.1.finalBossBeaten','1');
+  e.store.set('scudap.same.1.sharedProgress','{"other":true}');
+  e.store.set('scudap.pending.same.Driver','[23]');
+  e.store.set('scudap.same.1.progress.0.wins','10');
+  join(0);
+  assert.equal(e.store.get(ap.saveKey('progress.0.wins')), '10');
+  assert.equal(ap.saveKey('deathLink.0'), 'scudap.same.1.deathLink.0');
+  assert(!ap.sharedProgress.other);
+  assert(!e.store.has(ap.saveKey('finalBossBeaten')));
+  assert.equal(ap.readPendingChecks().size,0);
+  const fields=['finalBossBeaten','goalSent','lastNotified','coinHints','sharedProgress'];
+  for (const field of fields) e.store.set(ap.saveKey(field),'1');
+  ap.disconnect();
+  ap.sendChecks([23]);
+  join(1);
+  for (const field of fields) assert(!e.store.has(ap.saveKey(field)),field);
+  assert.equal(ap.readPendingChecks().size,0);
+  join(0);
+  assert.equal(e.store.get(ap.saveKey('finalBossBeaten')),'1');
+  assert(ap.readPendingChecks().has(23));
+  assert.equal(e.store.get('scudap.pending.same.Driver'),'[23]');
+  console.log('ok: separate saves and queues for each team, scoped legacy counters retained');
+}

@@ -100,7 +100,8 @@
       this.creds = { server, slot, password };
       const prev = this.lastConnection();
       const same = prev.server === server && prev.slot === slot;
-      LS.setItem('scudap.lastConnection', JSON.stringify({ server, slot, seed: same ? prev.seed : undefined }));
+      this.authenticatedQueue = same ? prev.queueKey : null;
+      LS.setItem('scudap.lastConnection', JSON.stringify({ server, slot, seed: same ? prev.seed : undefined, queueKey:this.authenticatedQueue }));
       this.tryUrls(APClient.candidateUrls(server), 0);
     }
 
@@ -163,7 +164,9 @@
     get isConnected() { return this.state === 'connected'; }
 
     send(...packets) {
-      if (this.ws && this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(packets));
+      if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
+      this.ws.send(JSON.stringify(packets));
+      return true;
     }
 
     // ---- receiving ----------------------------------------------------------
@@ -249,6 +252,11 @@
     on_Connected(p) {
       this.slot = p.slot;
       this.team = p.team;
+      this.authenticatedQueue = this.saveKey('pendingChecks');
+      this.goalSubmitted = false;
+      clearTimeout(this.sharedProgressWriteTimer);
+      this.sharedProgressWriteTimer = null;
+      this.pendingSharedProgress = {};
       this.players = p.players || [];
       this.slotInfo = p.slot_info || {};
       this.slotData = p.slot_data || {};
@@ -273,7 +281,7 @@
       this.inventoryReady = false;
       const last = this.lastConnection();
       const seed = this.roomInfo && this.roomInfo.seed_name;
-      if (seed) LS.setItem('scudap.lastConnection', JSON.stringify({ ...last, seed }));
+      if (seed) LS.setItem('scudap.lastConnection', JSON.stringify({ ...last, seed, queueKey:this.authenticatedQueue }));
       clearTimeout(this.handshakeTimer);
       this.setState('connected');
       if (this.deathLink) this.send({ cmd: 'ConnectUpdate', tags: ['DeathLink'] });
@@ -733,32 +741,32 @@
       }
     }
 
-    /** localStorage key scoped to the current seed + slot. */
+    /** Team-qualified counters and DeathLink preferences keep their original
+     * keys. Old unqualified goals, hints and progress cannot be attributed
+     * safely. Leave those records untouched and reload team data from AP. */
     saveKey(suffix) {
       const seed = (this.roomInfo && this.roomInfo.seed_name) || 'noseed';
-      return `scudap.${seed}.${this.slot}.${suffix}`;
+      if (suffix === 'deathLink.' + this.team || suffix.startsWith('progress.' + this.team + '.')) {
+        return `scudap.${seed}.${this.slot}.${suffix}`;
+      }
+      return 'scudap.slot.' + JSON.stringify([seed, this.team, this.slot, suffix]);
     }
 
-    // ---- sending checks (with offline queue) --------------------------------
-    /**
-     * Offline queue, scoped to seed + slot. Location IDs are the same in every seed of
-     * this game, so a global queue would send checks made in one seed to another one.
-     * While offline the scope is the last seed/slot this install was connected to.
-     */
+    // Use the last authenticated identity while offline. A slot name alone
+    // does not identify the team, so never drain the legacy named queue.
     queueKey() {
-      const last = this.lastConnection();
-      const seed = (this.roomInfo && this.roomInfo.seed_name) || last.seed || 'noseed';
-      const slot = (this.creds && this.creds.slot) || last.slot || 'noslot';
-      return `scudap.pending.${seed}.${slot}`;
+      return this.authenticatedQueue || this.lastConnection().queueKey || null;
     }
 
     readPendingChecks() {
+      if (!this.queueKey()) return new Set();
       try { return new Set(JSON.parse(LS.getItem(this.queueKey()) || '[]')); }
       catch (_) { return new Set(); }
     }
 
     writePendingChecks(set) {
       const ids = Array.from(set || []);
+      if (!this.queueKey()) return;
       if (ids.length) LS.setItem(this.queueKey(), JSON.stringify(ids));
       else LS.removeItem(this.queueKey());
     }
@@ -771,6 +779,7 @@
 
     /** Sends checks but keeps them durable until the server confirms them. */
     sendChecks(ids) {
+      if (!this.queueKey()) return 0;
       const pending = this.readPendingChecks();
       const fresh = ids.filter((id) => id !== undefined && !this.checked.has(id) && !pending.has(id));
       if (!fresh.length) return 0;
@@ -792,7 +801,10 @@
       if (valid.length && this.isConnected) this.send({ cmd: 'LocationChecks', locations: valid });
     }
 
-    sendGoal() { this.send({ cmd: 'StatusUpdate', status: CLIENT_GOAL }); }
+    sendGoal() {
+      try { return this.send({ cmd: 'StatusUpdate', status: CLIENT_GOAL }); }
+      catch { return false; } // A close can race the readyState check.
+    }
     say(text) { this.send({ cmd: 'Say', text }); }
   }
 

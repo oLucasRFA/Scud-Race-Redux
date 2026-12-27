@@ -456,15 +456,18 @@
     }
   };
 
-  /** Sends CLIENT_GOAL once per seed/slot when the goal is reached. */
+  // StatusUpdate has no delivery acknowledgement. Reassert it on each
+  // authenticated connection, but celebrate only once per seed/team/slot.
   game.checkGoal = function () {
     if (!client.isConnected || !client.slotData) return;
     const { done } = game.goalProgress();
     const key = client.saveKey('goalSent');
-    if (done && !LS.getItem(key)) {
-      client.sendGoal();
-      LS.setItem(key, '1');
-      notify('🏆 GOAL COMPLETE! Congratulations, champion!', 'goal');
+    if (done && !client.goalSubmitted && client.sendGoal()) {
+      client.goalSubmitted = true;
+      if (!LS.getItem(key)) {
+        LS.setItem(key, '1');
+        notify('🏆 GOAL COMPLETE! Congratulations, champion!', 'goal');
+      }
       log('Goal complete: StatusUpdate (CLIENT_GOAL) sent.');
     }
   };

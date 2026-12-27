@@ -29,7 +29,7 @@ const client = {
   slotData: { courses: D.COURSES, goal: 'win_all_courses', car_checks: 'none', transmission_checks: false, overtake_checks: true, lap_checks: true, reverse_mode: 'off', hidden_locked: false, transmission_randomized: true },
   itemName: (id) => `Item ${id}`, playerName: () => 'Me', gameOfPlayer: () => 'Scud Race Plus',
   locationName: (id) => `Location ${id}`, locationId: (n) => ids.get(n),
-  saveKey: (s) => `test.${s}`, on() {}, sendGoal() {},
+  saveKey: (s) => `test.${s}`, on() {}, sendGoal() {return true;},
   sendChecks(list) { sentIds.push(...list); list.forEach((id) => { this.checked.add(id); this.missing.delete(id); }); return list.length; },
   createdHints: [],
   createServerHint(location, player) { this.createdHints.push({ cmd: 'CreateHints', locations: [location], player, status: 30 }); return true; },
@@ -296,3 +296,33 @@ set({[OFF.inRace]:1});poll();
 assert.equal(game.race,null);
 assert.equal(localResults.length,1);
 console.log('ok: local race results and demonstration are independent from Archipelago');
+
+// Exercise both real handlers with a simulated transport closing before onclose.
+{
+  const e = createEnv();
+  for(const file of ['ap-data.js','ap-client.js','ap-game.js']) e.load(file);
+  const {client:ap,game:g}=e.g.ScudAP;
+  const statuses=[];
+  const socket={readyState:2,send(raw){statuses.push(...JSON.parse(raw).filter(p=>p.cmd==='StatusUpdate'));}};
+  ap.roomInfo={seed_name:'test-goal'};
+  ap.ws=socket;
+  const join=()=>ap.on_Connected({slot:1,team:0,slot_data:{goal:'check_percentage'},checked_locations:[123]});
+  join();
+  const key=ap.saveKey('goalSent');
+  assert(!e.store.has(key));
+  socket.readyState=e.g.WebSocket.OPEN;
+  const send=socket.send;
+  socket.send=()=>{throw Error('closed');};
+  g.checkGoal();
+  assert(!e.store.has(key));
+  assert.equal(statuses.length,0);
+  socket.send=send;
+  join();
+  g.checkGoal();
+  assert.equal(statuses.length,1);
+  assert.equal(statuses[0].status,30);
+  assert.equal(e.store.get(key),'1');
+  join();
+  assert.equal(statuses.length,2);
+  console.log('ok: retry goal on reconnect and suppress duplicate sends within a connection');
+}
