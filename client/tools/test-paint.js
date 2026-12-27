@@ -127,7 +127,32 @@ function testCar(instances, car, selection, race) {
   checkCards([[slot + 1,0xFF2277]]);
   reset();
   checkCards([]);
+  function checkFactoryFinish() {
+    for (const finish of ['matte','metallic']) {
+      studio.commit(car,{finish});
+      const code = studio.currentCode();
+      assert.equal(code,'SRP1-'+car+'-STOCK-STOCK-'+(finish==='matte'?'M':'G'));
+      reset();
+      assert(studio.applyCode(code));
+      const data = draw();
+      for (const offset of [0,20,40,60,80,100]) {
+        assert.equal((data[offset+10] & 0xc0000000) >>> 0,0xc0000000);
+        assert.equal(data[offset+10] & 0x18000000,finish==='matte'?0x10000000:0x08000000);
+        assert.equal(data[offset+10] & 256,finish==='matte'?0:256);
+        assert.equal(data[offset+19],scene[offset+19]);
+      }
+      assert.deepEqual(data.subarray(120),scene.subarray(120));
+      checkCards([]);
+      choose('primary','#000000');
+      const mixed=draw();
+      assert.equal((mixed[10]&0xc0000000)>>>0,0x80000000);
+      assert.equal((mixed[70]&0xc0000000)>>>0,0xc0000000);
+    }
+    reset();
+    assert.equal(draw(),undefined);
+  }
   populate(...selection);
+  checkFactoryFinish();
   packet[1]--;
   assert.equal(draw(), undefined, 'ignore incomplete triangles');
   packet[1]++;
@@ -147,7 +172,6 @@ function testCar(instances, car, selection, race) {
   assert.strictEqual(draw().buffer, first.buffer, 'reuse scratch memory across frames');
   assert.equal(store.get('scudap.paint.' + car + '.primary'), '#A1B2C3');
   assert.equal(store.get('scudap.paint.' + car + '.secondary'), '#000000');
-  const encodesAtSelection = encodes;
 
   packet[32] = 2000;
   populate(...race);
@@ -157,6 +181,10 @@ function testCar(instances, car, selection, race) {
     heap[ram + 0x180337] = step;
     assert.equal(carSelect(heap), 2 + [0,2,1,3].indexOf(car));
   }
+  heap[ram + 0x104004] = 21;
+  checkFactoryFinish();
+  studio.commit(car,{primary:'#A1B2C3',secondary:'#000000'});
+  const encodesAtSelection=encodes;
   for (const phase of [19, 21, 22, 23, 24, 25, 26, 27]) {
     heap[ram + 0x104004] = phase;
     checkUpload(draw(), 0xA1B2C3, 0);

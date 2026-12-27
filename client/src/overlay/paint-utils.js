@@ -265,7 +265,15 @@
     let light = dot(t.rgb, vec3<f32>(0.3, 0.6, 0.1));
     c = vec4<f32>(wheel * (0.25 + 0.85 * light), c.a);
   }
-  if ((flags & 0xC0000000u) != 0u) {
+  if ((flags & 0xC0000000u) == 0xC0000000u) {
+    // Keep the sampled factory hue. Compress highlights on matte panels,
+    // deepen the shadows and pick out bright reflections on metallic ones.
+    let peak = max(t.r, max(t.g, t.b));
+    let matte = t.rgb * (0.40 + 0.36 / max(peak, 0.25));
+    let reflection = smoothstep(0.68, 1.0, peak);
+    let metallic = mix(t.rgb * (0.52 + 0.55 * peak), vec3f(1.), 0.18 * reflection);
+    c = vec4f(select(matte, metallic, (flags & 0x08000000u) != 0u) * col.rgb, c.a);
+  } else if ((flags & 0xC0000000u) != 0u) {
     let packed_paint = i.micro >> 8u;
     let paint_rgb = vec3<f32>(
       f32((packed_paint >> 16u) & 255u),

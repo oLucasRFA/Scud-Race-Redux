@@ -113,7 +113,8 @@
     return tint(scene, model, showroom, targets[model], paintColors[model].finish, body);
   }
   function tint(scene, model, showroom, {primary, secondary, glass=null}, finish, body=null) {
-    if (primary === null && secondary === null && glass === null) return;
+    const finishStock = finish === 'matte' || finish === 'metallic';
+    if (!finishStock && primary === null && secondary === null && glass === null) return;
     const primaryFlag = Paint.panelFlags(model, Paint.PRIMARY, finish);
     const secondaryFlag = Paint.panelFlags(model, Paint.SECONDARY, finish);
     const windowMap=(showroom ? Paint.SHOWROOM_BASES[model] : Paint.RACE_BASE)+0x100;
@@ -137,7 +138,7 @@
         }
       }
       const target = windowPane ? glass : role === Paint.PRIMARY ? primary : secondary;
-      if (target === null) continue; // zero is a valid target (black)
+      if (target === null && !finishStock) continue; // zero is custom black
       if (!copy) {
         // writeBuffer snapshots the data. Reuse this storage on the next frame
         // and never change the engine's shared memory.
@@ -145,10 +146,13 @@
         copy = scratch.subarray(0, scene.length);
         copy.set(scene);
       }
-      const marker = windowPane ? 0xa0000000 : role === Paint.PRIMARY ? primaryFlag : secondaryFlag;
+      let marker = windowPane ? 0xa0000000 : role === Paint.PRIMARY ? primaryFlag : secondaryFlag;
+      // Both paint bits together request the ROM pigment, including dark maps.
+      if (target === null) marker |= 0xc0000000;
       for (let k = i; k < i + 60; k += 20) {
         copy[k + 10] = (copy[k + 10] & ~Paint.FLAG_MASK) | marker;
-        copy[k + 19] = (copy[k + 19] & 0xff) | target;
+        if (target !== null) copy[k + 19] = (copy[k + 19] & 0xff) | target;
+        else if (finish === 'matte') copy[k + 10] &= ~0x100; // suppress the native specular pass
       }
     }
     return copy;

@@ -152,10 +152,12 @@ account details or ROM data are part of a design.
 
 ## Paint finish
 
-Select **Standard**, **Matte** or **Metallic** in the studio. Finish changes
-the shading of custom colors on the 3D preview, selector model and race car.
-Matte softens reflections. Metallic increases contrast and highlights. Stock
-panels, decals and the flat selection cards keep their original shading.
+Select **Standard**, **Matte** or **Metallic** in the studio. Each finish works with
+stock colors, custom colors or a mix of both on the 3D preview, selector
+model and race car. Leave both color channels on **Stock** to change only
+the finish. **Standard** restores the original factory shading on stock panels.
+Matte softens reflections. Metallic increases contrast and highlights. Decals
+and the flat selection cards keep their original shading.
 Presets and share codes carry the finish with the colors. Old codes load as
 Standard. **Factory reset** clears the finish and both color overrides.
 

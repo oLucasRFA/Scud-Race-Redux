@@ -34,7 +34,7 @@
     ['Primary','M3 4h15v6H3z M18 7h3v6h-9v3 M10 16h4v6h-4z','Change the main body color.'],
     ['Secondary','M12 2Q5 11 5 14a7 7 0 0 0 14 0Q19 11 12 2z M9 14q0 3 3 3','Style the stripes and contrasting body panels.'],
     ['Wheels','M12 2a10 10 0 1 1-.01 0M12 6a6 6 0 1 1-.01 0M12 6v6l-4 4m4-4 4 4','Recolor the rims without changing the tires.'],
-    ['Finish','M10 3l2 7 7 2-7 2-2 7-2-7-6-2 6-2zM19 2v6m-3-3h6','Choose a finish for custom body colors.'],
+    ['Finish','M10 3l2 7 7 2-7 2-2 7-2-7-6-2 6-2zM19 2v6m-3-3h6','Choose a finish for factory or custom paint.'],
     ['Race number','M10 3 6 21M18 3l-4 18M4 9h17M3 15h17','Edit digits, ink and the color behind your number.'],
     ['Window tint','M3 17l2-10 14-2 2 12H3zM10 7l-1 10M13 13l3-4M16 14l2-3','Tint the reflective glass while preserving transparency.'],
     ['Decals','M3 4h17v11l-5 5H3zM14 20v-6h6M7 9h8M7 13h3','Edit individual sponsor and team graphics.'],
@@ -225,7 +225,7 @@
     };
     screen('optionList',items[i][0],button(0,'<span data-delta="-1">‹</span><b id="choice"></b><span data-delta="1">›</span>')+
       button(1,icon(items[9][1])+'Restore original')+button(2,icon('M4 12l5 5L20 6')+'Apply'),[()=>apply(draft),()=>{draft[key]=list[0];adjust(0);focus(0);},()=>apply(draft)],
-      0,i===3?'Use left and right. Finish applies to custom body colors.':'Use left and right. Hold to advance faster.');
+      0,i===3?'Use left and right. Finish applies to stock and custom paint.':'Use left and right. Hold to advance faster.');
     actions[0].adjust=adjust; adjust(0);
   }
 
