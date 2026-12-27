@@ -210,12 +210,13 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "package: name='io.github.scudraceap.debug'"
           mkdir -p dist
-          cp "$APK" "dist/ScudRaceRedux-$VERSION-android-debug.apk"
-          sha256sum "dist/ScudRaceRedux-$VERSION-android-debug.apk"
+          OUTPUT="dist/ScudRaceRedux-$VERSION-android.apk"
+          cp "$APK" "$OUTPUT"
+          sha256sum "$OUTPUT"
       - uses: actions/upload-artifact@v6
         with:
           name: android-apk
-          path: client/android/dist/*.apk
+          path: client/android/dist/ScudRaceRedux-*-android.apk
           if-no-files-found: error
 
       - name: Check cold launch and resume on a portrait Android emulator
@@ -271,4 +272,4 @@ jobs:
           files: |
             artifacts/apworld/scudrace.apworld
             artifacts/windows-client/*-portable.exe
-            artifacts/android-apk/*.apk
+            artifacts/android-apk/ScudRaceRedux-*-android.apk
