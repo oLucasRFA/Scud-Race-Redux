@@ -191,3 +191,12 @@ dialog button+button{margin-left:1em;background:#d6e7ff}
   #profileBests{height:5.7em}
   #profiles .bay{min-height:12em}
 }
+
+#modeDialog{width:min(88vw,540px);background:linear-gradient(118deg,#12396d,#07172f 74%);border:1px solid #508dc8;border-top:4px solid #ffa52c;padding:clamp(20px,4vmin,42px);border-radius:12px}
+#modeDialog::backdrop{background:#01091bcc;backdrop-filter:blur(6px)}
+#modeDialog small{letter-spacing:.21em;color:#ffb340}
+#modeDialog h2{font:italic 900 clamp(22px,4vmin,38px) Arial;text-transform:uppercase;margin:.4em 0}
+#modeDialog h2:before{content:'/// ';color:#ffa124}
+#modeDialog article{color:#cfdef2;line-height:1.45}
+#modeDialog button{border-radius:6px;min-width:40%;padding:.8em 1em;background:#173963;color:white;border:1px solid #6293cb}
+#modeDialog button:is(:focus,:hover){background:linear-gradient(#ffdc75,#ff891b);color:#081731;outline:2px solid #ffe7aa}

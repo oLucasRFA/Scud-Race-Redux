@@ -8,7 +8,7 @@
   template.innerHTML = `<link rel="stylesheet" href="/ap/redux-menu.css">
 <main id="menu" hidden><header><b>MAIN MENU</b><span><button id="change">CHANGE ROM</button><button id="profileButton" aria-label="Manage local profiles" title="Manage local profiles (P / Y)">PLAYER 1</button></span></header><h1>${shell.logo}</h1><button id="titlePrompt" hidden>Press any button</button><nav aria-label="Main menu"></nav><footer><button id="return">BACK</button><div id=help></div></footer></main>
 <div id="modeCurtain" role="status" hidden><strong></strong><i class="redux-wait" aria-hidden="true"></i></div>
-<dialog><small>MODE PREVIEW</small><h2></h2><article></article><button id="cancel">BACK</button><button id="confirm" hidden>EXIT</button></dialog>`;
+<dialog id="modeDialog"><small>MODE PREVIEW</small><h2></h2><article></article><button id="cancel">BACK</button><button id="confirm" hidden>EXIT</button></dialog>`;
   root.append(template.content);
   root.addEventListener('click',e=>{
     const button=e.target.closest('button');
@@ -294,7 +294,7 @@
   async function activate() {
     if (choosing || !visible()) return;
     shell.arcade?.menuSound?.('confirm');
-    if (motion.matches) return openMode();
+    if (motion.matches || modes[index][0]==='Exit') return openMode();
     choosing = menu.inert = true;
     const animations = [];
     try {
@@ -321,7 +321,7 @@
     const [label,,, preview] = modes[index];
     if (preview) return openDialog(label, preview);
     if (label === 'Exit') {
-      openDialog(label, 'Close Scud Race Redux?', true);
+      openDialog('Exit game?', 'Close Scud Race Redux and return to your device?', true);
       confirm.textContent = 'EXIT';
       confirm.onclick = exitGame;
       return;

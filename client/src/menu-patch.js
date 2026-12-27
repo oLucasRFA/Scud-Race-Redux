@@ -194,34 +194,66 @@ function applyDisplay() {`);
       syncCabinetVolume,
       ...(() => {
         const clips = new Map();
-        let theme, themeOutput;
+        let theme, themeBuffer, loadingTheme, themeOutput, startedAt;
         const positionKey = 'redux.menuTheme.position';
+        let offset = 0;
+        try { offset = Number(sessionStorage.getItem(positionKey)) || 0; } catch {}
         const menus = new Set(['menu','race','studio','options','bindings','library','ghost-menu','multiplayer']);
         function pauseTheme() {
           if (!theme) return;
-          theme.pause();
-          try { sessionStorage.setItem(positionKey, String(theme.currentTime)); } catch {}
+          offset = (offset + theme.context.currentTime - startedAt) % themeBuffer.duration;
+          theme.stop();
+          theme.disconnect();
+          theme = null;
+          try { sessionStorage.setItem(positionKey, String(offset)); } catch {}
         }
         addEventListener('pagehide', pauseTheme);
+        function loopBuffer(ctx, decoded) {
+          // Trim quiet encoder padding, then overlap the tail with the first 60 ms.
+          const channels = Array.from({length:decoded.numberOfChannels},(_,n)=>decoded.getChannelData(n));
+          const quiet = i => channels.every(c=>Math.abs(c[i])<.001);
+          let a=0, b=decoded.length;
+          while (a<b && quiet(a)) a++;
+          while (b>a && quiet(b-1)) b--;
+          const blend=Math.round(decoded.sampleRate*.06);
+          if (b-a<blend*3) return decoded;
+          const loop=ctx.createBuffer(channels.length,b-a-blend,decoded.sampleRate);
+          channels.forEach((src,n)=>{
+            const dst=loop.getChannelData(n);
+            dst.set(src.subarray(a,b-blend));
+            for (let j=0;j<blend;j++) {
+              const t=j/(blend-1);
+              dst[j]=src[b-blend+j]*(1-t)+dst[j]*t;
+            }
+          });
+          return loop;
+        }
         function syncTheme() {
           const shell = window.ScudRedux;
-          // The launcher is a synchronous handoff between two screens.
           if (shell.phase === 'launcher') return;
           const inMenu = menus.has(shell.phase) || (shell.phase === 'split' && !shell.split?.racing);
-          if (!inMenu || audio.muted || !audio.context) return pauseTheme();
-          if (!theme) {
-            const ctx = audio.context;
-            theme = new Audio('/ap/MenuTheme.mp3');
-            theme.loop = true;
-            try {
-              const position = Number(sessionStorage.getItem(positionKey));
-              if (Number.isFinite(position) && position > 0) theme.currentTime = position;
-            } catch {}
-            themeOutput = ctx.createGain();
-            themeOutput.gain.value = 0.65;
-            ctx.createMediaElementSource(theme).connect(themeOutput).connect(uiOutput());
+          const ctx=audio.context;
+          if (!inMenu || audio.muted || !ctx) return pauseTheme();
+          if (theme) return;
+          if (!themeBuffer) {
+            if (!loadingTheme) loadingTheme=fetch('/ap/MenuTheme.mp3').then(r=>r.arrayBuffer())
+              .then(data=>ctx.decodeAudioData(data)).then(decoded=>{
+                themeBuffer=loopBuffer(ctx,decoded);
+                syncTheme();
+              }).catch(e=>{loadingTheme=null; console.warn('Menu theme unavailable',e);});
+            return;
           }
-          if (theme.paused) theme.play().catch(e => console.warn('Menu theme unavailable', e));
+          if (!themeOutput) {
+            themeOutput=ctx.createGain();
+            themeOutput.gain.value=.65;
+            themeOutput.connect(uiOutput());
+          }
+          theme=ctx.createBufferSource();
+          theme.buffer=themeBuffer;
+          theme.loop=true;
+          theme.connect(themeOutput);
+          startedAt=ctx.currentTime;
+          theme.start(0,offset % themeBuffer.duration);
         }
         function load(key, ctx) {
           const url = window.ScudRedux.menuClips?.[key];
