@@ -146,5 +146,12 @@ function createStorage(user,legacyReplays) {
   }
   return {root,at,backups,init,report,schedule,log,backup};
 }
-module.exports={createStorage,configureWindowsStorage};
+// Electron returns an error string. Only picker cancellation should resolve
+// with a falsy result in the driver panel.
+async function openDataFolder(shell,folder) {
+  const error=await shell.openPath(folder);
+  if (error) throw Error(error);
+  return true;
+}
+module.exports={createStorage,configureWindowsStorage,openDataFolder};
 

@@ -523,13 +523,12 @@ require('electron').ipcMain.handle?.('redux-driver-files',async(event,op,file)=>
     await localData.schedule(file);
     return localData.report();
   }
-  if (op==='backups' && dataReady) return !(await shell.openPath(localData.backups));
-  await fs.promises.mkdir(folder,{recursive:true});
-  if (op==='folder') {
-    const error=await shell.openPath(dataReady ? localData.root : USER_DIR);
-    if (error) throw Error(error);
-    return true;
+  if (op==='folder' || op==='backups') {
+    if (op==='backups' && !dataReady) throw Error('Backup storage unavailable.');
+    const target=op==='backups' ? localData.backups : (dataReady ? localData.root : USER_DIR);
+    return require('./storage-manager').openDataFolder(shell,target);
   }
+  await fs.promises.mkdir(folder,{recursive:true});
   const filters=[{name:'Scud Race Redux driver',extensions:['json']}];
   const limit=4*1024*1024;
   if (op==='export' && file?.format==='scud-redux-driver' && typeof file.name==='string') {

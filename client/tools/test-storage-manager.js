@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');
 const os=require('node:os');
 const path=require('node:path');
-const {createStorage}=require('../src/storage-manager');
+const {createStorage,openDataFolder}=require('../src/storage-manager');
 (async()=>{
   const user=await fs.mkdtemp(path.join(os.tmpdir(),'redux-storage-test-'));
   const legacy=path.join(user,'Scud Race Replays');
@@ -41,6 +41,11 @@ const {createStorage}=require('../src/storage-manager');
     await fs.writeFile(path.join(legacy,'sample.srr'),'race');
     await fs.writeFile(path.join(user,'addresses.json'),'{}');
     await store.init();
+    assert.equal(await openDataFolder({openPath:async dir=>{
+      assert.equal(dir,store.backups);
+      return '';
+    }},store.backups),true);
+    await assert.rejects(openDataFolder({openPath:async()=>'Access denied'},store.backups),/Access denied/);
     assert.equal(await fs.readFile(store.at('Replays','sample.srr'),'utf8'),'race');
     assert.equal(await fs.readFile(store.at('Profiles','Driver-A.json'),'utf8'),'driver');
     assert.equal(await fs.readFile(store.at('Archipelago','addresses.json'),'utf8'),'{}');
