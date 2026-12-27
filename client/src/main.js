@@ -88,7 +88,16 @@ const GAME_DIR = app.isPackaged
   ? path.join(process.resourcesPath, 'game')
   : path.join(__dirname, '..', 'game');
 const OVERLAY_DIR = path.join(__dirname, 'overlay');
-const USER_DIR = app.getPath('userData');
+function userDirectory() {
+  if (process.platform!=='win32' || SMOKE_TEST) return app.getPath('userData');
+  try { return require('./storage-manager').configureWindowsStorage(app); }
+  catch (error) {
+    dialog.showErrorBox('Scud Race Redux', 'Cannot open local data. Close other copies of the game and try again.\n'+error.message);
+    app.exit(1);
+    throw error;
+  }
+}
+const USER_DIR=userDirectory();
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',

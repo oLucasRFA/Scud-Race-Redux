@@ -26,8 +26,36 @@ async function atomic(file,data) {
     await fs.rename(temp,file);
   } finally { await fs.unlink(temp).catch(()=>{}); }
 }
+// Run before Chromium opens IndexedDB, Local Storage or the single-instance lock.
+// Renames stay on the same volume. If interrupted, the next launch resumes at
+// the inner folder. Never merge two independently populated profiles.
+function configureWindowsStorage(app) {
+  const disk=require('node:fs');
+  const base=app.getPath('appData');
+  const old=path.join(base,'ScudRaceAP');
+  const root=path.join(base,'Scud Race Redux');
+  const current=app.getPath('userData');
+  if (path.relative(old,current) && path.relative(root,current)) return current;
+  function relocate(from,to) {
+    if (!disk.existsSync(from)) return;
+    if (!disk.lstatSync(from).isDirectory()) throw Error('Unexpected data path: '+from);
+    if (disk.existsSync(to)) {
+      if (!disk.lstatSync(to).isDirectory()) throw Error('Unexpected data path: '+to);
+      if (disk.readdirSync(to).length) return;
+      disk.rmdirSync(to); // Only an empty directory created at startup.
+    }
+    disk.renameSync(from,to);
+  }
+  relocate(old,root);
+  disk.mkdirSync(root,{recursive:true});
+  if (!disk.lstatSync(root).isDirectory()) throw Error('Unexpected data path: '+root);
+  relocate(path.join(root,'Scud Race Redux'),path.join(root,'Game Data'));
+  app.setPath('userData',root);
+  app.setPath('sessionData',root);
+  return root;
+}
 function createStorage(user,legacyReplays) {
-  const root=path.join(user,'Scud Race Redux');
+  const root=path.join(user,process.platform==='win32'?'Game Data':'Scud Race Redux');
   const at=(group,name='')=>path.join(root,group,name);
   const marker=at('Cache','clear-on-start');
   const backups=at('Profiles','Backups');
@@ -118,5 +146,5 @@ function createStorage(user,legacyReplays) {
   }
   return {root,at,backups,init,report,schedule,log,backup};
 }
-module.exports={createStorage};
+module.exports={createStorage,configureWindowsStorage};
 

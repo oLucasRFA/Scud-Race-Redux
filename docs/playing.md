@@ -82,9 +82,11 @@ the cabinet. You can rename drivers and delete inactive custom profiles.
 In the Windows main menu, open **Options → Driver**. **Export profile**
 saves the active driver's name, badge, race history, records, GT Studio designs,
 local mode progress and core display, audio and control preferences in a JSON
-file. The default folder is `%APPDATA%\ScudRaceAP\Scud Race Redux\Profiles`. **Import profile**
+file. The default folder is `%APPDATA%\Scud Race Redux\Game Data\Profiles`. **Import profile**
 creates a new driver and adds a number to duplicate names. Select the imported
 driver under **Local profiles** when ready. Export again to capture later changes.
+
+Windows moves the previous ScudRaceAP folder on first launch. If both locations contain data, the new location takes precedence and the old files remain untouched.
 
 **Open local data folder** opens the organized Scud Race Redux folder. The JSON files
 are portable snapshots. Live profiles remain in Local Storage. The export
@@ -94,7 +96,7 @@ connection and seed data.
 ### Storage on Windows
 
 Open **Options → Storage** from the main menu. Select a size to refresh it.
-**Open local data folder** opens `%APPDATA%\ScudRaceAP\Scud Race Redux`.
+**Open local data folder** opens `%APPDATA%\Scud Race Redux\Game Data`.
 On first use the game copies legacy profile exports, Archipelago address
 mappings and recordings from the previous locations, keeping the originals.
 Check the copies before retiring any old folders. Usage excludes old copies.

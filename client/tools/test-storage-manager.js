@@ -9,6 +9,30 @@ const {createStorage}=require('../src/storage-manager');
   const legacy=path.join(user,'Scud Race Replays');
   const store=createStorage(user,legacy);
   try {
+    if (process.platform==='win32') {
+      const base=path.join(user,'Roaming');
+      const old=path.join(base,'ScudRaceAP');
+      const root=path.join(base,'Scud Race Redux');
+      const paths={appData:base,userData:old};
+      const app={getPath:k=>paths[k],setPath:(k,v)=>{paths[k]=v;}};
+      for (const dir of ['Local Storage','IndexedDB','Scud Race Redux/Profiles','Scud Race Redux/Replays']) {
+        await fs.mkdir(path.join(old,dir),{recursive:true});
+        await fs.writeFile(path.join(old,dir,'sample'),dir);
+      }
+      const {configureWindowsStorage}=require('../src/storage-manager');
+      assert.equal(configureWindowsStorage(app),root);
+      assert.equal(paths.sessionData,root);
+      assert.equal(paths.userData,root);
+      assert.equal(configureWindowsStorage(app),root);
+      await assert.rejects(fs.stat(old),{code:'ENOENT'});
+      for (const dir of ['Local Storage','IndexedDB','Game Data/Profiles','Game Data/Replays']) {
+        assert.equal(await fs.readFile(path.join(root,dir,'sample'),'utf8'),dir.replace('Game Data','Scud Race Redux'));
+      }
+      await fs.mkdir(old);
+      await fs.writeFile(path.join(old,'other'),'keep');
+      configureWindowsStorage(app);
+      assert.equal(await fs.readFile(path.join(old,'other'),'utf8'),'keep');
+    }
     for (const name of ['Scud Race Replays','Profiles','IndexedDB','Local Storage','Cache','Code Cache','Service Worker']) {
       await fs.mkdir(path.join(user,name));
       await fs.writeFile(path.join(user,name,'item'),'test');
