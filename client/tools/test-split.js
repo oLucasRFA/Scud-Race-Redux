@@ -33,6 +33,12 @@ const vm=require('node:vm'),fs=require('node:fs');
   head[0]=5120;
   for(let n=0;n<31;n++){pump();assert.ok(block.every(v=>v>0));}
   assert.equal(mixer.underruns,0);
+  for(let n=0;n<12;n++) pump();
+  assert.equal(mixer.underruns,1);
+  head[0]+=5120; pump();
+  assert.equal(mixer.primed,false);
+  head[0]+=1536; pump();
+  assert.equal(mixer.primed,true);
   out.attach(memory,0);
   pump();
   assert.equal(mixer.primed,false);

@@ -69,7 +69,10 @@ function patch(file, source) {
       this.reserve = drivers === 4 ? 5120 : 3072;
       this.target = this.reserve;
       this.primed = false; this.level = this.frac = this.calm = 0; this.rate = 1;`);
-    replace('Math.max(3072, this.target >> 1)', 'Math.max(this.reserve, this.target >> 1)');
+    // After a stall the adaptive target rises. Refilling only half of it
+    // leaves the mixer exposed to the next stall for several seconds.
+    replace('Math.max(3072, this.target >> 1)',
+      '(this.reserve > 3072 ? this.target : Math.max(3072, this.target >> 1))');
     replace('this.target > 3072', 'this.target > this.reserve');
     replace('Math.max(3072, this.target - 512)', 'Math.max(this.reserve, this.target - 512)');
   }
@@ -164,7 +167,7 @@ function applyDisplay() {`);
       exitReplay: () => restartWith({view:'redux-return',mode:'local'}),
       cachedReplay: async record => {
         host.setPaused(true);
-        host.pendingDraw=false;
+        host.everyRefresh=host.pendingDraw=false;
         controls.enabled=false;
         host.backupSaved=()=>{};
         host.onError=()=>window.ScudRedux.replays.failed();
@@ -310,8 +313,17 @@ function applyDisplay() {`);
         host.setPaused(true);
         controls.enabled=false;
         await window.ScudRedux.replays?.flush();
-        try { await audio.start(); } catch {}
-        if (window.ScudRedux.phase === 'split') audio.setVolume(settings.volume);
+        // All exits from a linked race reload the menu. Keep the original
+        // worker for its final NVRAM save, but release the fifth GPU device.
+        if (window.ScudRedux.phase !== 'split') return;
+        host.pendingDraw=false;
+        const background=host.renderer;
+        host.renderer=null;
+        background?.device?.destroy();
+        // AudioOutput.attach retains the ring until the worklet is ready.
+        // An unavailable audio device must not stall linked cabinet startup.
+        audio.start().catch(()=>{});
+        audio.setVolume(settings.volume);
         return audio;
       },
       exitSplit: () => restartRedux({view:'redux-profile',mode:'local'}),
