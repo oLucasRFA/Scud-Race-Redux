@@ -32,6 +32,16 @@ svg{width:1.18em;height:1.18em;fill:none;stroke:currentColor;stroke-width:1.9;st
  color:#e6efff;font-size:calc(var(--card)*.141);text-transform:uppercase;padding:0;outline:0;
  transition:transform .47s cubic-bezier(.2,.77,.21,1),opacity .38s,border-color .25s,color .25s,box-shadow .32s;
 }
+/* Keep the idle lift independent of the carousel's slot transforms. */
+@keyframes orbitLift {
+ 0%, 76%, 100% { translate:0 0 }
+ 35% { translate:0 max(-1vh,-.65vw) }
+}
+@media (prefers-reduced-motion:no-preference) {
+ #menu:not(.title) .row { animation:orbitLift 5.4s ease-in-out infinite }
+ #menu .row:nth-of-type(3n+1) { animation-delay:-.36s }
+ #menu .row:nth-of-type(3n+2) { animation-delay:-.72s }
+}
 #menu .row:before{content:'';position:absolute;inset:0;border-radius:inherit;opacity:0;transition:opacity .24s;
  background:linear-gradient(125deg,#fff2 31%,transparent 31.3%),radial-gradient(ellipse at 41% 16%,#ffed98,transparent 52%),linear-gradient(165deg,#ffca5b,#ff8116 85%,#ffa536);
  box-shadow:inset 0 0 .5em #fff8}
