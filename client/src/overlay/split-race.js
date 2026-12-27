@@ -177,6 +177,9 @@
         host.renderer=renderer;
         renderer.splitGarage=seat.garage;
         renderer.drsEnabled=true;
+        // Four independent WebGPU devices otherwise reserve up to twice
+        // the geometry size each. Use the engine's compact growth policy.
+        if(seats.length===4) renderer.tight=true;
         renderer.device.lost.then(info=>error(Error(info.message||'GPU unavailable.')));
       }
       async function prepare(i) {
