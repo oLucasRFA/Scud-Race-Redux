@@ -82,9 +82,13 @@ the cabinet. You can rename drivers and delete inactive custom profiles.
 In the Windows main menu, open **Options → Driver**. **Export profile**
 saves the active driver's name, badge, race history, records, GT Studio designs,
 local mode progress and core display, audio and control preferences in a JSON
-file. The default folder is `%APPDATA%\Scud Race Redux\Game Data\Profiles`. **Import profile**
+file. Exports and automatic backups also include motion controls, HUD layout,
+notification preferences and the Archipelago shortcut. The default folder is
+`%APPDATA%\Scud Race Redux\Game Data\Profiles`. **Import profile**
 creates a new driver and adds a number to duplicate names. Select the imported
-driver under **Local profiles** when ready. Export again to capture later changes.
+driver under **Local profiles** when ready. Invalid colors, out-of-range frost
+and presets for the wrong car are rejected before the driver is created.
+Export again to capture later changes.
 
 Windows moves the previous ScudRaceAP folder on first launch. If both locations contain data, the new location takes precedence and the old files remain untouched.
 
@@ -149,6 +153,15 @@ folder when prompted or select **Choose folder** in the library. See the
 [replay guide](replays.md) for controls, sharing and compatibility.
 
 ### Your first Archipelago race
+
+Redux keeps goal flags and pending checks separate for each seed, team and
+slot. Reconnect to the same team to resume. Older entries without a reliable
+team identity stay on disk and are not replayed automatically. Check your
+server progress after upgrading. A check that existed only in an old offline
+queue may need to be completed again.
+
+If the connection drops at the goal, reconnect. Redux rechecks the goal
+and sends the completion status again when the conditions are met.
 
 Choose **Archipelago** in the main menu. Its cabinet and progression are
 separate from local races. Open **Connection**, enter the server, slot name and optional password, then choose **Connect**.

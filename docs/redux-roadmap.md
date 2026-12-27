@@ -6,6 +6,10 @@ Scud Race Redux aims to make the arcade game feel at home on a console. The cabi
 
 ## Latest review
 
+Audit 01 covers goal delivery after reconnect, team isolation, paint rollback,
+profile transfer and validation, backup folder errors and Android asset naming.
+Live multiworld testing and a published build remain separate checks.
+
 | Status | Area | Result or next test |
 | --- | --- | --- |
 | Implemented | Menu | Titles keep their line breaks. The carousel floats gently between inputs. On confirmation, the arrows slide out, the other cards drop away and the selected card grows into a named transition that waits for the next screen. Reduced motion skips the sequence. The logo and loading ring are centered together. The interface adds a blue highlight to REDUX. |
