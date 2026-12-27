@@ -35,6 +35,13 @@ editor. Left/right changes a value and the shoulder buttons rotate the model.
 Guest designs last only for this session. **Cancel** discards the draft.
 B, Circle or Esc returns everyone to layout and clears ready flags.
 
+Open **Race controls** before selecting Ready. Use left/right on **Action**
+and **Input**, then confirm **Apply** or **Swap**. **Done** returns to the
+driver menu. **Restore defaults** resets the current device type. Each
+profile keeps separate keyboard and gamepad bindings. Guest bindings last
+for the session. Menu navigation, Start, Back and the analog steering axis
+stay fixed.
+
 Select **Ready** again to undo it before the last driver confirms. When all
 drivers are ready the game boots separate linked cabinets locally, with P1
 audio. A split race ends an active Archipelago connection. The original

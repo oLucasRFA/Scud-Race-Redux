@@ -8,7 +8,7 @@ Scud Race Redux aims to make the arcade game feel at home on a console. The cabi
 
 Audit 01 covers goal delivery after reconnect, team isolation, paint rollback,
 profile transfer and validation, backup folder errors and Android asset naming.
-Live multiworld testing and a published build remain separate checks.
+A local Archipelago 0.6.8 server with two disposable slots confirmed automatic reconnection, queued check delivery and goal status after a forced drop. The goal condition was simulated. A full ROM run in a live multiworld remains open.
 
 | Status | Area | Result or next test |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ Live multiworld testing and a published build remain separate checks.
 | Verified on Windows | Paint | All four GTs completed six laps of Super Beginner with automated input and extra time. Number 64, custom plate colors, decals and rims stayed active through the finish and results. Selection and confirmation use the original arcade photos with the two saved body colors. Physical Android and compact split-screen tests remain open. |
 | Implemented | Audio | MoveMenu, ConfirmMenu and BackMenu follow the interface volume and mute setting. An Electron test with the ROM confirmed one sound per main menu action with cabinet volume at zero. All three WAV files were verified in the Android WebView bundle. |
 | Implemented | Branding | Both README logos use the menu lettering and its blue highlight. Refresh both captures when the menu logo changes. |
-| Under review | Multiplayer | Repeat the three- and four-driver tests, including the spectator view and individual results. Test Online and LAN between two machines. |
+| Under review | Multiplayer | Repeat the three-driver spectator test and validate four physical controllers. Test Online and LAN between two machines. |
 | Pending | Android | Test the ROM, touch controls, audio and replays on a physical device. |
 | Planned | Grand Prix | Define the course list, rules, scoring and saved progress. New courses require collision and AI support. |
 
@@ -138,15 +138,17 @@ Each profile has its own garage, five designs per GT, statistics, settings, reco
 
 **Multi Player → Split Screen** supports two to four participants. Press Start on each controller. One keyboard can join with Enter. P1 chooses a vertical or horizontal split for two, a larger view for any driver or a grid with Live TV for three, or an equal grid for four. Live TV cycles through the three drivers' cameras. Desktop users can open a window per driver when enough extended displays are available.
 
-Each participant selects a unique profile or a guest, sets **Use GT Studio** and can edit all four designs in their own area. Back cancels setup for everyone. When everyone selects **Ready**, locally linked cabinets start in sync with P1 audio. During a race, Start on any controller or Esc pauses all cabinets. Resume or confirm a group exit from the menu. Holding Back or Esc ends the session. Simultaneous replay recording and per-driver control remapping are pending.
+Each participant selects a unique profile or a guest, sets **Use GT Studio** and can edit all four designs in their own area. Back cancels setup for everyone. When everyone selects **Ready**, locally linked cabinets start in sync with P1 audio. During a race, Start on any controller or Esc pauses all cabinets. Resume or confirm a group exit from the menu. Holding Back or Esc ends the session. Race controls can be remapped independently by profile for keyboard and gamepad. Simultaneous replay recording remains pending.
 
 **Validation results**
 
 - Local ROM tests reached racing with two, three and four simulated controllers. On Windows, two physical controllers and two extended monitors confirmed independent views and P1 audio, with a brief frame drop at startup. Simulated controllers confirmed shared pause in two windows and with four drivers.
-- A Super Beginner test with two profiles and extra time recorded six laps, a win and the best time for the Ferrari. The Porsche recorded five laps and an unfinished attempt. Both histories remained separate after reloading. Four physical controllers and extended Windows and Android performance tests remain pending.
+- A Super Beginner test with two profiles and extra time recorded six laps, a win and the best time for the Ferrari. The Porsche recorded five laps and an unfinished attempt. Both histories remained separate after reloading. A four-profile run with simulated controls and extended time verified distinct renderer paint settings and persisted histories after reload. P4 won in six laps. The other three completed five laps without receiving a win or record. Four physical controllers and extended Windows and Android performance tests remain pending.
 - Local cabinets exchange data through shared memory. Graphics preparation and setup of the next cabinet overlap ROM loading, with one decompression at a time. For four drivers on machines with up to 12 logical processors, the engine limits concurrent scene creation. In a 30-second 1080p test with four simulated controllers, each view averaged 56.7–56.8 FPS. Memory use was about 3.8 GB. Audio briefly dropped twice. Pause and resume stayed synchronized.
 
 To repeat the results test, serve updated Android assets on localhost port 47811. From `client`, with Playwright and Chromium installed, run `node tools/test-split-rom.js PATH_TO_ZIP 2 --results`. This uses disposable profiles, simulated controllers and extra countdown time. The ROM determines laps, times and standings. The browser test speeds up simulation and renders only some frames, so it cannot measure FPS.
+
+- Four drivers now use compact geometry buffers and release the dormant menu GPU device. The mixer resets on cabinet switches and refills to its adaptive target after a four-seat stall. A 60-second Windows Electron run at 1080p with four simulated pads measured 57.49–57.51 FPS per view. The audio underrun count stayed at two throughout the sample, with both events before sampling. Shared pause and resume passed. Summed process working sets were about 4,004 MiB after resume. A repeatable RAM reduction and extended physical-device audio stability remain unverified.
 
 ### Grand Prix
 
