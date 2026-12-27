@@ -49,9 +49,11 @@
     autoLaunch: intent?.view === 'single-start' && intent?.mode === 'local' && intent.autoLaunch === true,
     get demo() { return this.phase === 'attract' || this.phase === 'boot'; },
     get blocking() { return !['setup','play'].includes(phase); },
+    resumeTitle: intent?.view === 'redux-single' ? 'Single Player' : intent?.view === 'redux-archipelago' ? 'Archipelago' : null,
     replaceROM: intent?.view === 'rom',
     chooseROM(message = '') {
       if (this.arcade || phase === 'error') return;
+      this.cancelModeTitle?.();
       this.phase = 'rom';
       host.hidden = load.hidden = false;
       choose.hidden = false;
@@ -97,6 +99,7 @@
       if (resuming === 'redux-single' || resuming === 'redux-archipelago') {
         load.hidden = true;
         this.openRaceSetup?.(this.mode);
+        this.finishModeTitle?.();
         return;
       }
       if (resuming === 'single-start') {

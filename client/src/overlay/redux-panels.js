@@ -560,7 +560,7 @@
     } else if (rows[cursor].adjust) activate(rows[cursor],key==='right'?1:-1);
   }
   addEventListener('keydown',e=>{
-    if (panel.hidden || connectionOpen() || root.querySelector('dialog[open]') || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (shell.modeTransition?.() || panel.hidden || connectionOpen() || root.querySelector('dialog[open]') || e.altKey || e.ctrlKey || e.metaKey) return;
     const key={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'accept',
       NumpadEnter:'accept',Space:'accept',Escape:'back',KeyQ:'prev',KeyE:'next'}[e.code];
     if (!key) return;
@@ -573,6 +573,7 @@
   function poll(time) {
     if (panel.hidden) return;
     frame=requestAnimationFrame(poll);
+    if (shell.modeTransition?.()) { held=undefined; return; }
     const pad=shell.menuPad();
     const pressed=n=>pad?.buttons[n]?.pressed;
     const x=pad?.axes[0]||0,y=pad?.axes[1]||0;

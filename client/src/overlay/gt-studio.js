@@ -522,7 +522,9 @@
     rotate((e.clientX-dragX)*6/canvas.clientWidth);dragX=e.clientX;
   };
   const loader=$('#loading');
+  let finishOpening;
   function report(value) {
+    if (value<0) finishOpening?.();
     loader.disabled=value>=0;
     loader.firstElementChild.textContent=value<0?'Preview unavailable · Retry':'';
     loader.setAttribute('aria-label',value<0?'Retry preview':'Loading');
@@ -538,7 +540,7 @@
   function tick(t) {
     const dt=clamp(t-last,60); last=t;
     if (!document.hidden) {
-      padInput(t,dt);
+      if (!shell.modeTransition?.()) padInput(t,dt);
       if (page.hidden) return;
       const ready=!!view?.ready(id);
       if (turnKey) rotate((['KeyJ','ArrowLeft'].includes(turnKey)?-1:1)*dt*.002);
@@ -553,6 +555,8 @@
         canvas.style.visibility=ready?'visible':'hidden';
         page.classList.toggle('ready',ready);
         if (ready) {
+          finishOpening?.();
+          finishOpening=null;
           try { view.draw(id,angle,inspecting?1.04:1,compare?stock:(slotPreview||draft)); }
           catch (error) { console.warn('[GT Studio]',error);view.destroy();view=null;report(-1); }
         }
@@ -561,6 +565,8 @@
     frame=requestAnimationFrame(tick);
   }
   function dispose(keep=false) {
+    finishOpening?.();
+    finishOpening=null;
     cancelAnimationFrame(frame);
     clearTimeout(notifyTimer);
     page.hidden=true; $('#toast').hidden=true;
@@ -572,7 +578,9 @@
     id=garage.current; page.hidden=false; angle=-2.38;
     held=undefined; last=performance.now(); turnKey=null; pendingTurn=0; spin=true; inspecting=false;
     canvas.style.visibility='hidden'; page.classList.remove('ready');
+    const ready = new Promise(resolve=>{ finishOpening=resolve; });
     main(0); prepare(); frame=requestAnimationFrame(tick);
+    return ready;
   }
   addEventListener('resize',()=>{dirty=true;});
   addEventListener('pagehide',e=>{if (!page.hidden&&!e.persisted) dispose();});

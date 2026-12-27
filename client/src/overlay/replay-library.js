@@ -172,7 +172,7 @@
     hints(source||(matchMedia('(pointer:coarse)').matches?'touch':'keyboard'));
     startPad();
     message('');
-    void run(async()=>{
+    return run(async()=>{
       await storage.choose();
       await refresh(text||sessionStorage.getItem('srr-warning')||'',sessionStorage.getItem('srr-selected'));
       sessionStorage.removeItem('srr-warning');
@@ -454,6 +454,7 @@
   function visible() { return ['library','watch','replay-load'].includes(shell.phase); }
   const steps={Comma:-1,Period:1,BracketLeft:-5,BracketRight:5};
   addEventListener('keydown',e=>{
+    if (shell.modeTransition?.()) return;
     if (!visible()) return;
     e.stopImmediatePropagation();
     if (e.code==='Tab') return;
@@ -492,6 +493,7 @@
     let last=performance.now();
     function poll(now) {
       if (!visible()) return;
+      if (shell.modeTransition?.()) { frame=requestAnimationFrame(poll); return; }
       const pad=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.connected);
       const hit=i=>pad?.buttons[i]?.pressed;
       const axis=i=>Math.abs(pad?.axes[i]||0)>.16?pad.axes[i]:0;

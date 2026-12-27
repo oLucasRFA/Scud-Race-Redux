@@ -7,6 +7,7 @@
   const template = document.createElement('template');
   template.innerHTML = `<link rel="stylesheet" href="/ap/redux-menu.css">
 <main id="menu" hidden><header><b>MAIN MENU</b><span><button id="change">CHANGE ROM</button><button id="profileButton" aria-label="Manage local profiles" title="Manage local profiles (P / Y)">PLAYER 1</button></span></header><h1>${shell.logo}</h1><button id="titlePrompt" hidden>Press any button</button><nav aria-label="Main menu"></nav><footer><button id="return">BACK</button><div id=help></div></footer></main>
+<div id="modeCurtain" role="status" hidden><strong></strong><i class="redux-wait" aria-hidden="true"></i></div>
 <dialog><small>MODE PREVIEW</small><h2></h2><article></article><button id="cancel">BACK</button><button id="confirm" hidden>EXIT</button></dialog>`;
   root.append(template.content);
   root.addEventListener('click',e=>{
@@ -201,12 +202,17 @@
     if (pausedRace) { hide(); void shell.arcade.resume(); }
     else { window.ScudStudioRenderer?.clearCache(); showTitle(); }
   }
+  let pendingDialog = false;
   function openDialog(title, body, exit = false) {
     clearTimeout(idle);
     dialog.querySelector('small').textContent = exit ? 'CONFIRM' : 'COMING SOON';
     dialog.querySelector('h2').textContent = title;
     dialog.querySelector('article').textContent = body;
     confirm.hidden = !exit;
+    if (choosing) pendingDialog = true;
+    else showDialog();
+  }
+  function showDialog() {
     dialog.showModal();
     root.getElementById('cancel').focus();
   }
@@ -232,31 +238,84 @@
       window.ScudAP?.client?.disconnect?.();
       if (dialog.open) dialog.close();
       hide();
-      shell.arcade.restartMode(mode);
+      if (choosing) host.hidden = false;
+      return shell.arcade.restartMode(mode);
     };
     if (pausedRace || window.ScudAP?.client?.isConnected) {
       openDialog('Change race mode', 'The cabinet will restart. Your saved records stay separate. Any current race or connection will end.', true);
       dialog.querySelector('small').textContent = 'CONFIRM';
       confirm.textContent = 'CONTINUE';
       confirm.onclick = restart;
-    } else restart();
+    } else return restart();
+  }
+  const curtain = root.getElementById('modeCurtain');
+  const wait = ms => new Promise(resolve=>setTimeout(resolve,ms));
+  shell.modeTransition = () => choosing || !curtain.hidden;
+  function showModeTitle(label,resumed=false) {
+    curtain.classList.toggle('resumed',resumed);
+    curtain.querySelector('strong').textContent = label;
+    curtain.hidden = false;
+  }
+  async function revealMode() {
+    // Give the destination a paint before exposing it, even for synchronous panels.
+    if (!motion.matches) {
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const fade = curtain.animate([{opacity:1},{opacity:0}],{duration:330,easing:'ease-in-out',fill:'forwards'});
+      await Promise.race([fade.finished.catch(()=>{}),wait(450)]);
+      curtain.hidden = true;
+      fade.cancel();
+    } else curtain.hidden = true;
+  }
+  // A switch between the local and AP cabinets reloads the document.
+  if (shell.resumeTitle && !motion.matches) showModeTitle(shell.resumeTitle,true);
+  shell.finishModeTitle = () => { if (!curtain.hidden) void revealMode(); };
+  shell.cancelModeTitle = () => { curtain.hidden = true; };
+
+  async function depart(label, animations) {
+    const animate = (el, end, duration, delay=0, easing='cubic-bezier(.4,0,.55,1)') => {
+      const anim = el.animate([el===curtain?{opacity:0}:{},end],{duration,delay,easing,fill:'forwards'});
+      animations.push(anim);
+      return anim;
+    };
+    arrows.forEach((arrow,i)=>animate(arrow,{translate:(i?'32vw':'-32vw')+' 0',opacity:0},340));
+    animate(dots,{translate:'0 18vh',opacity:0},280);
+    buttons.forEach((card,i)=>{
+      if (i===index) {
+        animate(card,{transform:'translate(-50%,-50%) scale(1.075)'},500,0,'cubic-bezier(.2,.72,.23,1)');
+      } else if (card.dataset.layer!=='3') {
+        animate(card,{translate:'0 88vh',opacity:0},435,card.dataset.layer==='1'?45:0);
+      }
+    });
+    await wait(325);
+    showModeTitle(label);
+    const cover = animate(curtain,{opacity:1},300,0,'ease-in-out');
+    await Promise.race([cover.finished.catch(()=>{}),wait(430)]);
   }
   async function activate() {
     if (choosing || !visible()) return;
     shell.arcade?.menuSound?.('confirm');
+    if (motion.matches) return openMode();
     choosing = menu.inert = true;
-    if (!motion.matches) {
-      const flash = 'invert(1) saturate(1.3)';
-      const pulse = buttons[index].animate([
-        {scale:1,filter:'none'}, {scale:.96,filter:flash}, {scale:1,filter:'none'},
-        {scale:1.03,filter:flash}, {scale:1.06,filter:'none'}
-      ],{duration:360,easing:'steps(4, end)'});
-      await Promise.race([pulse.finished.catch(()=>{}),new Promise(resolve=>setTimeout(resolve,440))]);
-      pulse.cancel();
+    const animations = [];
+    try {
+      await depart(modes[index][0],animations);
+      if (!visible()) return;
+      const hold = wait(230);
+      const ready = openMode();
+      // Release the carousel behind the opaque title before returning to it.
+      animations.splice(0).forEach(anim=>anim.cancel());
+      // On a slow device let the destination's own loader or retry button take over.
+      await Promise.all([hold,Promise.race([ready,wait(6000)])]);
+      await revealMode();
+    } finally {
+      animations.forEach(anim=>anim.cancel());
+      curtain.hidden = true;
+      choosing = menu.inert = false;
+      if (pendingDialog) {
+        pendingDialog = false;
+        showDialog();
+      }
     }
-    choosing = menu.inert = false;
-    if (!visible()) return;
-    openMode();
   }
   function openMode() {
     const [label,,, preview] = modes[index];
@@ -270,21 +329,18 @@
     if (label === 'Single Player' || label === 'Archipelago') return switchMode(label === 'Archipelago' ? 'ap' : 'local');
     if (label === 'Ghost Battle') {
       hide();
-      shell.ghost.ui.open(source);
-      return;
+      return shell.ghost.ui.open(source);
     }
     if (label === 'Replays') {
       hide();
-      shell.replays.ui.open(source);
-      return;
+      return shell.replays.ui.open(source);
     }
     if (label === 'GT Studio') {
       if (!shell.studio) return openDialog('GT Studio', 'Garage unavailable. Reload the game and try again.');
       hide(true);
       shell.phase = 'studio';
       host.hidden = false;
-      shell.studio.open(source, device => { hints(device); shell.openMenu(); });
-      return;
+      return shell.studio.open(source, device => { hints(device); shell.openMenu(); });
     }
     hide();
     if (label === 'Options') return shell.panels.options(source);
@@ -618,6 +674,7 @@
     else { select(index + key); buttons[index].focus({ preventScroll:true }); }
   }
   addEventListener('keydown', e => {
+    if (shell.modeTransition() && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (shell.phase==='title') {
       if (e.altKey || e.ctrlKey || e.metaKey || ['Alt','Control','Shift','Meta'].includes(e.key)) return;
       e.preventDefault();

@@ -204,7 +204,7 @@
     show('menu','Time Lap   /   Local challenge','Ghost','',()=>{close();shell.openMenu();});
     $('.gb-title').insertAdjacentHTML('beforeend',' <em>Battle</em>');
     $('.gb-bar b').textContent='Select rival';
-    void refresh(hash);
+    return refresh(hash);
   }
   $('#gbBack').onclick=()=>back?.();
   $('#gbSort').onclick=()=>{fast=!fast;render(rows[index].hash);};
@@ -310,7 +310,7 @@
     targets[(pos+step+targets.length)%targets.length].focus({preventScroll:true});
   }
   addEventListener('keydown',e=>{
-    if (panel.hidden) return;
+    if (panel.hidden || shell.modeTransition?.()) return;
     e.stopImmediatePropagation();
     const key=({Enter:'select',Space:'select',Escape:'back',ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'})[e.code];
     if (!key) return;
@@ -322,6 +322,7 @@
   function poll() {
     if (panel.hidden) return;
     frame=requestAnimationFrame(poll);
+    if (shell.modeTransition?.()) { previous=undefined; return; }
     const pad=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.connected);
     const down=i=>pad?.buttons[i]?.pressed;
     const x=pad?.axes[0]||0,y=pad?.axes[1]||0;
