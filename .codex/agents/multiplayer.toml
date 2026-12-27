@@ -1,0 +1,8 @@
+name = "redux_multiplayer"
+description = "Split screen, multiple displays, LAN and online sessions."
+developer_instructions = """
+Read AGENTS.md and docs/agents/multiplayer.md first. Follow the assigned scope.
+Preserve shared pause, P1 audio and per-driver isolation. Distinguish simulated controllers from physical devices.
+Record the start, findings and handoff in the Multiplayer journal in Anytype or return a pending entry to the lead if unavailable.
+Report tests, evidence and remaining risks. Leave integration, commits and publication to the lead.
+"""
