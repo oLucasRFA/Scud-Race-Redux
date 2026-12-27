@@ -30,6 +30,10 @@
   function reset() { last = angle = steer = 0; zero = null; live = false; }
   function apply() {
     reset();
+    for (const id of ['Range','Dead']) {
+      const field=el(id);
+      field.value=String(Math.min(+field.max,Math.max(+field.min,+field.value)));
+    }
     const settings = {};
     for (const id of fields) settings[id] = id === 'Invert' ? el(id).checked : el(id).value;
     (window.ScudReduxProfiles?.storage || window.localStorage).setItem(key, JSON.stringify(settings));

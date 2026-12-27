@@ -62,10 +62,32 @@ console.log('Redux profiles: legacy preferences, unique names, isolated settings
 
 storage.setItem('scudap.lastConnection','private server');
 storage.setItem('scudredux.avatar.v1',JSON.stringify({badge:'Bolt',color:'#123456'}));
-storage.setItem('scudap.gtPreset.1.5','paint-code');
+const preferences={
+  'scudap.motion.v1':JSON.stringify({Slot:'1',Mode:'auto',Range:'45',Dead:'2',Invert:false}),
+  'scudap.hud.widgets':'["live","checks"]',
+  'scudap.hud.widgetGeometry':JSON.stringify({live:{x:20,y:40,width:140,height:70}}),
+  'scudap.hud.colors':JSON.stringify({mode:'custom',primary:'#abcdef',accent:'#123456'}),
+  'scudap.hud.enabled':'on','scudap.hud.transparent':'off','scudap.hud.opacity':'75',
+  'scudap.hud.checkCount':'4','scudap.menuKey':'Insert','scudap.notify.sound':'on',
+  'scudap.notify.quiet':'off','scudap.paint.1.frost':'100','scudap.gtPreset.1.5':'SRP1-1-STOCK-STOCK'
+};
+for (const [range,dead,r,d] of [['','',10,0],['125','12',120,9]]) {
+  const raw=JSON.stringify({Range:range,Dead:dead});
+  first.storage.setItem('scudap.motion.v1',raw);
+  const snapshot=first.exportDriver();
+  assert.equal(first.storage.getItem('scudap.motion.v1'),raw);
+  assert.deepEqual(JSON.parse(snapshot.values['scudap.motion.v1']),{Range:String(r),Dead:String(d)});
+  const scratch=new Map();
+  const isolated=createProfiles({getItem:k=>scratch.get(k)??null,setItem:(k,v)=>scratch.set(k,v)},()=>id);
+  assert.equal(isolated.importDriver(snapshot).id,id);
+}
+for(const [key,value] of Object.entries(preferences))first.storage.setItem(key,value);
+storage.setItem('scudap.hud.unknown','private');
 storage.setItem('scudap.paint.1.glass','#336699');
 storage.setItem('scudap.paint.1.decal6','#abcdef');
 const backup=JSON.parse(JSON.stringify(first.exportDriver()));
+for(const [key,value] of Object.entries(preferences))assert.equal(backup.values[key],value,key);
+assert(!('scudap.hud.unknown' in backup.values));
 assert(!JSON.stringify(backup).includes('private server'));
 assert(!Object.keys(backup.values).some(k=>k.includes('seed') || k.includes('profiles.v1')));
 assert.throws(()=>first.importDriver({...backup,values:{'scudap.lastConnection':'bad'}}));
@@ -73,13 +95,23 @@ assert.throws(()=>first.importDriver({...backup,values:{'scudredux.local-races.v
 assert.throws(()=>first.importDriver({...backup,version:2}));
 const badStorage={...storage,setItem(k,v){if(k==='scudredux.profiles.v1') throw Error('quota');storage.setItem(k,v);}};
 const before=new Map(values);
+for (const [key,value] of [
+  ['scudap.paint.0.primary','x'],['scudap.paint.0','123456'],['scudap.paint.2.number','100'],
+  ['scudap.paint.0.decal7','#123456'],['scudap.paint.0.finish','rust'],
+  ['scudap.paint.1.frost','250'],['scudap.gtPreset.1.5','oops'],
+  ['scudap.gtPreset.1.5','SRP1-0-STOCK-STOCK'],['scudap.menuKey','F5'],
+  ['scudap.motion.v1','{"Slot":9}'],['scudap.hud.opacity','0'],['scudap.hud.widgets','["bogus"]']
+]) {
+  assert.throws(()=>first.importDriver({...backup,values:{...backup.values,[key]:value}}),/Invalid driver/);
+  assert.deepEqual(values,before);
+}
 assert.throws(()=>createProfiles(badStorage,()=>id).importDriver(backup),/quota/);
 assert.deepEqual(values,before);
 const restored=first.importDriver(backup);
 assert.equal(restored.name,'Lucas (2)');
 assert.equal(first.current().name,'Lucas');
 assert.deepEqual(first.stats(restored.id),first.stats());
-assert.equal(first.storageFor(restored.id).getItem('scudap.gtPreset.1.5'),'paint-code');
+for(const [key,value] of Object.entries(preferences))assert.equal(first.storageFor(restored.id).getItem(key),value,key);
 assert.equal(first.storageFor(restored.id).getItem('scudap.paint.1.glass'),'#336699');
 assert.equal(first.storageFor(restored.id).getItem('scudap.paint.1.decal6'),'#abcdef');
 assert.deepEqual(first.progress('grand-prix',restored.id),{round:1});

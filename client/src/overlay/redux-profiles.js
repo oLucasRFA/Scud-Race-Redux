@@ -179,6 +179,10 @@
     // Only transfer driver-owned data. The default driver shares a namespace
     // with the connection, device identifiers and the registry itself.
     const portable = new Set([statsKey,'scudredux.avatar.v1','scud-race-options-v1',
+      'scudap.motion.v1','scudap.menuKey','scudap.notify.sound','scudap.notify.quiet',
+      'scudap.hud.enabled','scudap.hud.position','scudap.hud.size','scudap.hud.opacity',
+      'scudap.hud.widgets','scudap.hud.widgetGeometry','scudap.hud.checkCount',
+      'scudap.hud.colors','scudap.hud.transparent',
       'scud-display-v1','daytona-web-player-settings-v1','daytona-keyboard-bindings-v1',
       'daytona-controller-profiles-v1','daytona-web-wheel-profiles-v1']);
     function transferable(key) {
@@ -193,13 +197,69 @@
         const full=raw.key(i);
         if (!full.startsWith(prefix)) continue;
         const key=full.slice(prefix.length);
-        if (transferable(key)) values[key]=raw.getItem(full);
+        if (!transferable(key)) continue;
+        let value=raw.getItem(full);
+        if (key==='scudap.motion.v1') {
+          // Older number inputs could persist empty or out-of-range values.
+          // Export the effective steering limits without modifying the source.
+          try {
+            const motion=JSON.parse(value);
+            for (const [field,min,max] of [['Range',10,120],['Dead',0,9]]) {
+              if (field in motion) motion[field]=String(Math.min(max,Math.max(min,+motion[field])));
+            }
+            value=JSON.stringify(motion);
+            if (!driverPreference(key,value)) continue;
+          } catch { continue; }
+        }
+        values[key]=value;
       }
       return {format:'scud-redux-driver',version:1,name:registry.profiles.find(p=>p.id===profile).name,values};
     }
+    function driverPreference(key,value) {
+      const integer=(min,max)=>/^\d+$/.test(value) && +value>=min && +value<=max;
+      switch (key) {
+        case 'scudap.menuKey': return ['F1','F2','F3','F4','F6','F7','F8','F9','Insert','Home','End','PageUp','PageDown'].includes(value);
+        case 'scudap.notify.sound': case 'scudap.notify.quiet':
+        case 'scudap.hud.enabled': case 'scudap.hud.transparent': return ['on','off'].includes(value);
+        case 'scudap.hud.position': return ['bottom-left','bottom-right','top-left','top-right'].includes(value);
+        case 'scudap.hud.size': return ['0.85','1','1.15'].includes(value);
+        case 'scudap.hud.opacity': return integer(35,100);
+        case 'scudap.hud.checkCount': return integer(1,5);
+      }
+      const data=JSON.parse(value);
+      const widgets=['live','checks','goal','overtakes','course','car','transmission','lap','position'];
+      if (key==='scudap.hud.widgets') return Array.isArray(data) && new Set(data).size===data.length &&
+        data.every(id=>widgets.includes(id));
+      if (!data || typeof data!=='object' || Array.isArray(data)) return false;
+      if (key==='scudap.hud.colors') return ['scud','custom'].includes(data.mode) &&
+        [data.primary,data.accent].every(color=>/^#[0-9a-f]{6}$/i.test(color));
+      if (key==='scudap.hud.widgetGeometry') return Object.entries(data).every(([id,r])=>
+        widgets.includes(id) && r && [r.x,r.y,r.width,r.height].every(Number.isFinite) &&
+        Math.abs(r.x)<=10000 && Math.abs(r.y)<=10000 && r.width>=100 && r.width<=1200 && r.height>=44 && r.height<=1000);
+      return key==='scudap.motion.v1' && Object.entries(data).every(([k,v])=>{
+        if (k==='Invert') return typeof v==='boolean';
+        if (typeof v!=='string' && typeof v!=='number') return false;
+        if (k==='Slot') return ['-1','0','1','2','3'].includes(String(v));
+        if (k==='Mode') return ['auto','accel','3','4','5'].includes(String(v));
+        if (!String(v).trim()) return false;
+        return k==='Range' ? +v>=10 && +v<=120 : k==='Dead' && +v>=0 && +v<=9;
+      });
+    }
     function validateValue(key,value) {
       if (!transferable(key) || typeof value!=='string') return false;
-      if (key.startsWith('scudap.')) return value.length<=256;
+      if (key.startsWith('scudap.') && portable.has(key)) return driverPreference(key,value);
+      if (key.startsWith('scudap.')) {
+        // In the renderer paint-utils loads after profiles, before the import UI.
+        const paint=root.ScudAPPaint || (typeof module!=='undefined' && module.exports && require('./paint-utils'));
+        if (!paint) return false;
+        const [,kind,car,channel]=key.split('.');
+        if (kind==='gtPreset') return paint.parsePaintCode(value)?.id===Number(car);
+        if (channel==='number') return /^\d{2}$/.test(value);
+        if (channel==='finish') return ['standard','matte','metallic'].includes(value);
+        if (channel==='frost') return /^(100|[1-9]?[0-9])$/.test(value);
+        if (channel?.startsWith('decal') && !paint.details(Number(car)).includes(channel)) return false;
+        return paint.validHex(value);
+      }
       const data=JSON.parse(value);
       if (key.startsWith('scudredux.progress.')) return true;
       if (!data || typeof data!=='object') return false;
