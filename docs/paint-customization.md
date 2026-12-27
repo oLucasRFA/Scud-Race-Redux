@@ -83,16 +83,18 @@ the renderer uploads the original data.
 
 ## Selection thumbnails
 
-The car selector and confirmation screen show a snapshot of each customized
-GT from the same renderer used in the showroom. Look for the window tint,
-wheels, decals, number and plate colors as well as the two body colors.
-Stock designs and **Custom Paint** set to Off keep the arcade artwork.
+The four pictures are part of the game's 496 × 384 front layer. During car
+selection and confirmation the compose shader reads that layer in HUD
+coordinates. It uses a mask around the body panels and the factory colors
+to separate the two paint areas. It reads the original card border to keep
+the game's highlighting and dimming. The mask is specific to the pinned
+game layout. The 2D pictures retain their own shading, so small details
+may differ from the 3D models.
 
-Each cabinet caches its own previews in display order (Porsche, Ferrari,
-Viper, McLaren). While the models load from your local ROM, the arcade
-pictures show the two body colors. A preview replaces the picture as soon
-as its model is ready. The original card border controls highlighting and
-dimming. No ROM images are bundled with the client.
+The studio supplies both paint overrides for every card in display order
+(Porsche, Ferrari, Viper, McLaren). Each channel keeps the original pixels
+until the player chooses a color. The same shader runs with CPU and GPU tile
+generation. No ROM images are bundled with the client.
 
 ## Checking both colors with a local ROM
 
@@ -153,7 +155,7 @@ account details or ROM data are part of a design.
 Select **Standard**, **Matte** or **Metallic** in the studio. Finish changes
 the shading of custom colors on the 3D preview, selector model and race car.
 Matte softens reflections. Metallic increases contrast and highlights. Stock
-panels and decals keep their original shading.
+panels, decals and the flat selection cards keep their original shading.
 Presets and share codes carry the finish with the colors. Old codes load as
 Standard. **Factory reset** clears the finish and both color overrides.
 
@@ -163,7 +165,8 @@ Select **Wheels** in the GT Studio to tint the rims independently.
 **Stock** followed by **Apply** clears just that color. **Factory reset** clears all overrides.
 Presets and share codes store the optional rim color. Earlier codes restore stock wheels.
 The 3D selector and race renderer verify all four axle positions before applying
-the color. Only the rim textures on the selected GT receive the override. Tyres keep their original appearance.
+the color. Only the rim textures on the selected GT receive the override. Tyres
+and the flat selection cards keep their original appearance.
 
 ## Race numbers
 
@@ -176,7 +179,7 @@ The studio, 3D selector and race use the car's existing number plates.
 Custom digits fit inside the factory number field. The decal keeps its
 border, sponsor strips and shading. The wider plate uses larger numerals.
 Rotate the preview to see the door. The chase camera can hide the plates.
-The card preview uses the same number as the rotating car.
+The flat selection cards still show the original markings.
 
 Presets and the team garage share the number with the rest of the design.
 For example, `SRP1-0-STOCK-STOCK-N07` gives the Porsche number 07 with
@@ -190,7 +193,7 @@ Open **Decals** and pick a thumbnail. Each GT has seven editable graphics
 including the windshield banner, except the F40 which has eight. Changing
 one graphic affects every copy of that design on the car. For example, the
 Viper's Cica logos on the hood and doors share a color. Use **Stock** and
-**Apply** to undo just that tint.
+**Apply** to undo just that tint. Flat selection cards show body colors only.
 
 In split screen, open **Customize cars → Glass & decals**. Use left and right
 on **Decal** to choose a graphic, then adjust **Decal tint**. The same page
