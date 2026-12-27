@@ -227,7 +227,7 @@
             // Discard accelerated self-test audio before connecting P1.
             if(i===0&&audio) {
               host.audio=audio;
-              audio.attach(host.memory,host.audioPtr);
+              audio.attach(host.memory,host.audioPtr,seats.length);
             }
           }
           seat.updated=performance.now();

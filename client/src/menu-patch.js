@@ -58,6 +58,21 @@ function patch(file, source) {
   if (['main.js', 'controller-tilt.js', 'touch-tilt.js', 'room-ui.js', 'ffb-helper.js'].includes(file)) {
     source = source.replace(/\b(?:window\.)?localStorage\b/g, '(window.ScudReduxProfiles?.storage || window.localStorage)');
   }
+  if (file === 'audio.js') {
+    replace('attach(memory, ptr) { this.ring = { memory, ptr };',
+      'attach(memory, ptr, drivers = 1) { this.ring = { memory, ptr, drivers };');
+  }
+  if (file === 'audio-worklet.js') {
+    // A new ring must not inherit the previous cabinet's priming state.
+    // Give four linked boards another 46 ms to absorb field jitter.
+    replace('const { memory, ptr } = e.data;', `const { memory, ptr, drivers } = e.data;
+      this.reserve = drivers === 4 ? 5120 : 3072;
+      this.target = this.reserve;
+      this.primed = false; this.level = this.frac = this.calm = 0; this.rate = 1;`);
+    replace('Math.max(3072, this.target >> 1)', 'Math.max(this.reserve, this.target >> 1)');
+    replace('this.target > 3072', 'this.target > this.reserve');
+    replace('Math.max(3072, this.target - 512)', 'Math.max(this.reserve, this.target - 512)');
+  }
   if (file === 'main.js') {
     source = source.replace(/\r\n?/g, '\n'); // Windows checkouts also use the pinned hooks.
     // The UI and the arcade have separate outputs. Never restore cabinet

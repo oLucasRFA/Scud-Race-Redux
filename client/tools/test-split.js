@@ -8,6 +8,38 @@ const profiles=createProfiles({
 },()=> 'a'.repeat(36));
 const second=profiles.create('Second');
 const vm=require('node:vm'),fs=require('node:fs');
+// Drive the actual patched mixer with 128-frame blocks at 44.1 kHz.
+// Simulate a 90 ms producer stall, then switch back to a solo cabinet.
+{
+  const {patch}=require('../src/menu-patch');
+  const source=name=>patch(name,fs.readFileSync(require.resolve('../game/'+name),'utf8'));
+  let Mixer;
+  vm.runInNewContext(source('audio-worklet.js'),{
+    AudioWorkletProcessor:class {port={postMessage(){}};},
+    registerProcessor:(_,type)=>{Mixer=type;}
+  });
+  const Output=vm.runInNewContext(source('audio.js').replace('export class','class')+';AudioOutput');
+  const mixer=new Mixer(),out=new Output();
+  out.node={port:{postMessage:data=>mixer.port.onmessage({data})}};
+  const memory={buffer:new SharedArrayBuffer(16+32768*4)};
+  const head=new Int32Array(memory.buffer,0,4);
+  head[2]=32768;
+  new Int16Array(memory.buffer,16).fill(1000);
+  const block=new Float32Array(128);
+  const pump=()=>mixer.process([],[[block]]);
+  out.attach(memory,0,4);
+  head[0]=3072; pump();
+  assert.equal(mixer.primed,false);
+  head[0]=5120;
+  for(let n=0;n<31;n++){pump();assert.ok(block.every(v=>v>0));}
+  assert.equal(mixer.underruns,0);
+  out.attach(memory,0);
+  pump();
+  assert.equal(mixer.primed,false);
+  head[0]+=3072; pump();
+  assert.equal(mixer.primed,true);
+  assert.equal(mixer.target,3072);
+}
 const scope={ScudAP:{},ScudAPPaint:require('../src/overlay/paint-utils'),ScudReduxProfiles:profiles};
 vm.runInNewContext(fs.readFileSync(require.resolve('../src/overlay/garage'),'utf8'),{window:scope});
 const seat={paint:true,ram:16};
