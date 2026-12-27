@@ -8,7 +8,7 @@ Scud Race Redux aims to make the arcade game feel at home on a console. The cabi
 
 | Status | Area | Result or next test |
 | --- | --- | --- |
-| Implemented | Menu | Titles keep their line breaks. Selections flash twice. The logo and loading ring are centered together. The interface adds a blue highlight to REDUX. |
+| Implemented | Menu | Titles keep their line breaks. The carousel floats gently between inputs. On confirmation, the arrows slide out, the other cards drop away and the selected card grows into a named transition that waits for the next screen. Reduced motion skips the sequence. The logo and loading ring are centered together. The interface adds a blue highlight to REDUX. |
 | Implemented | GT Studio | The car rotates slowly by default. Pause with the on-screen button, Space, Xbox X or PlayStation Square. Manual rotation is continuous. The animated editor includes decal previews, window tint and separate number and plate colors. Preset save, reset and reload passed on all four GTs with a simulated controller. |
 | Verified on Windows | Paint | All four GTs completed six laps of Super Beginner with automated input and extra time. Number 64, custom plate colors, decals and rims stayed active through the finish and results. Selection and confirmation use the original arcade photos with the two saved body colors. Physical Android and compact split-screen tests remain open. |
 | Implemented | Audio | MoveMenu, ConfirmMenu and BackMenu follow the interface volume and mute setting. An Electron test with the ROM confirmed one sound per main menu action with cabinet volume at zero. All three WAV files were verified in the Android WebView bundle. |
