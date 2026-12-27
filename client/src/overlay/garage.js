@@ -171,17 +171,12 @@
   const channels = ['primary', 'secondary'];
   const targets = cars.map(() => ({}));
   const cardColors = new Float32Array(cardOrder.length * channels.length * 4);
-  let hasOverrides, cardDesigns;
+  let hasOverrides;
   // Prepare both renderers' inputs together, only when local preferences change.
   // Alpha enables each override independently, so black is distinct from reset.
   function updatePaint() {
     let offset = 0;
     hasOverrides = false;
-    cardDesigns = cardOrder.map(id=>{
-      const design=paintColors[id];
-      return design.primary || design.secondary || design.rims || design.number ||
-        Paint.details(id).some(key=>design[key]) ? {id,design:{...design}} : null;
-    });
     for (const id of cardOrder) {
       const glass=paintColors[id].glass;
       targets[id].glass=glass ? Paint.encodeTarget(0,glass) : null;
@@ -199,12 +194,6 @@
     }
   }
   updatePaint();
-  const hasCustomCards = () => cardDesigns.some(Boolean);
-  function cardPreviews(heap,renderer) {
-    const ram=ramAddress();
-    if (!ram || heap[ram+0x104004]!==17 || !paintEnabled() || !hasCustomCards()) return 0;
-    return window.ScudStudioRenderer?.cards?.(renderer,cardDesigns) || 0;
-  }
   function cardPaint(data, offset) {
     if (!paintEnabled()) return false;
     data.set(cardColors, offset);
@@ -250,7 +239,7 @@
     cars.forEach((_,id)=>{paintColors[id]=replay?.id===id?replay:{finish:'standard'};});
     updatePaint();
   }
-  const garage = {previewReplay, panels, styleInstances, carSelect, cardPaint, cardPreviews, hasCustomCards, applyCode, currentCode,
+  const garage = {previewReplay, panels, styleInstances, carSelect, cardPaint, applyCode, currentCode,
     cars, design, select, commit, preset, style, tint, get current() { return current; }};
   if (cabinet) return garage;
   ScudAP.createSplitGarage = (storage, seat) => createGarage(storage, seat);

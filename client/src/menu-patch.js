@@ -503,18 +503,14 @@ async function launchRedux(options) {
     device.queue.writeTexture({ texture: cardMask }, (${createCardMask.toString()})(),
       { bytesPerRow: SCREEN_W }, [SCREEN_W, 110]);
     this.cardMaskView = cardMask.createView();
-    this.gtCards = device.createTexture({size:[220,220,4],format:'rgba8unorm',
-      usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.RENDER_ATTACHMENT});
     this.composeUniform = device.createBuffer({ size: ${composeFloats * 4},`);
     replace('{ binding: 5, resource: { buffer: this.composeUniform } }',
-      '{ binding: 5, resource: { buffer: this.composeUniform } }, { binding: 6, resource: this.cardMaskView }, { binding: 7, resource: this.gtCards.createView() }');
+      '{ binding: 5, resource: { buffer: this.composeUniform } }, { binding: 6, resource: this.cardMaskView }');
     replace('this.composeData = new Float32Array(40)', `this.composeData = new Float32Array(${composeFloats})`);
     replace('this.flags = { clipHud:', `this.carSelect = (this.splitGarage || window.ScudAP?.garage)?.carSelect(heap);
-    this.gtCardBits = (this.splitGarage || window.ScudAP?.garage)?.cardPreviews(heap,this) || 0;
     this.reduxCoin = window.ScudRedux?.demo && (${hasCoinPrompt.toString()})(heap, u32, this.gpuTilegen);
     this.flags = { clipHud:`);
-    replace('device.queue.writeBuffer(this.composeUniform, 0, cu);', `cu[11] = this.gtCardBits || 0;
-    cu[9] = this.carSelect && ((this.splitGarage || window.ScudAP?.garage)?.cardPaint(cu, ${cardOffset}) || cu[11]) ? Number(this.carSelect) : 0;
+    replace('device.queue.writeBuffer(this.composeUniform, 0, cu);', `cu[9] = this.carSelect && (this.splitGarage || window.ScudAP?.garage)?.cardPaint(cu, ${cardOffset}) ? Number(this.carSelect) : 0;
     cu[10] = window.ScudRedux?.demo && this.reduxCoin ? 1 : 0;
     device.queue.writeBuffer(this.composeUniform, 0, cu);`);
     replace("put('cpu', u32[2], u32[1] * VERTEX_BYTES);", `const painted = (this.splitGarage || window.ScudAP?.garage)?.panels(heap, u32);

@@ -114,24 +114,19 @@ function testCar(instances, car, selection, race) {
   const draw = () => panels(heap, packet);
   const studio = g.ScudAP.garage;
   studio.select(car);
-  // A details-only design still needs a model preview, in arcade order.
-  let cards;
-  g.ScudStudioRenderer={cards:(renderer,rows)=>{cards=rows;return 1<<(slot/2);}};
-  heap[ram+0x104004]=17;
-  assert.equal(studio.cardPreviews(heap,{}),0);
-  studio.commit(car,{number:'64',rims:'#00ff00',glass:'#00ffff',decal1:'#112233'});
-  assert.equal(studio.cardPreviews(heap,{}),1<<(slot/2));
-  assert.equal(cards[slot/2].id,car);
-  assert.equal(cards[slot/2].design.number,'64');
-  assert.equal(cards.filter(Boolean).length,1);
-  g.ScudReduxRace={paintEnabled:()=>false};
-  assert.equal(studio.cardPreviews(heap,{}),0);
-  delete g.ScudReduxRace;
-  studio.commit(car,{});
-  assert.equal(studio.cardPreviews(heap,{}),0);
-  heap[ram+0x104004]=21;
   const choose = (channel, value) => studio.commit(studio.current, {...studio.design(studio.current), [channel]: value});
   const reset = () => studio.commit(car, {});
+  // Details stay on the 3D model. Only body colors affect the arcade photos.
+  studio.commit(car,{number:'64',rims:'#00ff00',glass:'#00ffff',decal1:'#112233'});
+  checkCards([]);
+  choose('secondary','#FF2277');
+  checkCards([[slot + 1,0xFF2277]]);
+  g.ScudReduxRace={paintEnabled:()=>false};
+  assert.equal(cardPaint(uniforms,36),false);
+  delete g.ScudReduxRace;
+  checkCards([[slot + 1,0xFF2277]]);
+  reset();
+  checkCards([]);
   populate(...selection);
   packet[1]--;
   assert.equal(draw(), undefined, 'ignore incomplete triangles');
