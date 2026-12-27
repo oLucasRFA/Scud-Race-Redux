@@ -170,7 +170,17 @@
       ' default: {} } }').join('\n');
     source = source.replace('@location(9) clip_w: f32,',
       '@location(9) clip_w: f32, @location(10) @interpolate(flat) inks: vec2<u32>,');
-    source = source.replace(/  return emit\(v\);\r?\n\}/, '  var result = emit(v); result.inks = inks; return result;\n}');
+    const printed = [...new Set(decals.flat().map(([,tex])=>tex))]
+      .map(tex=>'st == '+tex+'u').join(' || ');
+    source = source.replace(/  return emit\(v\);\r?\n\}/, `  var result = emit(v);
+  result.inks = inks;
+  // A small reverse-Z offset keeps coplanar prints above the body panels.
+  if ((v.flags & (ALPHA_TEST | TEX_ALPHA)) != 0u &&
+      ((st & 0xffffff3fu) == 0x02660400u || ${printed})) {
+    result.position.z *= 1.00012;
+  }
+  return result;
+}`);
     source = source.replace('if ((flags & INVERT_RGB)', `if ((flags & 0x02000000u) != 0u) {
       // Keep the original 64x64 decal, including sponsor strips, outline
       // and transparency. The unbranded 27 plate has a larger number field.
@@ -308,7 +318,7 @@
                        0.52 * smoothstep(0.65, 1.0, peak * gain) + 0.48 * glint);
     let painted = select(coated, metallic, metal);
     c = vec4<f32>(painted * col.rgb, c.a);
-    if (col.a < 1.0 && (flags & 0xC0000000u) == 0x80000000u) {
+    if ((flags & 0xF8000000u) == 0x98000000u) {
       let frost = clamp((col.a * 255.0 - 140.0) / 114.0, 0.0, 1.0);
       let reflection = dot(t.rgb,vec3f(.30,.59,.11));
       let pane = paint_rgb * mix(.62 + .48 * reflection,.94,frost);

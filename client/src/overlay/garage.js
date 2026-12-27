@@ -149,7 +149,7 @@
         copy = scratch.subarray(0, scene.length);
         copy.set(scene);
       }
-      let marker = windowPane ? 0xa0000000 : role === Paint.PRIMARY ? primaryFlag : secondaryFlag;
+      let marker = windowPane ? 0x98000000 : role === Paint.PRIMARY ? primaryFlag : secondaryFlag;
       // Both paint bits together request the ROM pigment, including dark maps.
       if (target === null) marker |= 0xc0000000;
       for (let k = i; k < i + 60; k += 20) {
