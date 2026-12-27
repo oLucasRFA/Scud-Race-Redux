@@ -39,6 +39,7 @@
     return {
       finish: ['matte', 'metallic'].includes(finish) ? finish : 'standard',
       number: /^\d{2}$/.test(number) ? number : '',
+      frost:profileStorage.getItem(key(id, "frost")) || null,
       ...Object.fromEntries(Paint.details(id).map(k=>[k,storedPaint(id,k)])),
       rims: storedPaint(id, 'rims'),
       primary: storedPaint(id, 'primary'),
@@ -53,7 +54,7 @@
   let activeModel = -1;
   function styleInstances(heap, u, queue, buffer) {
     const paint = paintColors[activeModel];
-    if (!paintEnabled() || !paint || (!paint.rims && !paint.number && !paint.ink && !paint.paper && !Paint.decals[activeModel].some((_,i)=>paint['decal'+i])) || u[32] < 8) return;
+    if (!paintEnabled() || !paint || (!(activeModel===2 && paint.primary) && !paint.rims && !paint.number && !paint.ink && !paint.paper && !Paint.decals[activeModel].some((_,i)=>paint['decal'+i])) || u[32] < 8) return;
     const words = new Uint32Array(heap.buffer, u[33], u[32]*20);
     const base = Paint.vehicleBase(words, activeModel, layout);
     if (base < 0) return;
@@ -69,7 +70,8 @@
     // The verified player instances each reserve words 18 and 19.
     // Body tags identify the local palette origin. The last four instances are wheels.
     const pack = hex => hex ? 0x01000000 | parseInt(hex.slice(1),16) : 0;
-    if (paint.number || paint.ink || paint.paper || Paint.decals[model].some((_,i)=>paint['decal'+i])) {
+    const trim = model===2 && paint.primary;
+    if (trim || paint.number || paint.ink || paint.paper || Paint.decals[model].some((_,i)=>paint['decal'+i])) {
       for (let i=0;i<4;i++) {
         instanceCopy[i*20+18] = ((0xb0+i*2)<<24) | pack(paint['decal'+i]);
         instanceCopy[(4+i)*20+19] = pack(paint['decal'+(4+i)]);
@@ -78,6 +80,7 @@
       instanceCopy[19] = 0xa8000000 | (model<<8) | (paint.number ? Number(paint.number) : 255);
       instanceCopy[39] = pack(paint.ink);
       instanceCopy[59] = pack(paint.paper);
+      instanceCopy[79] = pack(trim);
     }
     return copy;
   }
@@ -112,7 +115,7 @@
       ? new Uint32Array(heap.buffer,u[33],u[32]*20) : null;
     return tint(scene, model, showroom, targets[model], paintColors[model].finish, body);
   }
-  function tint(scene, model, showroom, {primary, secondary, glass=null}, finish, body=null) {
+  function tint(scene, model, showroom, {primary, secondary, glass=null, frost=0}, finish, body=null) {
     const finishStock = finish === 'matte' || finish === 'metallic';
     if (!finishStock && primary === null && secondary === null && glass === null) return;
     const primaryFlag = Paint.panelFlags(model, Paint.PRIMARY, finish);
@@ -151,6 +154,11 @@
       if (target === null) marker |= 0xc0000000;
       for (let k = i; k < i + 60; k += 20) {
         copy[k + 10] = (copy[k + 10] & ~Paint.FLAG_MASK) | marker;
+        if (windowPane) {
+          // Use a common transmission range across the four factory glass materials.
+          copy[k+8]=(copy[k+8]&0xffffff) | (Math.round(140+1.14*frost)<<24);
+          copy[k+10]&=~0x100;
+        }
         if (target !== null) copy[k + 19] = (copy[k + 19] & 0xff) | target;
         else if (finish === 'matte') copy[k + 10] &= ~0x100; // suppress the native specular pass
       }
@@ -183,6 +191,7 @@
     hasOverrides = false;
     for (const id of cardOrder) {
       const glass=paintColors[id].glass;
+      targets[id].frost=Number(paintColors[id].frost)||0;
       targets[id].glass=glass ? Paint.encodeTarget(0,glass) : null;
       for (const channel of channels) {
         const hex = paintColors[id][channel];

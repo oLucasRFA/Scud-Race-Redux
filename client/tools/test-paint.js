@@ -440,9 +440,13 @@ for (const showroom of [true,false]) {
   const { g, load } = createEnv();
   load('paint-utils.js'); load('garage.js');
   const garage=g.ScudAP.garage, raw=new Uint32Array(160);
-  const custom={glass:'#0088ff',ink:'#000000',paper:'#ffcc00',decal0:'#010203',decal7:'#112233'};
+  const custom={frost:'80',glass:'#0088ff',ink:'#000000',paper:'#ffcc00',decal0:'#010203',decal7:'#112233'};
   assert(garage.commit(2,custom));
   const saved=garage.preset(1,true);
+  assert.equal(Paint.parsePaintCode(saved).frost,'80');
+  assert.equal(Paint.parsePaintCode(saved.replace('-F80','-F101')),null);
+  assert.equal(Paint.panelRole(0,true,Paint.SHOWROOM_BASES[0],0x700031,0xffffffff),Paint.PRIMARY);
+  assert.equal(garage.style(raw,0,{primary:'#123456'},2)[79],0x1123456);
   assert.equal(Paint.parsePaintCode(saved).decal7,custom.decal7);
   const styled=garage.style(raw,0,garage.design(2),2);
   assert.equal(styled[19],0xa80002ff); // preserve the factory number
@@ -456,6 +460,8 @@ for (const showroom of [true,false]) {
   pane[8]=0x80ffffff; pane[9]=Paint.SHOWROOM_BASES[2]+256; pane[10]=0x700531;
   const target={primary:null,secondary:null,glass:Paint.encodeTarget(0,custom.glass)};
   assert.equal(garage.tint(pane,2,true,target)[19],target.glass);
+  assert.equal(garage.tint(pane,2,true,{...target,frost:100})[8]>>>24,254);
+  assert.equal(pane[8]>>>24,128);
   pane[8]=0x68ffffff;
   assert(!garage.tint(pane,2,true,target),'Ferrari headlamp lens');
   const body=new Uint32Array(160), t=new Float32Array(body.buffer);

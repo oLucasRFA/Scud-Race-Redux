@@ -41,13 +41,13 @@
       i.toString(16).toUpperCase()+color(paint[key])).join('');
     return code + (paint.finish === 'matte' ? '-M' : paint.finish === 'metallic' ? '-G' : '') +
       (paint.rims ? '-W' + color(paint.rims) : '') +
-      (/^\d{2}$/.test(paint.number) ? '-N' + paint.number : '') + (extra ? '-X'+extra : '');
+      (/^\d{2}$/.test(paint.number) ? '-N' + paint.number : '') + (paint.glass && +paint.frost>0 ? '-F'+Math.min(100,Math.round(+paint.frost)) : '') + (extra ? '-X'+extra : '');
   }
 
   function parsePaintCode(text) {
     const parts = String(text).trim().toUpperCase().split('-X');
     if (parts.length>2 || String(text).trim().length>codeLimit) return null;
-    const m = /^SRP1-([0-3])-(STOCK|[A-F0-9]{6})-(STOCK|[A-F0-9]{6})(?:-([MG]))?(?:-W([A-F0-9]{6}))?(?:-N([0-9]{2}))?$/.exec(parts[0]);
+    const m = /^SRP1-([0-3])-(STOCK|[A-F0-9]{6})-(STOCK|[A-F0-9]{6})(?:-([MG]))?(?:-W([A-F0-9]{6}))?(?:-N([0-9]{2}))?(?:-F(100|[1-9][0-9]?))?$/.exec(parts[0]);
     if (!m) return null;
     const color = value => value === 'STOCK' ? null : '#' + value.toLowerCase();
     const extra = {};
@@ -60,6 +60,8 @@
         extra[key]=color(token.slice(1));
       }
     }
+    if (m[7] && !extra.glass) return null;
+    if (m[7]) extra.frost=m[7];
     return { id: Number(m[1]), ...extra, ...(m[6] ? {number:m[6]} : {}), ...(m[5] ? {rims:color(m[5])} : {}), primary: color(m[2]), secondary: color(m[3]), finish: m[4] === 'M' ? 'matte' : m[4] === 'G' ? 'metallic' : 'standard' };
   }
 
@@ -90,7 +92,7 @@
     if (!LIVERIES[id]) return 0;
     const base = showroom ? SHOWROOM_BASES[id] : RACE_BASE;
     // The Viper bumper continues the stripe with a non-specular material.
-    const stripe = id===1 && tex===base+0x80 && flags===0x700031;
+    const stripe = flags===0x700031 && ((id===1 && tex===base+0x80) || (id===0 && tex===base));
     if ((!stripe && (flags & BODY_FLAGS) !== BODY_FLAGS) ||
         (flags & PROTECTED_FLAGS) || (rgba >>> 24) !== 255) return 0;
     if (tex !== base && tex !== base + 0x80) return 0;
@@ -226,6 +228,16 @@
     let plate = instances[origin + 19u];
     if ((plate >> 24u) == 0xA8u) {
       let model = (plate >> 8u) & 3u;
+      // F40 windshield ends use solid vertices. The headlamp surrounds use
+      // a separate palette beneath the clear lenses, independent of window tint.
+      if (model == 2u) {
+        let strip = st == 0u && rgb == 0xe7ffu;
+        let housing = st == 0x3b02e0u && rgb == 0xe8ffu;
+        let trim = select(instances[origin+79u], instances[origin+18u], strip && (instances[origin+18u] & 0x01000000u) != 0u);
+        if ((strip || housing) && trim != 0u) {
+          v.color = vec4f(unpack4x8unorm(trim).bgr,v.color.a);
+        }
+      }
       if ((st & 0xffffff3fu) == 0x02660400u) {
         inks = vec2<u32>(instances[origin+39u],instances[origin+59u]);
         if ((plate & 255u) < 100u || any(inks != vec2<u32>(0u))) {
@@ -296,6 +308,12 @@
                        0.52 * smoothstep(0.65, 1.0, peak * gain) + 0.48 * glint);
     let painted = select(coated, metallic, metal);
     c = vec4<f32>(painted * col.rgb, c.a);
+    if (col.a < 1.0 && (flags & 0xC0000000u) == 0x80000000u) {
+      let frost = clamp((col.a * 255.0 - 140.0) / 114.0, 0.0, 1.0);
+      let reflection = dot(t.rgb,vec3f(.30,.59,.11));
+      let pane = paint_rgb * mix(.62 + .48 * reflection,.94,frost);
+      c = vec4f(pane + vec3f(.26 * reflection * (1.0-frost)), col.a);
+    }
   }`);
   }
 

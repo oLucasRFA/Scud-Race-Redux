@@ -183,7 +183,7 @@
       'daytona-controller-profiles-v1','daytona-web-wheel-profiles-v1']);
     function transferable(key) {
       return portable.has(key) || /^scudredux[.]progress[.][a-z0-9-]{1,40}$/.test(key) ||
-        /^scudap[.](paint[.][0-3]([.](primary|secondary|rims|number|finish|glass|ink|paper|decal[0-7]))?|gtPreset[.][0-3][.][1-5])$/.test(key);
+        /^scudap[.](paint[.][0-3]([.](primary|secondary|rims|number|finish|glass|frost|ink|paper|decal[0-7]))?|gtPreset[.][0-3][.][1-5])$/.test(key);
     }
     function exportDriver(profile=id) {
       if (registryError) throw Error('Profile registry unavailable.');
