@@ -183,6 +183,7 @@
       'scudap.hud.enabled','scudap.hud.position','scudap.hud.size','scudap.hud.opacity',
       'scudap.hud.widgets','scudap.hud.widgetGeometry','scudap.hud.checkCount',
       'scudap.hud.colors','scudap.hud.transparent',
+      'scudredux.split.keys.v1','scudredux.split.pad.v1',
       'scud-display-v1','daytona-web-player-settings-v1','daytona-keyboard-bindings-v1',
       'daytona-controller-profiles-v1','daytona-web-wheel-profiles-v1']);
     function transferable(key) {

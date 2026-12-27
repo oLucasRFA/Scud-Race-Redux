@@ -40,14 +40,15 @@
       const keyboard=seat.device==='keys';
       const pad=keyboard?null:navigator.getGamepads()[seat.device];
       if(!keyboard&&!pad?.connected) return;
-      const down=(button,key)=>keyboard?keys.has(key):!!pad.buttons[button]?.pressed;
-      const trigger=(button,key)=>keyboard?Number(keys.has(key)):pad.buttons[button]?.value||0;
+      const binding=code=>seat.bindings?.[code]??code;
+      const down=(button,key)=>keyboard?keys.has(binding(key)):!!pad.buttons[binding(button)]?.pressed;
+      const trigger=(button,key)=>keyboard?Number(keys.has(binding(key))):pad.buttons[binding(button)]?.value||0;
       const axis=pad?.axes[0]||0;
       const steer=down(14,'ArrowLeft')?-1:down(15,'ArrowRight')?1:
         Math.sign(axis)*Math.max(0,Math.abs(axis)-.14)/.86;
       heap[p+4]=Math.round(128+127*steer);
-      heap[p+5]=Math.round(255*Math.max(trigger(7,'ArrowUp'),Number(down(0,'Space'))));
-      heap[p+6]=Math.round(255*Math.max(trigger(6,'ArrowDown'),Number(down(1,'KeyB'))));
+      heap[p+5]=Math.round(255*Math.max(trigger(7,'ArrowUp'),trigger(0,'Space')));
+      heap[p+6]=Math.round(255*Math.max(trigger(6,'ArrowDown'),trigger(1,'KeyB')));
       const shift=Number(down(5,'KeyE'))-Number(down(4,'KeyQ'));
       if(shift&&shift!==previous&&phase===21) gear=Math.max(1,Math.min(4,gear+shift));
       previous=shift;

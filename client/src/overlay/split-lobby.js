@@ -64,7 +64,65 @@
       confirm(){if(stage!=='layout'||!layout()) return false;stage='drivers';return true;}
     };
   }
-  const api={lobby,layouts,cycle};
+  // Only race inputs are remapped. Start and Back remain available to
+  // recover from any layout, and menu navigation never changes.
+  const actions=['Gas','Brake','Shift down','Shift up','Steer left','Steer right',
+    'Gas (alt)','Brake (alt)','View 1','View 2','View 3','View 4'];
+  const padCodes=[7,6,4,5,14,15,0,1,2,3,12,13];
+  const keyCodes=['ArrowUp','ArrowDown','KeyQ','KeyE','ArrowLeft','ArrowRight',
+    'Space','KeyB','Digit1','Digit2','Digit3','Digit4'];
+  const padNames=['A','B','X','Y','LB','RB','LT','RT','','','LS','RS','↑','↓','←','→'];
+  const sonyNames=['×','○','□','△','L1','R1','L2','R2','','','L3','R3','↑','↓','←','→'];
+  function controls(seat,profiles) {
+    const keyboard=seat.device==='keys';
+    const defaults=keyboard?keyCodes:padCodes;
+    const choices=keyboard?[...defaults,...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ',c=>'Key'+c).filter(k=>!defaults.includes(k))]:[...defaults,10,11];
+    const key=keyboard?'scudredux.split.keys.v1':'scudredux.split.pad.v1';
+    const store=seat.profile?profiles.storageFor(seat.profile):null;
+    const names=seat.kind==='sony'?sonyNames:padNames;
+    const label=code=>keyboard?code.replace(/^(Key|Digit|Arrow)/,''):names[code];
+    let mapping=seat.guestControls;
+    if(store) {
+      try {mapping=JSON.parse(store.getItem(key));} catch {mapping=null;}
+    }
+    if(!Array.isArray(mapping)||mapping.length!==defaults.length||
+       new Set(mapping).size!==defaults.length||!mapping.every(code=>choices.includes(code))) mapping=defaults;
+    seat.bindings=Object.fromEntries(defaults.map((code,i)=>[code,mapping[i]]));
+    const describe=code=>label(seat.bindings[code]);
+    let index=0,choice=choices.indexOf(mapping[0]);
+    const select=d=>{
+      index=cycle(index,d,actions.length);
+      choice=choices.indexOf(mapping[index]);
+    };
+    function save(next) {
+      if(store) store.setItem(key,JSON.stringify(next));
+      else seat.guestControls=next;
+      mapping=next;
+      defaults.forEach((code,i)=>seat.bindings[code]=next[i]);
+      select(0);
+    }
+    function apply() {
+      const next=mapping.slice(),other=mapping.indexOf(choices[choice]);
+      if(other>=0) next[other]=mapping[index];
+      next[index]=choices[choice];
+      save(next);
+    }
+    function rows() {
+      const other=mapping.indexOf(choices[choice]);
+      const current=other===index;
+      return [
+        ['Action',actions[index],select],
+        ['Input',label(choices[choice]),d=>{choice=cycle(choice,d,choices.length);}],
+        [current?'Done':other<0?'Apply':'Swap with '+actions[other],null,()=>{
+          if(current) {seat.view='options';seat.row=3;}
+          else apply();
+        }],
+        ['Restore defaults',null,()=>save(defaults)]
+      ];
+    }
+    return {rows,describe};
+  }
+  const api={lobby,layouts,cycle,controls};
   if(typeof module!=='undefined') module.exports=api;
   else root.ScudSplit=api;
 })(globalThis);

@@ -139,7 +139,7 @@
     if(!editing&&s.editor){s.editor.destroy();s.editor=null;}
     panel.classList.toggle('studio',editing);
     panel.classList.toggle('ready',s.ready);
-    panel.querySelector('.sp-name span').textContent=editing?'GT Studio':s.view==='profile'?'Select profile':name(s);
+    panel.querySelector('.sp-name span').textContent=editing?'GT Studio':s.view==='controls'?'Race controls':s.view==='profile'?'Select profile':name(s);
     panel.querySelector('.sp-hints').innerHTML=help(s);
     rows.replaceChildren();
     if(s.view==='profile') {
@@ -148,10 +148,12 @@
       note.textContent=s.profile?'Saved profile • Select to confirm':'Guest • Paints last for this session';
       rows.append(note);
     } else if(editing) s.actions=s.editor.rows();
+    else if(s.view==='controls') s.actions=s.controls.rows();
     else s.actions=[
       [s.ready?'Ready ✓   /   Undo':'Ready',null,()=>{if(game.ready(s)) start();}],
       ['Use GT Studio?',s.paint?'Yes':'No',()=>{s.paint=!s.paint;}],
-      ['Customize cars',null,()=>{s.view='studio';s.row=0;}]
+      ['Customize cars',null,()=>{s.view='studio';s.row=0;}],
+      ['Race controls',null,()=>{s.view='controls';s.row=0;}]
     ];
     for(const [i,[label,value,,swatch]] of s.actions.entries()) {
       const btn=document.createElement('button');
@@ -192,6 +194,7 @@
       else if(key==='left'||key==='right') {if(value!=null) run(d);}
       else if(key==='accept'||key==='start') {
         if(s.view==='profile') {
+          s.controls=split.controls(s,profiles);
           split.loadGarage(s);
           s.view='options';
         } else run(1);
@@ -279,8 +282,9 @@
       tag.textContent='P'+(game.seats.indexOf(s)+1)+'   '+name(s);
       const hints=document.createElement('div');
       hints.className='sp-drive';
-      const [gas,brake,shift,quit]=s.kind==='keyboard'?['↑','↓','Q / E','Esc']:
-        s.kind==='sony'?['R2','L2','L1 / R1','Create']:['RT','LT','LB / RB','Back'];
+      const quit=s.kind==='keyboard'?'Esc':s.kind==='sony'?'Create':'Back';
+      const [gas,brake,lower,higher]=(s.kind==='keyboard'?['ArrowUp','ArrowDown','KeyQ','KeyE']:[7,6,4,5]).map(s.controls.describe);
+      const shift=lower+' / '+higher;
       hints.textContent=gas+' Gas   •   '+brake+' Brake   •   '+shift+' Shift   •   '+
         (s.kind==='keyboard'?'Esc':s.kind==='sony'?'Options':'Start')+' Pause   •   Hold '+quit+' to exit';
       s.panel.replaceChildren(s.canvas,tag,label,hints);
