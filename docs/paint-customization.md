@@ -6,7 +6,7 @@ the showroom. A blue and orange ring appears if the selected car is still
 loading. You can edit during this step. Complete poses are cached on this
 device, and the next visit restores the selected car first. Changing the
 ROM or clearing site data can require a fresh capture.
-Select a car, then **Primary**, **Secondary** or **Wheels**. Each change previews
+Select a car, then **Primary**, **Secondary** or **Wheels & tires**. Each change previews
 immediately. **Apply** saves it to the active profile. Back discards the draft.
 **Stock** restores one channel when you apply it. **Factory reset** restores
 the entire active design after confirmation and keeps your five saved liveries.
@@ -161,14 +161,18 @@ and the flat selection cards keep their original shading.
 Presets and share codes carry the finish with the colors. Old codes load as
 Standard. **Factory reset** clears the finish and both color overrides.
 
-## Wheel color
+## Wheels and tires
 
-Select **Wheels** in the GT Studio to tint the rims independently.
-**Stock** followed by **Apply** clears just that color. **Factory reset** clears all overrides.
-Presets and share codes store the optional rim color. Earlier codes restore stock wheels.
-The 3D selector and race renderer verify all four axle positions before applying
-the color. Only the rim textures on the selected GT receive the override. Tyres
-and the flat selection cards keep their original appearance.
+Open **Wheels & tires** in GT Studio or the split-screen editor. **Rims** sets
+both axles. Use **Rear override** to give the rear pair a different color.
+Reset that override to match the front again. **Sidewall** colors the outer
+face of each tire and **Tread** colors the surface that touches the road.
+These choices are cosmetic and do not affect grip or handling.
+
+In GT Studio, choose **Stock** and **Apply** to clear one color. Presets and
+share codes store all four colors. Existing rim-only designs still color both
+axles and leave the tires unchanged. Flat selection photos still show body
+colors only.
 
 ## Race numbers
 

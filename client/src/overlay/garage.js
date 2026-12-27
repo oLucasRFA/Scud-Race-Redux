@@ -54,7 +54,7 @@
   let activeModel = -1;
   function styleInstances(heap, u, queue, buffer) {
     const paint = paintColors[activeModel];
-    if (!paintEnabled() || !paint || (!(activeModel===2 && paint.primary) && !paint.rims && !paint.number && !paint.ink && !paint.paper && !Paint.decals[activeModel].some((_,i)=>paint['decal'+i])) || u[32] < 8) return;
+    if (!paintEnabled() || !paint || (!(activeModel===2 && paint.primary) && !paint.rearRims && !paint.tread && !paint.sidewall && !paint.rims && !paint.number && !paint.ink && !paint.paper && !Paint.decals[activeModel].some((_,i)=>paint['decal'+i])) || u[32] < 8) return;
     const words = new Uint32Array(heap.buffer, u[33], u[32]*20);
     const base = Paint.vehicleBase(words, activeModel, layout);
     if (base < 0) return;
@@ -63,7 +63,13 @@
   function style(words, base, paint, model=current, bodyCount=4) {
     const copy = bodyCount===4 ? standardCopy : instanceCopy;
     copy.set(words.subarray(base, base+copy.length));
-    if (paint.rims) {
+    if (paint.rearRims || paint.sidewall || paint.tread) {
+      const palette = [paint.rims, paint.rearRims || paint.rims, paint.sidewall, paint.tread];
+      palette.forEach((hex,i)=>{
+        const color = hex ? 0x01000000 | parseInt(hex.slice(1),16) : 0;
+        instanceCopy[(bodyCount+i)*20+18] = ((0xc0+i*2)<<24) | color;
+      });
+    } else if (paint.rims) {
       const rim = 0xa7000000 | parseInt(paint.rims.slice(1), 16);
       for (let i=bodyCount; i<bodyCount+4; i++) instanceCopy[i*20+18] = rim;
     }

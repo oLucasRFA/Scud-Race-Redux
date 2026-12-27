@@ -26,8 +26,8 @@
     [banner,['Gulf',0x74a00600],['Powered by BMW',0x70f60300],['McLaren',0xaf0680],
       ['Michelin',0x70b80280],['GTR',0x2be0200],['BMW',0x706402c0]]
   ];
-  const details = id => ['glass','ink','paper',...decals[id].map((_,i)=>'decal'+i)];
-  const codeLimit = 128;
+  const details = id => ['glass','ink','paper',...decals[id].map((_,i)=>'decal'+i),'rearRims','sidewall','tread'];
+  const codeLimit = 160;
 
   function paintCode(id, paint) {
     if (!Number.isInteger(id) || id < 0 || id > 3) throw new Error('Invalid GT car');
@@ -270,10 +270,24 @@
       }
     }
   }
-  if ((rim >> 24u) == 0xA7u && (st == 0x74ac0080u || st == 0x74a80080u ||
-       st == 0x74a80000u || st == 0x74ac0000u)) {
-    v.flags |= 0x04000000u;
-    v.micro = (rim << 8u) | (v.micro & 255u);
+  // Four adjacent wheel instances carry the palette in their spare words.
+  // Model-local texture IDs distinguish rubber from the reflective rim.
+  let tag = rim >> 24u;
+  let isRim = st == 0x74ac0080u || st == 0x74a80080u || st == 0x74a80000u || st == 0x74ac0000u;
+  var wheelColor = 0u;
+  if (tag == 0xA7u && isRim) {
+    wheelColor = rim;
+  } else if ((tag & 248u) == 192u) {
+    let index = (tag >> 1u) & 3u;
+    let start = ib - index * 20u;
+    if (isRim || st == 0x04b40080u || st == 0x04b40000u) {
+      let slot = select(select(3u,2u,st == 0x04b40080u),index / 2u,isRim);
+      wheelColor = instances[start + slot*20u + 18u];
+    }
+  }
+  if ((wheelColor & 0x01000000u) != 0u) {
+    v.flags |= select(0x0c000000u,0x04000000u,isRim);
+    v.micro = (wheelColor << 8u) | (v.micro & 255u);
   }`);
     return source.replace(NEEDLE, `var c = t * col;
   if ((flags & 0x01000000u) != 0u) {
@@ -285,7 +299,10 @@
   if ((flags & 0x04000000u) != 0u) {
     let wheel = unpack4x8unorm(i.micro).wzy;
     let light = dot(t.rgb, vec3<f32>(0.3, 0.6, 0.1));
-    c = vec4<f32>(wheel * (0.25 + 0.85 * light), c.a);
+    let rubber = (flags & 0x08000000u) != 0u;
+    let metal = mix(wheel * (0.10 + light), vec3f(1.), smoothstep(.65,1.,light)*.72);
+    let tire = wheel * (.32 + .68 * sqrt(light));
+    c = vec4f(select(metal, tire, rubber), c.a);
   }
   if ((flags & 0xC0000000u) == 0xC0000000u) {
     // Keep the sampled factory hue. Compress highlights on matte panels,

@@ -33,7 +33,7 @@
   const items=[
     ['Primary','M3 4h15v6H3z M18 7h3v6h-9v3 M10 16h4v6h-4z','Change the main body color.'],
     ['Secondary','M12 2Q5 11 5 14a7 7 0 0 0 14 0Q19 11 12 2z M9 14q0 3 3 3','Style the stripes and contrasting body panels.'],
-    ['Wheels','M12 2a10 10 0 1 1-.01 0M12 6a6 6 0 1 1-.01 0M12 6v6l-4 4m4-4 4 4','Recolor the rims without changing the tires.'],
+    ['Wheels & tires','M12 2a10 10 0 1 1-.01 0M12 6a6 6 0 1 1-.01 0M12 6v6l-4 4m4-4 4 4','Set rim colors, sidewalls and tread.'],
     ['Finish','M10 3l2 7 7 2-7 2-2 7-2-7-6-2 6-2zM19 2v6m-3-3h6','Choose a finish for factory or custom paint.'],
     ['Race number','M10 3 6 21M18 3l-4 18M4 9h17M3 15h17','Edit digits, ink and the color behind your number.'],
     ['Window tint','M3 17l2-10 14-2 2 12H3zM10 7l-1 10M13 13l3-4M16 14l2-3','Tint the reflective glass while preserving transparency.'],
@@ -45,7 +45,7 @@
   const icon=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const wrap=(i,n)=>(i%n+n)%n, clamp=(x,max=1)=>Math.max(0,Math.min(max,x));
   const num=i=>String(i).padStart(2,'0');
-  const color=(d,k)=>d[k]||garage.cars[id][k]||({glass:'#63839f',ink:id>=2?'#d62922':'#171922',paper:'#eeeeee'})[k]||'#ffffff';
+  const color=(d,k)=>d[k]||(k==='rearRims' && (d.rims||garage.cars[id].rims))||garage.cars[id][k]||({sidewall:'#24262a',tread:'#18191c',glass:'#63839f',ink:id>=2?'#d62922':'#171922',paper:'#eeeeee'})[k]||'#ffffff';
   const chip=c=>`<i class="chip" style="background:${c}"></i>`;
   const history=garage.cars.map(()=>({undo:[],redo:[]}));
   let id, device, leave, mode, index, actions, editor, draft, channel, hsv, preset, prompt;
@@ -136,7 +136,7 @@
   function button(n,text,cl='') {
     return `<button class="option ${cl}" data-row="${n}">${text}</button>`;
   }
-  const sample = key => (draft[key]?draft[key].toUpperCase():'Stock')+
+  const sample = key => (draft[key]?draft[key].toUpperCase():key==='rearRims'?'Match front':'Stock')+
     (key.startsWith('decal') && !draft[key] ? '' : ' '+chip(color(draft,key)));
   const tagPath='M3 4h9l9 9-8 8-10-10zM7 7h1v1H7z';
   const inkPath='M4 20l4-1 12-12-3-3L5 16zM14 7l3 3M3 22h18';
@@ -151,7 +151,7 @@
       sample('glass'),decals.filter((_,j)=>draft['decal'+j]).length+' / '+decals.length,
       [1,2,3,4,5].filter(slot=>garage.preset(slot)).length+' / 5', 'SRP1', ''];
     const handlers=[
-      ...fields.map((key,i)=>()=>picker(key,items[i][0])),
+      ...fields.map((key,i)=>()=>key==='rims'?wheels():picker(key,items[i][0])),
       ()=>option(3), ()=>numbers(), ()=>picker('glass','Window tint'), ()=>stickers(),
       ()=>slots(0), codes,
       ()=>confirmChange('Restore factory paint?', 'The active design will be replaced.',()=>apply(stock),()=>main())
@@ -172,6 +172,14 @@
         else picker(key,label);
       }),n,tip);
     showLogos();
+  }
+  function wheels() {
+    details('Wheels & tires',[
+      ['Rims','rims',items[2][1]],
+      ['Rear override','rearRims','M3 16h18M6 16l2-9h8l2 9M6 16v3m12-3v3'],
+      ['Sidewall','sidewall','M12 2a10 10 0 1 1-.01 0M12 6a6 6 0 1 1-.01 0M6 7l2 2M18 7l-2 2'],
+      ['Tread','tread','M6 3v18M18 3v18M6 5l6 4 6-4M6 11l6 4 6-4M6 17l6 4 6-4']
+    ],0,'Rims apply to both axles. Reset the rear override to match the front.');
   }
   function numbers() {
     details('Race number',[
@@ -252,7 +260,7 @@
         ()=>apply(data,'Paint code applied',data.id),codes);
     }
     screen('codes','Paint code',`<label>Active design<input id="codeOut" readonly></label>`+
-      button(0,icon('M8 8h12v13H8zM5 16H3V3h12v2')+'Copy code')+`<label>Import design<input id="codeIn" placeholder="SRP1-…" spellcheck="false" maxlength="128"></label>`+
+      button(0,icon('M8 8h12v13H8zM5 16H3V3h12v2')+'Copy code')+`<label>Import design<input id="codeIn" placeholder="SRP1-…" spellcheck="false" maxlength="${paint.codeLimit}"></label>`+
       button(1,icon('M8 5H4v16h16V5h-4M8 3h8v5H8z')+'Paste')+button(2,icon('M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5')+'Import'),[
         async()=>{const output=$('#codeOut');try {await navigator.clipboard.writeText(output.value); toast('Code copied');}
           catch {output.select();toast('Code selected. Use Copy.');}},

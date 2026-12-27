@@ -27,7 +27,7 @@
   ]);
   for(let id=0;id<4;id++){
     allowedKeys.add('scudap.paint.'+id); // legacy primary color
-    for(const field of ['primary','secondary','rims','finish','number',...window.ScudAPPaint.details(id)])allowedKeys.add('scudap.paint.'+id+'.'+field);
+    for(const field of ['primary','secondary','rims','frost','finish','number',...window.ScudAPPaint.details(id)])allowedKeys.add('scudap.paint.'+id+'.'+field);
     for(let slot=1;slot<=5;slot++)allowedKeys.add('scudap.gtPreset.'+id+'.'+slot);
   }
   const $=id=>section.querySelector('#backup'+id);
@@ -57,7 +57,9 @@
     for(const [key,raw] of Object.entries(value)){
       if(!allowedKeys.has(key)||typeof raw!=='string'||raw.length>100000)continue;
       if(key.startsWith('scudap.paint.')){
-        if(key.endsWith('.number')){
+        if(key.endsWith('.frost')){
+          if(!/^(100|[1-9]?[0-9])$/.test(raw))throw new Error('Invalid glass frost in backup.');
+        }else if(key.endsWith('.number')){
           if(!/^\d{2}$/.test(raw))throw new Error('Invalid race number in backup.');
         }else if(key.endsWith('.finish')){
           if(!['standard','matte','metallic'].includes(raw))throw new Error('Invalid paint finish in backup.');

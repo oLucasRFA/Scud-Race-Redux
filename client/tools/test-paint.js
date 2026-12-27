@@ -357,6 +357,13 @@ for (const [id, base, front, rear] of [[0,30,1.06,1.29],[1,48,1.22,1.22],[2,29,1
   assert.equal(styled[98],0xb8000000);
   assert.equal(styled[99],0x01eeaaaa);
   for(let i=5;i<9;i++) assert.equal(styled[20*i+18],0xa700ff00);
+  for (const bodies of [4,5]) {
+    const wheels=env.g.ScudAP.garage.style(result,b,
+      {rims:'#000000',rearRims:'#55aaff',sidewall:'#120034',tread:'#161616',decal4:'#eeaaaa'},id,bodies);
+    const colors=[0xc1000000,0xc355aaff,0xc5120034,0xc7161616];
+    colors.forEach((value,i)=>assert.equal(wheels[(bodies+i)*20+18],value));
+    assert.equal(wheels[99],0x01eeaaaa);
+  }
   assert.equal(result[b+178],0);
   f[b+89] = 0;
   assert.equal(Paint.vehicleBase(words, id), -1);
@@ -421,7 +428,7 @@ testPaintBackup().then(() => console.log('all paint customization tests passed')
 
 for (let id=0; id<4; id++) {
   const keys=Paint.details(id);
-  const design={primary:'#abcdef',secondary:'#abcdef',rims:'#000000',number:'00',finish:'metallic'};
+  const design={frost:'100',primary:'#abcdef',secondary:'#abcdef',rims:'#000000',number:'00',finish:'metallic'};
   for(const k of keys) design[k]='#000000';
   const code=Paint.paintCode(id,design);
   assert(code.length<=Paint.codeLimit);
@@ -460,6 +467,7 @@ for (const showroom of [true,false]) {
   pane[8]=0x80ffffff; pane[9]=Paint.SHOWROOM_BASES[2]+256; pane[10]=0x700531;
   const target={primary:null,secondary:null,glass:Paint.encodeTarget(0,custom.glass)};
   assert.equal(garage.tint(pane,2,true,target)[19],target.glass);
+  assert.equal((garage.tint(pane,2,true,target)[10]&Paint.FLAG_MASK)>>>0,0x98000000);
   assert.equal(garage.tint(pane,2,true,{...target,frost:100})[8]>>>24,254);
   assert.equal(pane[8]>>>24,128);
   pane[8]=0x68ffffff;
