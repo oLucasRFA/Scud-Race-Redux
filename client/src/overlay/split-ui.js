@@ -20,6 +20,7 @@
   const colors=['#59cfff','#ff9961','#75edaa','#d7a0ff'];
   const keys=new Set(),held=new Map(),screens=[];
   let game,source,frame,displays=[],session,exiting=false,exitAt=0;
+  let online;
   const name=s=>game.choices(s).find(p=>p.id===s.profile)?.name;
   const device=s=>s.kind==='keyboard'?'Keyboard':(s.kind==='sony'?'PlayStation ':'Pad ')+(s.device+1);
   function help(s) {
@@ -236,6 +237,7 @@
     }
   }
   function pauseAction(key) {
+    if(online)return;
     if(!session||exiting)return;
     if (session.paused && key) shell.arcade?.menuSound?.(key==='back'?'back':key==='up'||key==='down'?'move':'confirm');
     if(key==='start'||key==='back'&&!confirmExit) {
@@ -286,7 +288,7 @@
       const [gas,brake,lower,higher]=(s.kind==='keyboard'?['ArrowUp','ArrowDown','KeyQ','KeyE']:[7,6,4,5]).map(s.controls.describe);
       const shift=lower+' / '+higher;
       hints.textContent=gas+' Gas   •   '+brake+' Brake   •   '+shift+' Shift   •   '+
-        (s.kind==='keyboard'?'Esc':s.kind==='sony'?'Options':'Start')+' Pause   •   Hold '+quit+' to exit';
+        (online?'Online':(s.kind==='keyboard'?'Esc':s.kind==='sony'?'Options':'Start')+' Pause')+'   •   Hold '+quit+' to exit';
       s.panel.replaceChildren(s.canvas,tag,label,hints);
       s.onResult=(race,saved)=>{
         if(exiting||!s.panel) return;
@@ -331,13 +333,14 @@
       for(const s of game.seats) s.panel.querySelector('.sp-pause')?.remove();
       console.warn('[Split]',error);
       status('Could not continue • '+error.message+' • Hold Back / Esc to exit');
-    },mirror);
+    },mirror,online);
     void session.start();
   }
   function exit() {
     if(exiting) return;
     exiting=true;
     cancelAnimationFrame(frame);
+    if(online)return online.exit();
     session?.stop();
     clearPanels();
     shell.loading();
@@ -430,7 +433,23 @@
   $('footer button').onclick=()=>game.stage==='layout'?close():layout();
   $('.sp-confirm').onclick=confirm;
   for(const [i,b] of page.querySelectorAll('.sp-switch button').entries()) b.onclick=()=>{game.move(i?1:-1);drawLayout();};
-  shell.split={get racing(){return game?.stage==='race';},open(deviceType) {
+  shell.split={get racing(){return game?.stage==='race';},online(group,rules,exitRoom) {
+    online={group,rules,exit:exitRoom};
+    shell.phase='split';
+    page.hidden=host.hidden=false;
+    game=split.lobby(profiles.list(),profiles.id);
+    for(const {device} of group)game.join(device,device==='keys'?'keyboard':'pad');
+    confirm();
+    for(const [i,s] of game.seats.entries()){
+      if(i)s.profile=null;
+      s.view='options';
+      s.controls=split.controls(s,profiles);
+      split.loadGarage(s);
+      game.ready(s);
+    }
+    start();
+    frame=requestAnimationFrame(poll);
+  },open(deviceType) {
     source=deviceType;
     shell.phase='split';
     page.hidden=host.hidden=false;

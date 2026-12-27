@@ -121,7 +121,7 @@
   }
   // Build every cabinet before releasing the first worker. The arcade link
   // owns the countdown, race clock and course selection.
-  function session(seats,keys,notify,fail,mirror) {
+  function session(seats,keys,notify,fail,mirror,online) {
     let closed=false,watch,playing=false,paused=false,audio,muted;
     function pause(value) {
       if(closed||!playing||paused===value) return false;
@@ -167,7 +167,7 @@
       if(closed) return;
       audio=await shell.arcade.splitAudio();
       if(closed) return;
-      const links=connect(seats.length,new CentralLinkNet().layout);
+      const links=online?online.group.map(s=>s.link):connect(seats.length,new CentralLinkNet().layout);
       // Overlap shader preparation with worker startup. Limit peak memory
       // by importing just one ROM at a time, sharing its read-only bytes.
       const bytes=new Uint8Array(zip);
@@ -188,6 +188,7 @@
           input:controller(seat,keys,root.ScudReduxRace.createLaunch(),error)});
         hosts.push(host);
         host.split=host.studio=true;
+        host.onlineSplit=!!online;
         host.reduxWarmup=true;
         // A wake-up can already be queued when Start is pressed. Hold it
         // at the same packet boundary even for unpaced developer builds.
@@ -213,9 +214,10 @@
         if(i+1<seats.length) pending=prepare(i+1).catch(error);
         if(!(await host.importROM(bytes)).ok) throw Error('Could not load the race ROM.');
         if(closed) return;
-        await host.writeFile('/save/split.bin',makeBackup(null,{link:i?2:1,car:i+1}));
+        const remote=online?.group[i].session;
+        await host.writeFile('/save/split.bin',makeBackup(null,{link:(remote?.node??i)?2:1,car:remote?.car??i+1}));
         if(closed) return;
-        seat.results=results(seat,root.ScudReduxProfiles,root.ScudReduxRace,root.ScudAP.timing);
+        if(!online)seat.results=results(seat,root.ScudReduxProfiles,root.ScudReduxRace,root.ScudAP.timing);
         let ring;
         host.onField=()=>{
           if(host.reduxWarmup&&host.audioPtr) {
@@ -231,7 +233,7 @@
             }
           }
           seat.updated=performance.now();
-          seat.results.field(host.heap());
+          seat.results?.field(host.heap());
         };
         if(mirror) {
           const draw=host.draw.bind(host);
@@ -245,10 +247,12 @@
         // Keep identical sound-board timing during credit/selection. Disabling
         // sound emulation on clients can leave them in phase 17 after P1 starts.
         // Only the first cabinet's ring is connected to the audio output.
+        const remote=online?.group[i].session;
+        if(remote)links[i].fieldHz=1e6/17385;
         host.start({...sceneOptions(seats.length,navigator.hardwareConcurrency),M3_BACKUP:'/save/split.bin',DAYTO_CENTRAL_FIELD_US:'17385',
-          DAYTO_CENTRAL_NAME:'web',DAYTO_CENTRAL_NODES:String(seats.length),
-          DAYTO_CENTRAL_NODE:String(i),DAYTO_CENTRAL_DELAY:'2',DAYTO_CENTRAL_TIMEOUT_MS:'8000',
-          DAYTO_CENTRAL_ASYNC:'0',DAYTO_WEB_INTERP:'0'});
+          DAYTO_CENTRAL_NAME:'web',DAYTO_CENTRAL_NODES:String(remote?.nodes??seats.length),
+          DAYTO_CENTRAL_NODE:String(remote?.node??i),DAYTO_CENTRAL_DELAY:String(remote?links[i].delay:2),DAYTO_CENTRAL_TIMEOUT_MS:'8000',
+          DAYTO_CENTRAL_ASYNC:remote?'1':'0',DAYTO_WEB_INTERP:'0',...online?.rules});
       }
       watch=setInterval(()=>{
         if(paused) return;

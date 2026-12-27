@@ -381,7 +381,17 @@ function restartWith(intent) {`);
     replace("JSON.stringify(intent)", "JSON.stringify({ mode: window.ScudRedux?.mode || 'local', ...intent })", true);
     replace("nvramName = 'cabinet';\n  await startEngine({ backup: makeBackup(await loadStored('cabinet')", `nvramName = window.ScudReduxProfiles?.cabinetName('cabinet', window.ScudRedux?.mode) || 'cabinet';
   await startEngine({ backup: makeBackup(await loadStored(nvramName)`);
+    replace("import { PrivateRoom } from './room.js';", "import { PrivateRoom, SEATS } from './room.js'; import { BUILD_ID } from './version.js';");
+    replace('window.__d2room = room;', `window.__d2room = room;
+const startLocalGrid = (${require('./online-split').toString()})(room, CentralLinkNet, BUILD_ID, SEATS, group=>{
+  $('overlay').hidden=true;
+  window.ScudRedux.split.online(group, raceEnv(group[0].session.race), ()=>{
+    if(room.isHost) room.stopRace();
+    else {room.leave();location.reload();}
+  });
+});`);
     replace('async function startLinked({ nodes, node, car, race }) {', `async function startLinked({ nodes, node, car, race }) {
+  if(startLocalGrid({nodes,node,car,race}))return;
   window.ScudRedux?.replays?.begin(window.ScudReduxRace.normalize({...race,playerNumber:car||node+1,raceMode:0}));`);
     replace("function restartWith(intent) { window.ScudRedux.loading", `function restartWith(intent) {
   if (sessionKind==='link' && !pageRestarting && window.ScudRedux?.replays?.linked) {
@@ -484,6 +494,14 @@ async function launchRedux(options) {
     } else {
       replace("getPad: navigationGamepad, isOpen:", "", false);
     }
+  } else if (file === 'room.js') {
+    // Extra cabinets are recreated from the device picker. Only the
+    // primary page has a resume token after a room restart.
+    replace('info.name = cleanName(d.name);','info.name = cleanName(d.name); info.localDriver = d.localDriver === true;');
+    replace('this.members.filter(m => !m.departed || m.connection === \'stalled\')',
+      "this.members.filter(m => (!m.departed || m.connection === 'stalled') && !this.peers.get(this.connFor(m.id))?.localDriver)");
+    replace('this.members.length + this.pending.length + this.waiters.length >= SEATS + 4',
+      'this.members.length + this.pending.length + this.waiters.length + this.reserved.filter(r=>r.until>Date.now()).length >= SEATS');
   } else if (file === 'room-ui.js') {
     replace("initialFocus: $('copyRoom')", "initialFocus: $('copyCode')");
     replace("$('inviteLink').value = state.code ? url.href : '';",

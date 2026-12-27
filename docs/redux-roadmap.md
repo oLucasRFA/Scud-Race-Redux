@@ -120,6 +120,12 @@ Mark features under development and keep all setup paths within Redux.
 
 ### Online multiplayer
 
+Private hosts and guests can each field up to four local drivers within the
+eight-seat grid. Browser tests covered removal, rejection of a ninth request
+and a two-plus-two race start with the ROM over a simulated transport.
+Internet play between physical machines and a full eight-driver race remain
+unverified.
+
 **Multi Player → Online** opens the private room lobby for two to eight drivers. Choose a driver name and select **Create Private Room** to receive requests or **Join** to use an invitation or code. The host controls admission and race rules. The lobby shows grid slots, ready status, invitations and chat. Compact displays use **Room** and **Chat** tabs. Back returns to mode selection.
 
 The public directory remains disabled. The optional `tools/test-redux-online.js` test uses Playwright, locally served Android assets and simulated data. Validation with two connected devices is pending.

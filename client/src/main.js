@@ -238,7 +238,7 @@ function serveFile(req, res, filePath) {
       return sendPrepared(src);
     }
 
-    if (filePath.startsWith(GAME_DIR) && ['audio.js', 'audio-worklet.js', 'main.js', 'central-link-net.js', 'nvram.js', 'input.js', 'webgpu-renderer.js', 'controller-tilt.js', 'touch-tilt.js', 'room-ui.js', 'ffb-helper.js'].includes(path.basename(filePath))) {
+    if (filePath.startsWith(GAME_DIR) && ['room.js', 'audio.js', 'audio-worklet.js', 'main.js', 'central-link-net.js', 'nvram.js', 'input.js', 'webgpu-renderer.js', 'controller-tilt.js', 'touch-tilt.js', 'room-ui.js', 'ffb-helper.js'].includes(path.basename(filePath))) {
       const name = path.basename(filePath);
       const src = readPreparedFile(filePath, st, value => require('./menu-patch').patch(name, value), app.getVersion());
       return sendPrepared(src);

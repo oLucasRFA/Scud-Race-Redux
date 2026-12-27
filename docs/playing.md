@@ -9,6 +9,22 @@ the app, it loads that verified local copy and the current driver's saved
 cabinet data. Use **Change ROM** in the main menu to select a replacement.
 The credits can be skipped. Press Start during the arcade demonstration.
 
+### Online with local drivers
+
+Open **Multi Player → Online**. Create a private room or join one and wait
+for admission. Select **Local drivers** in the lobby. Press a button on
+each gamepad to make it visible. Choose P1's input before adding another
+driver. Each device supports up to four drivers, sharing at most one keyboard.
+
+Each extra driver takes one of the eight grid positions. The host approves
+each visiting driver separately. Pending requests and live reservations
+count toward capacity. Use **Remove** to release an extra seat.
+
+Mark each extra driver **Ready**, return to the lobby and confirm P1's
+readiness. The host starts the race. Local views share P1's audio. Online
+races cannot be paused locally. Hold Back or Esc to exit the group.
+Add extra drivers again after a room restart.
+
 ### Split Screen
 
 Open **Multi Player → Split Screen**. Press **Start** on each controller.

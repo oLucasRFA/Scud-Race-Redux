@@ -65,7 +65,7 @@ function patchEngineHost(src) {
     .replace('Math.round(interpT * 10)]++;', 'Math.round(interpT * 10)]++; }')
     .replace(/this.vsyncDraws\+\+; this.held = 0;\s*this.draw\(\);/,
       'this.held = 0; if (this.displayDue(t)) { this.vsyncDraws++; this.draw(); }')
-    .replace('if (this.unpaced) { this.next = now;', 'if (!this.paused && (this.unpaced || this.reduxWarmup)) { this.next = now;')
+    .replace('if (this.unpaced) { this.next = now;', 'if (!this.paused && (this.unpaced || (this.reduxWarmup && !this.onlineSplit))) { this.next = now;')
     .replace('start(env = {}) {', 'start(env = {}) { if (!this.split && env.DAYTO_CENTRAL_NODES) window.ScudRedux?.replays?.link(this,env);')
     // The replay indexer is the only consumer of the audio ring. The live
     // worklet would otherwise play the end of the run over the first frames.
