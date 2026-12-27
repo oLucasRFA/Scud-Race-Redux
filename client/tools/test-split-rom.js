@@ -7,8 +7,12 @@ const path=require('node:path');
 // Optional six-lap check for a fresh, disposable browser context. Drive
 // via the pads. Extend only the countdown in this test, never position,
 // completed laps, race clock, split times or the finish state.
-function driveOval() {
-  ScudReduxProfiles.create('Second driver');
+function driveOval(colors) {
+  for(let i=1;i<colors.length;i++) ScudReduxProfiles.create('Driver '+(i+1));
+  ScudReduxProfiles.list().forEach(({id},i)=>{
+    const g=ScudAP.createSplitGarage(ScudReduxProfiles.storageFor(id),{paint:true});
+    for(const car of [0,1]) if(!g.commit(car,{...g.design(car),primary:colors[i]})) throw Error('Paint setup failed');
+  });
   const original=ScudSplit.race.session;
   ScudSplit.race.session=(seats,...args)=>{
     window.drivers=seats;
@@ -31,20 +35,24 @@ function driveOval() {
     }
   };
 }
-async function checkResults(page) {
+async function checkResults(page,colors) {
   await page.waitForFunction(()=>drivers.every(s=>s.phase===21),null,{timeout:120000});
   assert.ok(await page.evaluate(()=>cabinets.every(h=>h.link.isLinked&&h.link.racing)));
+  const paints=()=>ScudReduxProfiles.list().map(({id},i)=>
+    ScudAP.createSplitGarage(ScudReduxProfiles.storageFor(id),{paint:true}).design(i===1?1:0).primary);
+  const rendered=()=>cabinets.map((h,i)=>h.renderer.splitGarage.design(i===1?1:0).primary);
+  assert.deepEqual(await page.evaluate(rendered),colors);
   await page.waitForFunction(()=>drivers.every(s=>s.panel.querySelector('.sp-result small')?.textContent==='SAVED'),
     null,{timeout:480000});
   const stats=()=>ScudReduxProfiles.list().map(p=>ScudReduxProfiles.stats(p.id));
   const before=await page.evaluate(stats);
-  assert.equal(before.length,2);
-  const cars=['Porsche 911 GT2','Ferrari F40'];
+  assert.deepEqual(await page.evaluate(rendered),colors);
+  assert.equal(before.length,colors.length);
   for(const [i,data] of before.entries()) {
     const [race]=data.history;
     assert.equal(data.attempts,1);
     assert.equal(race.mode,'split');
-    assert.equal(race.car,cars[i]);
+    assert.equal(race.car,i===1?'Ferrari F40':'Porsche 911 GT2');
     assert.equal(race.variant,'Super Beginner');
     assert.equal(data.laps,race.laps);
     assert.equal(data.overtakes,race.overtakes);
@@ -59,16 +67,17 @@ async function checkResults(page) {
       assert.equal(best.lap,Math.min(...race.lapTicks));
     } else assert.deepEqual(data.best,{});
   }
-  assert.equal(before[0].wins+before[1].wins,1);
-  assert.notEqual(before[0].history[0].id,before[1].history[0].id);
+  assert.equal(before.reduce((sum,d)=>sum+d.wins,0),1);
+  assert.equal(new Set(before.map(d=>d.history[0].id)).size,colors.length);
   await page.reload();
   await page.waitForFunction(()=>!!window.ScudReduxProfiles);
   assert.deepEqual(await page.evaluate(stats),before);
+  assert.deepEqual(await page.evaluate(paints),colors);
   console.log('Split result persistence passed',before.map(d=>d.history[0]));
 }
 
 async function exercise(page,file,count,monitors=false,finish=false) {
-  if(finish) assert.equal(count,2,'Use two drivers for --results');
+  const colors=['#eb252a','#2366e8','#ffd330','#08c094'].slice(0,count);
   assert.ok([2,3,4].includes(count));
   const origin='http://127.0.0.1:'+Number(process.env.SCUDAP_PORT||47811);
   await page.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
@@ -111,7 +120,7 @@ async function exercise(page,file,count,monitors=false,finish=false) {
       requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()));
     }),[index,button,pressed]);
   }
-  if(finish) await page.evaluate(driveOval);
+  if(finish) await page.evaluate(driveOval,colors);
   await tap(0,15);
   await tap(0,15);
   await page.locator('#menu [aria-label="Multi Player"]').click();
@@ -130,18 +139,31 @@ async function exercise(page,file,count,monitors=false,finish=false) {
   await tap(0,0);
   await page.bringToFront();
   for(let i=0;i<count;i++) await tap(i,0);
+  if(finish) {
+    for(let i=0;i<count;i++) await tap(i,0);
+    return checkResults(page,colors);
+  }
   // Both previews are live. P2 cancels without affecting the P1 draft.
-  await tap(0,12);await tap(0,0);
-  await tap(1,12);await tap(1,0);
-  await tap(0,13);await tap(0,15);
-  await tap(1,12);await tap(1,0);
-  await tap(1,12);await tap(1,0);await tap(1,12);
-  for(let i=0;i<3;i++) await tap(0,12);
+  async function focus(i,label) {
+    const seat=monitors?page.context().pages()[i].locator('.sp-seat'):lobby.locator('.sp-seat').nth(i);
+    const buttons=seat.locator('.sp-rows button');
+    const labels=await buttons.locator('span').allTextContents();
+    const current=await seat.locator('button[aria-current=true] span').textContent();
+    assert.ok(labels.includes(label),label+' missing from '+labels);
+    for(let n=labels.indexOf(current);n!==labels.indexOf(label);n=(n+1)%labels.length) await tap(i,13);
+    assert.equal(await seat.locator('button[aria-current=true] span').textContent(),label);
+  }
+  for(const i of [0,1]) {
+    await focus(i,'Customize cars');await tap(i,0);
+    await focus(i,'Body');await tap(i,15);
+  }
+  await focus(1,'Cancel');await tap(1,0);
+  await focus(1,'Ready');
+  await focus(0,'Apply & return');
   await tap(0,0);
   for(let i=0;i<count-1;i++) await tap(i,0);
   assert.equal(await lobby.locator('.racing').count(),0);
   await tap(count-1,0);
-  if(finish) return checkResults(page);
   await page.evaluate(()=>setInterval(()=>{
     for(const p of pads) p.buttons[7].value=Number(Date.now()%1200<480);
   },50));
