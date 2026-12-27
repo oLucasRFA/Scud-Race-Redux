@@ -290,11 +290,17 @@
       row.querySelector('i').style.left=t*100+'%';
       row.querySelector('b').textContent=Math.round(t*(i?100:360))+(i?'%':'°');
     });
+    if ($('#frost')) {
+      const amount=(draft.frost||0)+'%';
+      $('#frost i').style.left=amount;
+      $('#frost b').textContent=amount;
+    }
     $('#current').style.background=hex;
     $('#hex').value=hex; $('#hex').removeAttribute('aria-invalid');
     panel.querySelectorAll('[data-chip]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.chip===hex.toLowerCase()));
     dirty=true;
   }
+  let copiedHex, useLocalHex=false;
   function picker(key,label) {
     channel=key;
     const original=color(draft,channel);
@@ -303,14 +309,46 @@
     const sliders=['Hue','Saturation','Value'].map((label,j)=>
       `<button data-row="${j}" id="track${j}" class="slider">${label}<span><i></i></span><b></b></button>`).join('');
     const chips=palette.map(c=>`<button aria-label="${c}" data-chip="${c}" style="background:${c}"></button>`).join('');
+    const glass=key==='glass';
+    const row=glass?5:4;
+    const copyHex=async()=>{
+      const value=toHex(hsv);
+      copiedHex=value;
+      try { await navigator.clipboard.writeText(value); useLocalHex=false; toast('Copied '+value); }
+      catch { useLocalHex=true; toast('Copied '+value+' in GT Studio'); }
+    };
+    const pasteHex=async()=>{
+      const field=$('#hex');
+      let value=copiedHex;
+      try { if (!useLocalHex) value=await navigator.clipboard.readText(); } catch {}
+      if (field!==$('#hex')) return;
+      value='#'+(value||'').trim().replace(/^#/,'');
+      if (!paint.validHex(value)) return toast('Copy a six-digit HEX color first');
+      hsv=fromHex(value); updateColor(); toast('Pasted '+toHex(hsv));
+    };
+    const frost=glass?'<button data-row="4" id="frost" class="slider">Frost<span><i></i></span><b></b></button>':'';
     screen('color',label,`<div class="samples">${chip(original)}<span>›</span><i id="current" class="chip"></i>
       <input id="hex" aria-label="Hex color" spellcheck="false" maxlength="7">
       <div id="hexDigits" aria-label="Edit hex digits" hidden></div></div>
       <div id="square"><i id="cross"></i></div>${sliders}<div data-row="3" id="swatches">${chips}</div>
-      <div class="pair">${button(4,icon(items[9][1])+'Stock')}${button(5,icon('M4 12l5 5L20 6')+'Apply')}</div>`,
-      [()=>accept(),()=>accept(),()=>accept(),()=>accept(),()=>{
-        draft[channel]=null; hsv=fromHex(color(draft,channel)); updateColor(false); focus(5);
+      ${frost}<div class="pair">${button(row,'Copy HEX')}${button(row+1,'Paste HEX')}</div>
+      <div class="pair">${button(row+2,icon(items[9][1])+'Stock')}${button(row+3,icon('M4 12l5 5L20 6')+'Apply')}</div>`,
+      [()=>accept(),()=>accept(),()=>accept(),()=>accept(),...(glass?[()=>accept()]:[]),copyHex,pasteHex,()=>{
+        draft[channel]=null;
+        if (glass) draft.frost=null;
+        hsv=fromHex(color(draft,channel)); updateColor(false); focus(row+3);
       },accept],0,'Adjust with left and right. Up and down switch controls.');
+    if (glass) {
+      const track=$('#frost span');
+      const set=value=>{draft.frost=String(Math.round(clamp(value,100))); updateColor();};
+      actions[4].adjust=(dir,fast)=>set(Number(draft.frost||0)+dir*(fast?5:1));
+      const move=e=>{
+        const rect=track.getBoundingClientRect();
+        set(100*(e.clientX-rect.left)/rect.width);
+      };
+      track.onpointerdown=e=>{track.setPointerCapture(e.pointerId); focus(4); move(e);};
+      track.onpointermove=e=>{if(track.hasPointerCapture(e.pointerId))move(e);};
+    }
     actions.slice(0,3).forEach((fn,j)=>{fn.adjust=(dir,fast)=>{
       const step=(fast?4:1)*dir;
       hsv[j]=j?clamp(hsv[j]+step*.01):wrap(hsv[j]+step,360);
@@ -512,7 +550,7 @@
     else if (d.chip) {hsv=fromHex(d.chip); updateColor(); focus(3);}
     else {
       focus(+d.row);
-      if (mode!=='color'||index>3) act('accept');
+      if (mode!=='color'||(index>3 && target.id!=='frost')) act('accept');
     }
   };
   let dragX;

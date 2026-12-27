@@ -86,7 +86,7 @@
 }
 #heading{font-size:1.34em;letter-spacing:.04em;font-weight:1000;font-style:italic;text-transform:uppercase;margin:0 0 .65em;border-bottom:1px solid #8ccaff55;padding-bottom:.45em}
 #heading:before{content:"";display:inline-block;margin-right:.5em;width:.7em;height:.78em;transform:skew(-16deg);background:linear-gradient(90deg,#ff9f24 0 40%,transparent 40% 58%,#ff9f24 58%)}
-#controls{display:flex;flex-direction:column;gap:.44em;overflow-y:auto;scrollbar-width:thin;padding:.35em .7em;min-height:0;margin:0 -.7em}
+#controls{display:flex;flex-direction:column;gap:.44em;overflow-y:auto;scrollbar-width:none;padding:.35em .7em;min-height:0;margin:0 -.7em}
 #gt .option,#gt .slider{position:relative;isolation:isolate;display:flex;align-items:center;gap:.75em;min-height:2.46em;flex:none;font-weight:900;font-style:italic;padding:0 5%;text-transform:uppercase;letter-spacing:-.025em}
 #gt .option:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(105deg,#154794,#0b2653 74%,#122e56);border-bottom:1px solid var(--rim);border-left:.24em solid var(--line);transform:skew(-10deg)}
 #gt .option[aria-current=true]{color:#0b1834;transform:translateX(-.35em);transition:transform .15s}
@@ -213,3 +213,11 @@
 #gt .logo-tile img {width:2.35em;height:1.48em;object-fit:contain}
 #gt .details [aria-current=true] .logo-tile {background:#0d2040}
 #gt .details .option:has(.logo-tile) {padding-left:3%;gap:.65em}
+
+#controls::-webkit-scrollbar{display:none}
+#gt #controls.color{gap:.32em}
+#gt #controls.color #square{height:13vh}
+#gt #controls.color:has(#frost){gap:.23em;font-size:.94em}
+#gt #controls.color:has(#frost) #square{height:11vh}
+#gt #frost span{background:linear-gradient(90deg,#142944,#d4edff)}
+#gt .color .pair button{font-size:.84em}
