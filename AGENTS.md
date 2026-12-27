@@ -23,6 +23,8 @@ If Anytype access is missing, return this record to the lead and keep a local co
 
 ## Integration
 
+After implementation, route the diff to Code Reviewer for independent analysis, then QA for functional verification. Return defects to the owner and recheck the fixes. The lead reviews the evidence and decides whether to commit. Follow the same review protocol directly if delegation is unavailable.
+
 Run the targeted checks in the brief. Independently review regressions with QA. Use disposable profiles and approved local test assets. Never commit ROMs, local music libraries, user saves, signing material or secrets. Preserve compatibility with old profiles, replays and paint codes. Distinguish automated tests from real hardware tests.
 
 Specialists return findings and diffs to the lead. Only the lead integrates, commits small coherent changes, updates the roadmap and changelog, and reconciles Anytype. Do not push, publish, replace assets or message others without user authorization. Keep CI manual. Report what remains unverified.

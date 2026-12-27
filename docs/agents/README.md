@@ -1,6 +1,6 @@
 # Specialist directory
 
-Read [team rules](../../AGENTS.md) and [milestones](../redux-roadmap.md). The first five profiles live under .codex/agents. The other eight are briefs to use on demand. These are responsibilities, not permanently running processes.
+Read [team rules](../../AGENTS.md) and [milestones](../redux-roadmap.md). The first six profiles live under .codex/agents. The other eight are briefs to use on demand. These are responsibilities, not permanently running processes.
 
 | Specialty | Assignment | Focus |
 |---|---|---|
@@ -8,6 +8,7 @@ Read [team rules](../../AGENTS.md) and [milestones](../redux-roadmap.md). The fi
 | [UI/UX](ui-ux.md) | redux_ui_ux | Menu navigation, motion, HUD and accessibility |
 | [GT Studio](gt-studio.md) | redux_gt_studio | Paint materials, showroom, wheels and livery codes |
 | [Multiplayer](multiplayer.md) | redux_multiplayer | Split screen, multiple displays, LAN and online sessions |
+| [Code Reviewer](code-reviewer.md) | redux_code_reviewer | Independent code audits and regression risks |
 | [QA](qa.md) | redux_qa | Independent regression testing and release evidence |
 | [Replay](replay.md) | On demand | Recording, playback, caching and ghosts |
 | [Archipelago](archipelago.md) | On demand | Connection, checks, goals, YAML and APWorld |
