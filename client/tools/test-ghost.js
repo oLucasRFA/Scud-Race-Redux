@@ -63,7 +63,7 @@ unsafe[10]=NaN;
 assert.equal(track.decode(track.encode(unsafe),4),null);
 
 async function battle() {
-  const text=await format.pack({...run,ghost:path});
+  let text=await format.pack({...run,ghost:path});
   await assert.rejects(format.unpack(await format.pack({...run,ghost:path.slice(1)})));
   let outcome,draws=0;
   const shell={dismissLoader(){},replays:{signature:()=>234},
@@ -75,7 +75,7 @@ async function battle() {
     }}};
   const host={renderer:{},setPaused(on){this.paused=on;}};
   vm.runInNewContext(fs.readFileSync(require.resolve('../src/overlay/ghost-battle'),'utf8'),
-    {window:globals,DataView,console});
+    {window:globals,DataView,console,setTimeout:fn=>fn()});
   const game=shell.ghost;
   game.ui={progress(){},live(){},update(){},result(message,clock){outcome={message,clock};}};
   await game.begin({},text.slice(5,69));
@@ -127,6 +127,49 @@ async function battle() {
   assert.equal(draws,1);
   assert.equal(shell.phase,'play');
   assert(h.slice(0,7).every(x=>x===42));
+  // Exercise the actual handoff and finish callbacks with simulated cabinet
+  // fields. The ROM test separately compares vehicle geometry on real runs.
+  let verdict, cases=0;
+  game.ui.finish=gap=>{verdict=gap;};
+  for (const [course] of rules.COURSES) {
+    v.setUint8(0x10faa4,course);
+    for (const [car] of rules.CARS.slice(0,4)) for (const gear of [0,1]) {
+      text=await format.pack({...run,course,car,gear,ghost:path});
+      for (const [player] of rules.CARS.slice(0,4)) for (const transmission of [0,1]) {
+        for (const gap of [-1,0,1]) {
+          verdict=undefined;
+          outcome=undefined;
+          host.paused=false;
+          v.setUint8(0x181298,0);
+          v.setUint32(0x10400c,1);
+          draws=0;
+          await game.begin({},text.slice(5,69),{car:player,gear:transmission});
+          v.setUint8(0x104f47,player);
+          v.setUint8(0x104f46,transmission);
+          v.setUint8(0x180337,6);
+          for (const phase of [17,19,21]) {
+            v.setUint8(0x104004,phase);
+            game.field(host,h,0);
+          }
+          assert.equal(draws,1);
+          assert.equal(game.record.car,car);
+          assert.equal(game.record.gear,gear);
+          v.setUint8(0x104004,22);
+          v.setUint8(0x181298,2);
+          v.setUint32(0x105288,2+gap);
+          v.setUint32(0x10400c,4+gap);
+          game.field(host,h,0);
+          assert.equal(verdict,gap);
+          assert.equal(host.paused,true);
+          assert.equal(shell.phase,'ghost-result');
+          assert.equal(outcome.clock.raceTicks,4+gap);
+          cases++;
+        }
+      }
+    }
+  }
+  assert.equal(cases,960);
+  console.log('Ghost Battle matrix passed:',cases,'simulated matchups and finishes.');
   console.log('Ghost Battle passed: eligibility, poses, lap boundaries, input handoff, isolation and finish.');
 }
 battle().catch(error=>{console.error(error);process.exitCode=1;});
