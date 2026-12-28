@@ -4,11 +4,24 @@ Development roadmap • Branch `main` • Starting revision `a938839`
 
 Scud Race Redux aims to make the arcade game feel at home on a console. The cabinet runs in the background, and Archipelago is one of several ways to play. A driver should be able to start a race and return to the menu using only a controller. New cars and courses need stable identifiers so that adding content preserves saved championships, paint designs and older replays.
 
+## High-priority validation
+
+Windows QA based on commit `ab448b7`. Desktop browser tests used disposable profiles. Local ROM checks used simulated controls. Replay and multiworld tests extended the arcade countdown in the test harness.
+
+| Area | Evidence | Remaining check |
+| --- | --- | --- |
+| Online | Two browser peers reserved distinct slots in 2+2, 3+3 and 4+4 groups. A full grid refused a ninth driver. The local 2+2 ROM test reached racing with four linked nodes. UDP discovery and WebSocket transport passed separately on loopback. | Finish a mixed-party race between machines. |
+| Split Screen | Four linked views at 1080p for 180 seconds averaged 55.96–56.02 FPS per view. Summed process working sets at minute boundaries were 3,850, 3,639 and 2,816 MiB. The audio underrun counter rose from 2 to 13 while other ROM tests ran. | Repeat without concurrent tests, check sound with physical pads and measure only active race time. |
+| Ghost Battle | 960 simulated handoff and finish cases cover five course IDs, eight GT and gearbox combinations per side and three outcomes. The Porsche matched all six Super Beginner splits and tied at 5:20.92. Maximum body position error was 0.181 mm across 18,294 samples (rounded up). | Full ROM races on all five courses, including a win. |
+| Archipelago | A two-slot local 0.6.8 server accepted a reconnect during course selection. Five real Super Beginner laps awarded a Trophy Piece and the server confirmed goal completion. | Verify a remote session and both players finishing. |
+| Android | WebView bundle checks passed for input, startup, recovery and integration hooks. | Physical Android performance, controls, audio and replay playback. |
+| GT Studio | 144 simulated upload cases cover four GTs, four seats, racing, finish and results with paint on, off and restored. Stock F40 and McLaren digits use red. Explicit black stays black. All eight EEPROM player settings produced identical texture RAM on the Porsche grid in Super Beginner. | Check final shading, linked cabinets and other GTs. Confirm ink visually. |
+
 ## Latest review
 
 Audit 01 covers goal delivery after reconnect, team isolation, paint rollback,
 profile transfer and validation, backup folder errors and Android asset naming.
-A local Archipelago 0.6.8 server with two disposable slots confirmed automatic reconnection, queued check delivery and goal status after a forced drop. The goal condition was simulated. A full ROM run in a live multiworld remains open.
+A local Archipelago 0.6.8 server with two disposable slots confirmed automatic reconnection, queued check delivery and goal status after a forced drop. The original goal condition was simulated. The subsequent local ROM run above confirmed a real Trophy Hunt goal.
 
 | Status | Area | Result or next test |
 | --- | --- | --- |
@@ -45,7 +58,7 @@ Choose Standard (Sprint), native Endurance or Time Lap. The client automatically
 
 The client writes the player number and game mode to local EEPROM using fields verified in the ROM's TEST menu. These rules do not apply to Archipelago or linked rooms. Endurance uses the ROM's race length. Medium showed 40 laps during testing.
 
-The same GT with player numbers 1 and 8 displayed the same factory paint in a single cabinet. EEPROM values were set, but the eight distinct liveries remain unverified. Custom Paint works independently of player number. Time Lap records are separate from Standard and do not award wins or podiums. Official times for races longer than six laps still need mapping.
+The same GT with player numbers 1 and 8 displayed the same factory paint in a single cabinet. The optional test in `client/tools/test-factory-rom.js` compares all 4,194,304 texels at field 100 of the grid phase for settings 1 through 8. It takes a Playwright page at the local client origin and a ROM ZIP path. EEPROM values were set, but the eight distinct liveries remain unverified. Custom Paint works independently of player number. Time Lap records are separate from Standard and do not award wins or podiums. Official times for races longer than six laps still need mapping.
 
 ### Arcade selection and pause
 
@@ -101,10 +114,10 @@ Mark features under development and keep all setup paths within Redux.
 | Milestone | Deliverable | Validation |
 | --- | --- | --- |
 | 1. Startup and menu | Credits, ROM selection, attract mode, Start, navigation, per-profile Options and Exit. | Start with and without a saved ROM, run two demonstration cycles, hold Start, switch input devices, race and return to the same item. |
-| 2. Single Player and GT Studio | Local racing, arcade selection, pause and garage are implemented. Eight factory variants remain unverified. | Test factory paint by player number, load all five slots per GT and check the car in a race. |
+| 2. Single Player and GT Studio | Local racing, arcade selection, pause and garage are implemented. Player IDs are distinct in EEPROM. See factory paint investigation above. | Test factory paint by player number, load all five slots per GT and check the car in a race. |
 | 3. Archipelago | Connection, race setup, progression and return to the menu. | Test a restricted slot, disconnect, reconnect and verify that free play leaves progress unchanged. |
 | 4. Replays | Automatic recording, library, playback, import, export and deletion are implemented. | Restart the app and play a full race. Import it on another compatible installation and compare laps, time and result. |
-| 5. Ghost Battle | Circuit and independent GT/gearbox selection, filtered Time Lap library, 3D ghost, configurable HUD, finish verdict and rematch. | Compare the ghost with the source replay at known points and the finish. Verify that it cannot affect position, physics or checks. |
+| 5. Ghost Battle | Circuit and independent GT/gearbox selection, filtered Time Lap library, 3D ghost, configurable HUD, finish verdict and rematch. | Repeat the Super Beginner comparison on the other four courses. Verify that it cannot affect position, physics or checks. |
 | 6a. Split Screen | Layouts for 2–4 drivers, multiple monitors, individual GT Studio, shared pause and per-profile results. Two physical controllers and two monitors verified on Windows. | Run an extended session with four physical controllers and measure audio and frame stability on Windows and Android. |
 | 6b. Online and LAN | Private lobby and desktop LAN implemented. | Complete a race between two devices. Phone testing was postponed. |
 | 7. Grand Prix | Planned after the course catalog expands. Includes championships, individual schedules, scoring and standings. | Complete two schedules with separate progress and resume a round without awarding points twice. |
