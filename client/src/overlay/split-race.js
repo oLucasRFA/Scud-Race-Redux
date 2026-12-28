@@ -171,6 +171,7 @@
       // Overlap shader preparation with worker startup. Limit peak memory
       // by importing just one ROM at a time, sharing its read-only bytes.
       const bytes=new Uint8Array(zip);
+      const scene=sceneOptions(seats.length,navigator.hardwareConcurrency);
       async function prepareRenderer(host,seat) {
         const renderer=await Daytona2Renderer.create(seat.canvas,'/shaders/');
         if(closed) {renderer.device.destroy();return;}
@@ -179,7 +180,10 @@
         renderer.drsEnabled=true;
         // Four independent WebGPU devices otherwise reserve up to twice
         // the geometry size each. Use the engine's compact growth policy.
-        if(seats.length===4) renderer.tight=true;
+        if(seats.length===4) {
+          renderer.tight=true;
+          renderer.drsFloor=0.5;
+        }
         renderer.device.lost.then(info=>error(Error(info.message||'GPU unavailable.')));
       }
       async function prepare(i) {
@@ -220,7 +224,9 @@
         if(!online)seat.results=results(seat,root.ScudReduxProfiles,root.ScudReduxRace,root.ScudAP.timing);
         let ring;
         host.onField=()=>{
-          if(host.reduxWarmup&&host.audioPtr) {
+          // Secondary sound boards must run for timing, but nobody plays
+          // their samples. Drain them before their shared rings fill up.
+          if((host.reduxWarmup||i!==0)&&host.audioPtr) {
             if(ring?.buffer!==host.memory.buffer) ring=new Int32Array(host.memory.buffer,host.audioPtr,2);
             Atomics.store(ring,1,Atomics.load(ring,0));
           }
@@ -249,7 +255,7 @@
         // Only the first cabinet's ring is connected to the audio output.
         const remote=online?.group[i].session;
         if(remote)links[i].fieldHz=1e6/17385;
-        host.start({...sceneOptions(seats.length,navigator.hardwareConcurrency),M3_BACKUP:'/save/split.bin',DAYTO_CENTRAL_FIELD_US:'17385',
+        host.start({...scene,M3_BACKUP:'/save/split.bin',DAYTO_CENTRAL_FIELD_US:'17385',
           DAYTO_CENTRAL_NAME:'web',DAYTO_CENTRAL_NODES:String(remote?.nodes??seats.length),
           DAYTO_CENTRAL_NODE:String(remote?.node??i),DAYTO_CENTRAL_DELAY:String(remote?links[i].delay:2),DAYTO_CENTRAL_TIMEOUT_MS:'8000',
           DAYTO_CENTRAL_ASYNC:remote?'1':'0',DAYTO_WEB_INTERP:'0',...online?.rules});
