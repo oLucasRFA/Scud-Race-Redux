@@ -415,6 +415,9 @@ function restartWith(intent) {`);
     replace("JSON.stringify(intent)", "JSON.stringify({ mode: window.ScudRedux?.mode || 'local', ...intent })", true);
     replace("nvramName = 'cabinet';\n  await startEngine({ backup: makeBackup(await loadStored('cabinet')", `nvramName = window.ScudReduxProfiles?.cabinetName('cabinet', window.ScudRedux?.mode) || 'cabinet';
   await startEngine({ backup: makeBackup(await loadStored(nvramName)`);
+    // Solo peers must use the same link clock as split parties. Replay
+    // playback below still uses the mode recorded in the replay header.
+    replace("DAYTO_CENTRAL_ASYNC: params.get('link') === 'lockstep' ? '0' : '1'", "DAYTO_CENTRAL_ASYNC: '0'");
     replace("import { PrivateRoom } from './room.js';", "import { PrivateRoom, SEATS } from './room.js'; import { BUILD_ID } from './version.js';");
     replace('window.__d2room = room;', `window.__d2room = room;
 const startLocalGrid = (${require('./online-split').toString()})(room, CentralLinkNet, BUILD_ID, SEATS, group=>{

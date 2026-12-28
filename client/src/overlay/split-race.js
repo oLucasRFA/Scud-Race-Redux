@@ -258,7 +258,8 @@
         host.start({...scene,M3_BACKUP:'/save/split.bin',DAYTO_CENTRAL_FIELD_US:'17385',
           DAYTO_CENTRAL_NAME:'web',DAYTO_CENTRAL_NODES:String(remote?.nodes??seats.length),
           DAYTO_CENTRAL_NODE:String(remote?.node??i),DAYTO_CENTRAL_DELAY:String(remote?links[i].delay:2),DAYTO_CENTRAL_TIMEOUT_MS:'8000',
-          DAYTO_CENTRAL_ASYNC:remote?'1':'0',DAYTO_WEB_INTERP:'0',...online?.rules});
+          // Wait for the delayed peer records before advancing this field.
+          DAYTO_CENTRAL_ASYNC:'0',DAYTO_WEB_INTERP:'0',...online?.rules});
       }
       watch=setInterval(()=>{
         if(paused) return;

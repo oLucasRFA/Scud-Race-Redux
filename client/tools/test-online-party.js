@@ -16,6 +16,7 @@ module.exports=async(page,file,drivers=2)=>{
       EngineHost.prototype.start=function(env){
         if(this.split){
           nodes.push(this);
+          this.clockMode=env.DAYTO_CENTRAL_ASYNC;
           const draw=this.draw.bind(this);
           this.draw=t=>{if(this.fields%20===0)draw(t);};
         }
@@ -113,6 +114,18 @@ module.exports=async(page,file,drivers=2)=>{
       if(file){
 
         await p.waitForFunction(()=>nodes.every(h=>h.link.isLinked&&h.link.racing),null,{timeout:150000});
+        // Compare records at one cabinet, avoiding wall-clock skew between
+        // Playwright requests. Ignore boot fields before the link is ready.
+        await p.waitForFunction(()=>nodes.every(({link})=>
+          link.pub.slice(0,link.nodes).every(n=>n>=180)),null,{timeout:60000});
+        const clocks=await p.evaluate(()=>nodes.map(({clockMode,link})=>({
+          clockMode,delay:link.delay,records:Array.from(link.pub.slice(0,link.nodes))
+        })));
+        for(const {clockMode,delay,records} of clocks){
+          assert.equal(clockMode,'0');
+          assert.equal(records.length,2*drivers);
+          assert(Math.max(...records)-Math.min(...records)<=2*(delay+1),JSON.stringify(records));
+        }
       }
       ids.push(...await p.evaluate(file=>file?nodes.map(h=>h.link.node):group.map(s=>s.session.node),!!file));
     }

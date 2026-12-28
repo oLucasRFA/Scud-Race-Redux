@@ -64,6 +64,8 @@ if (fs.existsSync(game)) {
   assert.equal(patch('main.js', menuSource.replace(/\r?\n/g, '\r\n')), patchedMenu);
   const menuWithChangedSpacing = menuSource.replace('getPad: navigationGamepad, isOpen:', 'getPad:   navigationGamepad,   isOpen:');
   assert(patchedMenu.includes('window.ScudRedux?.ready('));
+  assert(patchedMenu.includes("DAYTO_CENTRAL_ASYNC: '0'"));
+  assert(patchedMenu.includes('DAYTO_CENTRAL_ASYNC:String(cfg.async)'));
   assert(patchedMenu.includes('controls.enabled = false; await startSingle();'));
   assert(patchedMenu.includes('window.ScudRedux?.onModes?.()'));
   const patchedMenuWithChangedSpacing = patch('main.js', menuWithChangedSpacing);
