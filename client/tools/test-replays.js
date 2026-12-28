@@ -5,6 +5,41 @@ const format=require('../src/overlay/replay-format');
 const race=require('../src/overlay/redux-race');
 const store=require('../src/replay-store');
 
+function distantDriver() {
+  const {detail}=require('../src/overlay/replay-frames');
+  globalThis.ScudGhostTrack=require('../src/overlay/ghost-track');
+  const heap=new Uint8Array(24000),u=new Uint32Array(44);
+  u[29]=1;u[31]=1024;u[32]=6;u[34]=320;u[35]=20000;u[38]=1;
+  const matrices=new Float32Array(heap.buffer,0,120);
+  const refs=new Uint32Array(heap.buffer,u[31],4500);
+  const targets=[[0,0,-29],[0,0,-48]],bank=new Map();
+  // Reproduce the 2+2 scene with synthetic vertex IDs.
+  function run(part,count){
+    for(let i=0;i<count;i++)refs.set([i,part],u[30]++*2);
+  }
+  for(let i=0;i<6;i++){
+    matrices.set([1,0,0,0,1,0,0,0,1,i===0||i===5?0:i%2?.75:-.75,.65,
+      i===5?-48:i===0?-29:i<=2?-30:-28],i*20);
+    run(i,i===0?1110:i===5?96:168);
+  }
+  run(0,78);
+  const vp=new Float32Array(112);
+  vp[5]=1;
+  vp.set([0,1878,1878,78],52);
+  vp[108]=1956;
+  const before=heap.slice();
+  assert.equal(detail(heap,u,vp,targets,[12,13],bank),undefined);
+  const out=detail(heap,u,vp,targets,[12,12],bank);
+  assert.deepEqual([...vp.slice(52,56)],[0,3564,3564,156]);
+  assert.equal(vp[108],3720);
+  assert.equal(out.refs.length,3720*2);
+  assert.equal(new Float32Array(out[33].buffer)[6*20+11],-48);
+  assert.deepEqual(heap,before);
+  u[38]++;
+  assert.equal(detail(heap,u,vp,[null,targets[1]],[12,12],bank),undefined);
+}
+distantDriver();
+
 const commands=new format.Tape();
 for(const steer of [128,128,255,0]) commands.push([0,0,0,0,steer,255-steer,steer],0);
 assert.deepEqual([...format.inputLevels(commands.snapshot())],[128,127,128,128,127,128,255,0,255,0,255,0]);

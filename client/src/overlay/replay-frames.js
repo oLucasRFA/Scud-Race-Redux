@@ -189,20 +189,122 @@
     return bytes.buffer;
   }
 
-  // Most refs are consecutive vertices of one model. Encode these as
-  // (first,instance,count) before deflate, keeping the GPU layout on restore.
-  function scene(h,u,models) {
-    const gpu=u[29], count=gpu?u[30]:0;
-    const refs=new Uint32Array(h.buffer,gpu?u[31]:0,count*2);
+  // Linked opponents switch to a box at distance. Borrow the rigid body
+  // and wheels of a closer instance of the same arcade model. Only work on
+  // the display copy, never the running cabinet or the portable input tape.
+  function detail(h,u,vp,targets,types,bank) {
+    if(!targets || !u[29] || !u[32])return;
+    if(bank.generation!==u[38]) {bank.clear();bank.generation=u[38];}
+    const words=new Uint32Array(h.buffer,u[33],u[32]*20);
+    const poses=new Float32Array(h.buffer,u[33],words.length);
+    const refs=new Uint32Array(h.buffer,u[31],u[30]*2);
+    const colours=new Uint32Array(h.buffer,u[35],u[34]);
+    const cars=[];
+    for(let id=0;id<targets.length;id++){
+      if(!targets[id])continue;
+      const [x,y,z]=targets[id];
+      let best=.13,body=-1;
+      for(let j=0;j<poses.length;j+=20){
+        if(Math.abs(poses[j+9]-x)>.4 || Math.abs(poses[j+11]-z)>.4)continue;
+        const d=(poses[j+9]-x)**2+(poses[j+10]-y-.65)**2+(poses[j+11]-z)**2;
+        if(d<best){best=d;body=j/20;}
+      }
+      if(body>=0 && !cars.some(c=>c.body===body))cars.push({body,type:types[id]});
+    }
+    if(!cars.length)return;
+    const counts=new Uint32Array(u[32]),first=new Uint32Array(u[32]);
+    for(let i=1;i<refs.length;i+=2){
+      const j=refs[i];
+      if(j<counts.length && !counts[j]++)first[j]=i>>1;
+    }
+    const track=root.ScudGhostTrack;
+    const edits=[];
+    for(const car of cars){
+      const {body,type}=car;
+      const at=first[body];
+      for(let o=0;o<vp.length;o+=56){
+        if(vp[o+5] && !vp[o+7] && at>=vp[o+52] && at<vp[o+52]+vp[o+53]){car.view=o;break;}
+      }
+      if(car.view===undefined)continue;
+      if(counts[body]===96){
+        // Only replace a contiguous opaque run. A split draw could otherwise
+        // take unrelated scenery or transparent faces with it.
+        if(at+96<=vp[car.view+52]+vp[car.view+53]){
+          let end=at;
+          while(end<at+96 && refs[end*2+1]===body)end++;
+          if(end===at+96)edits.push(car);
+        }
+        continue;
+      }
+      if(counts[body]<900 || bank.has(type) || body+4>=u[32])continue;
+      const wheels=counts.subarray(body+1,body+5);
+      if(!wheels.every(n=>n===wheels[0] && n>=120 && n<=240))continue;
+      const base=body*20,relative=[];
+      for(let j=1;j<=4;j++)relative.push(track.transform(poses.subarray(base),poses.subarray(base+j*20),[],true));
+      if(!relative.every(m=>Math.abs(Math.abs(m[9])-.75)<.25 && Math.abs(m[11])<2))continue;
+      const parts=words.slice(base,base+100),palette=parts[16];
+      if(parts[36]<palette || parts[36]-palette>1024 || parts[36]>colours.length)continue;
+      const opaque=[],glass=[];
+      for(let i=0;i<refs.length;i+=2){
+        const part=refs[i+1]-body;
+        if(part<0 || part>4)continue;
+        const t=vp[car.view+54];
+        const list=i/2>=t && i/2<t+vp[car.view+55]?glass:opaque;
+        list.push(refs[i],part);
+      }
+      bank.set(type,{parts,relative,opaque,glass,palette,colours:colours.slice(palette,parts[36]+64)});
+    }
+    const changes=[],extra=[],paint=[];
+    for(const {body,type,view} of edits){
+      const model=bank.get(type);
+      if(!model)continue;
+      const index=u[32]+extra.length/20,base=body*20;
+      const parts=model.parts.slice(),matrices=new Float32Array(parts.buffer);
+      matrices.set(poses.subarray(base,base+12));
+      model.relative.forEach((m,j)=>track.transform(matrices,m,matrices.subarray((j+1)*20)));
+      for(let j=16;j<100;j+=20)parts[j]+=colours.length+paint.length-model.palette;
+      extra.push(...parts);
+      paint.push(...model.colours);
+      for(const [slot,list] of [[52,model.opaque],[54,model.glass]]){
+        if(!list.length)continue;
+        const pos=slot===52?first[body]:vp[view+slot];
+        const add=Uint32Array.from(list,(v,i)=>i%2?v+index:v);
+        changes.push({pos,remove:slot===52?96:0,add,slot:view+slot});
+      }
+    }
+    if(!changes.length)return;
+    const result=new Uint32Array(refs.length+changes.reduce((s,c)=>s+c.add.length-c.remove*2,0));
+    let read=0,write=0;
+    for(const {pos,remove,add,slot} of changes.sort((a,b)=>a.pos-b.pos || a.remove-b.remove)){
+      result.set(refs.subarray(read,pos*2),write);
+      write+=pos*2-read;
+      result.set(add,write);
+      write+=add.length;
+      read=(pos+remove)*2;
+      vp[slot+1]+=add.length/2-remove;
+    }
+    result.set(refs.subarray(read),write);
+    for(let o=0;o<vp.length;o+=56)for(const slot of [o+52,o+54]){
+      const start=vp[slot];
+      for(const c of changes)if(c.pos<start || (c.pos===start && c.slot<slot))vp[slot]+=c.add.length/2-c.remove;
+    }
+    const join=(a,b)=>{const out=new Uint32Array(a.length+b.length);out.set(a);out.set(b,a.length);return out;};
+    return {refs:result,33:join(words,extra),35:join(colours,paint)};
+  }
+  // Encode consecutive references as (first,instance,count) before deflate.
+  function scene(h,u,models,detail) {
+    const gpu=u[29], count=detail?detail.refs.length/2:gpu?u[30]:0;
+    const refs=detail?.refs||new Uint32Array(h.buffer,gpu?u[31]:0,count*2);
     const parts=[[2,u[1]*80]];
-    if (gpu) parts.push([33,u[32]*80],[35,u[34]*4]);
+    if (gpu) parts.push([33,detail?.[33].byteLength??u[32]*80],[35,detail?.[35].byteLength??u[34]*4]);
     const size=parts.reduce((sum,[,bytes])=>sum+bytes,WORDS*4);
     const bytes=new Uint8Array(size+count*12);
     const header=new Uint32Array(bytes.buffer,0,WORDS);
     header.set(u);
+    if(detail){header[30]=count;header[32]=detail[33].length/20;header[34]=detail[35].length;}
     let at=WORDS*4;
     for (const [i,len] of parts) {
-      bytes.set(h.subarray(u[i],u[i]+len),at);
+      bytes.set(detail?.[i]?new Uint8Array(detail[i].buffer):h.subarray(u[i],u[i]+len),at);
       header[i]=at;
       at+=len;
     }
@@ -495,13 +597,16 @@
         return;
       }
       const first=this.streaming?n===start:this.at===undefined;
+      const vp=new Float32Array(h.buffer,u[4],u[3]*56).slice();
+      const types=[];
+      const targets=nodes?window.ScudReplayCamera.drivers(h,ram,nodes,types):undefined;
       if (u[24]) {
         if (!this.streaming && !this.live && u[29] && r.pull.generation!==u[38] && !first) {
           this.rememberModels();
           // The normal upload destroys the old buffer at a generation change.
           r.pull.statics=null;
         }
-        this.geometry=scene(h,u,models);
+        this.geometry=scene(h,u,models,targets&&detail(h,u,vp,targets,types,this.details??=new Map()));
       }
       if (first || (u[24] && u[6])) this.texture.capture(n,h,u[5],first?null:new Uint32Array(h.buffer,u[7],64));
       if (r.gpuTilegen && u[28]) {
@@ -509,9 +614,7 @@
       } else if ((first || u[10]) && u[8] && u[9]) {
         this.layers=[896,496].map((width,i)=>compress(new Blob([h.slice(u[8+i],u[8+i]+width*384*4)])));
       }
-      const vp=new Float32Array(h.buffer,u[4],u[3]*56).slice();
       const f=new Float32Array(h.buffer,packet,28);
-      const targets=nodes?window.ScudReplayCamera.drivers(h,ram,nodes):undefined;
       const frame={geometry:this.geometry,layers:this.layers,phase,car,targets,
         state:{viewports:vp,scrollFog:Array.from(f.subarray(15,19)),scrollVp:Array.from(f.subarray(19,23)),
           flags:{clipHud:u[11],menuFill:u[12],pictureFill:u[13],backExtended:u[14],scrollFull:u[23]}}};
@@ -577,5 +680,5 @@
   ReplayFrames.compress=compress;
   ReplayFrames.expand=expand;
   root.ScudReplayFrames=ReplayFrames;
-  if (typeof module!=='undefined') module.exports={filterScene,unfilterScene};
+  if (typeof module!=='undefined') module.exports={filterScene,unfilterScene,detail};
 })(typeof window==='undefined'?globalThis:window);

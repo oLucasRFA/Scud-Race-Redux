@@ -25,7 +25,7 @@
       this.free=false;
       this.reset();
     }
-    static drivers(h,ram,nodes) {
+    static drivers(h,ram,nodes,types) {
       if(!ram || !nodes || !root.ScudGhostTrack)return;
       const view=new DataView(h.buffer,ram),camera=root.ScudGhostTrack.camera(view);
       const targets=[];
@@ -34,6 +34,7 @@
       for(let i=0;i<nodes;i++){
         const base=0x181200+i*0x300,id=view.getUint8(base+4);
         if(id>=nodes)continue;
+        if(types)types[id]=view.getUint8(base+5);
         const pose=Array.from({length:12},(_,j)=>view.getFloat32(base+(j<9?0x50+j*4:0x1c+(j-9)*4)));
         const m=root.ScudGhostTrack.transform(camera,pose,[]);
         const target=[...m.slice(9),Math.atan2(m[6],m[8])];
