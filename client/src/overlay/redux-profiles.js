@@ -183,7 +183,7 @@
       'scudap.hud.enabled','scudap.hud.position','scudap.hud.size','scudap.hud.opacity',
       'scudap.hud.widgets','scudap.hud.widgetGeometry','scudap.hud.checkCount',
       'scudap.hud.colors','scudap.hud.transparent',
-      'scudredux.split.keys.v1','scudredux.split.pad.v1',
+      'scudredux.ghost.hud','scudredux.split.keys.v1','scudredux.split.pad.v1',
       'scud-display-v1','daytona-web-player-settings-v1','daytona-keyboard-bindings-v1',
       'daytona-controller-profiles-v1','daytona-web-wheel-profiles-v1']);
     function transferable(key) {
@@ -232,6 +232,8 @@
       if (key==='scudap.hud.widgets') return Array.isArray(data) && new Set(data).size===data.length &&
         data.every(id=>widgets.includes(id));
       if (!data || typeof data!=='object' || Array.isArray(data)) return false;
+      if (key==='scudredux.ghost.hud') return data && !Array.isArray(data) && typeof data==='object' &&
+        Object.entries(data).every(([k,v])=>Number.isInteger(v)&&v>=0&&v<({color:6,position:4,size:5,opacity:5})[k]);
       if (key==='scudap.hud.colors') return ['scud','custom'].includes(data.mode) &&
         [data.primary,data.accent].every(color=>/^#[0-9a-f]{6}$/i.test(color));
       if (key==='scudap.hud.widgetGeometry') return Object.entries(data).every(([id,r])=>
@@ -248,7 +250,7 @@
     }
     function validateValue(key,value) {
       if (!transferable(key) || typeof value!=='string') return false;
-      if (key.startsWith('scudap.') && portable.has(key)) return driverPreference(key,value);
+      if (key==='scudredux.ghost.hud' || key.startsWith('scudap.') && portable.has(key)) return driverPreference(key,value);
       if (key.startsWith('scudap.')) {
         // In the renderer paint-utils loads after profiles, before the import UI.
         const paint=root.ScudAPPaint || (typeof module!=='undefined' && module.exports && require('./paint-utils'));

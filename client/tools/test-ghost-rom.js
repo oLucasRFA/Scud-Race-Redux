@@ -93,10 +93,25 @@ async function run() {
     for(let i=0;i<4;i++) await page.keyboard.press('ArrowRight');
     await page.locator('#menu .row:has-text("Ghost Battle")').click();
     await phase('ghost-menu');
+    const run=JSON.parse(require('node:fs').readFileSync(srr,'utf8').slice(70));
+    for(const i of [[4,0,2,1,3].indexOf(run.course),[4,6,5,7].indexOf(run.car),run.gear])
+      await page.locator('#ghostBattle .gb-choice button').nth(i).click();
     await page.locator('#gbRecord').waitFor();
     await shot('empty');
     await page.setInputFiles('#ghostBattle input',path.resolve(srr));
     await page.locator('#gbStart').waitFor();
+    const filters=page.locator('#ghostBattle select');
+    for(const [i,value] of [run.car===4?6:4,1-run.gear].entries()){
+      await filters.nth(i).selectOption(String(value));
+      assert.equal(await page.locator('#gbStart').count(),0);
+      await filters.nth(i).selectOption('');
+      await page.locator('#gbStart').waitFor();
+    }
+    const sort=page.locator('#gbSort'), initial=await sort.textContent();
+    await sort.click();
+    assert.notEqual(await sort.textContent(),initial);
+    await page.keyboard.press('Enter');
+    assert.equal(await sort.textContent(),initial);
     await shot('selection');
     await page.locator('#gbStart').click();
     await phase('ghost-result');

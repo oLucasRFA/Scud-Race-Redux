@@ -526,6 +526,7 @@
       ];
       pages.push(['Storage','storage',storageRows]);
     }
+    if(shell.ghost?.ui?.options)pages.push(['Ghost HUD','tune',shell.ghost.ui.options()]);
     function show(n,index=0) {
       tab=n;
       const [title,,items]=pages[n];
