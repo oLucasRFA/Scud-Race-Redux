@@ -76,7 +76,9 @@
 #inputHUD i{display:block;height:.82em;transform-origin:left;transform:scaleX(0)}
 #replayGas{background:#34e478}
 #replayBrake{background:#ff4148}
-#transport #showInputs{height:2.35em;min-height:0}
+#transport #showInputs,#transport #followDriver{height:2.35em;min-height:0}
+#transport #followDriver[hidden]{display:none}
+#transport #followDriver{color:#ffca68;font-weight:900;min-width:4em}
 #watchName{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 @media(max-width:540px){#transport #watchName{display:none}#transport .readout{font-size:.85em}}
 @media(max-height:440px){#inputHUD:not([hidden]){top:22%}}

@@ -48,7 +48,7 @@ const desktopCRLF = patch('webgpu-renderer.js', rendererSource.replace(/\r\n?/g,
 assert.equal(desktopCRLF, desktop, 'Windows CRLF checkout must receive the same WebGPU renderer hooks');
 assert.match(desktop, /colorWrite \? 'fs' : 'fs_depth'/);
 assert.doesNotMatch(desktop, /racePerformance|raceDensity/);
-assert.match(desktop, /uniform\[29\] = v.full && this.replayCamera\?\.free/);
+assert.match(desktop, /uniform\[29\] = v.full && \(this.replayCamera\?\.free \|\| this.replayCamera\?\.following\)/);
 const mobile = patchAndroidRenderer(desktop);
 let now = 500;
 const ram = 4096;

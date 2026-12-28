@@ -77,6 +77,7 @@ function patchEngineHost(src) {
     }`)
     .replace(INPUT_WRITE, `if (this.input) {
       this.input.write(heap, this.inputPtr);
+      this.recordSplit?.(heap,this.inputPtr);
       if (!this.split) {
         window.ScudReduxRace?.filterInput?.(heap, this.inputPtr);
         window.ScudAP?.game?.filterInput?.(heap, this.inputPtr);

@@ -470,7 +470,7 @@
       Object.assign(r.pull,{generation:-1,statics:null,uploaded:0,group:null});
       this.generations.clear();
     }
-    capture(n,h,packet,phase,car,start,models) {
+    capture(n,h,packet,phase,car,start,models,ram,nodes) {
       const u=new Uint32Array(h.buffer,packet,WORDS), r=this.host.renderer;
       this.sound.capture(h,n>=start,this.live,models?.previous);
       if (n===start && models) {
@@ -511,7 +511,8 @@
       }
       const vp=new Float32Array(h.buffer,u[4],u[3]*56).slice();
       const f=new Float32Array(h.buffer,packet,28);
-      const frame={geometry:this.geometry,layers:this.layers,phase,car,
+      const targets=nodes?window.ScudReplayCamera.drivers(h,ram,nodes):undefined;
+      const frame={geometry:this.geometry,layers:this.layers,phase,car,targets,
         state:{viewports:vp,scrollFog:Array.from(f.subarray(15,19)),scrollVp:Array.from(f.subarray(19,23)),
           flags:{clipHud:u[11],menuFill:u[12],pictureFill:u[13],backExtended:u[14],scrollFull:u[23]}}};
       if (models) this.writer?.add(frame,models);
@@ -565,6 +566,7 @@
         for (const apply of tiles) apply();
         if (layers) [896,496].forEach((w,i)=>r.device.queue.writeTexture({texture:i?r.front:r.back},
           layers[i],{bytesPerRow:w*4},[w,384]));
+        if(r.replayCamera)r.replayCamera.targets=frame.targets;
         Object.assign(r,frame.state,{interpOK:false});
         this.at=n;
         this.presented=frame.geometry;

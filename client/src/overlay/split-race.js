@@ -255,11 +255,13 @@
         // Only the first cabinet's ring is connected to the audio output.
         const remote=online?.group[i].session;
         if(remote)links[i].fieldHz=1e6/17385;
-        host.start({...scene,M3_BACKUP:'/save/split.bin',DAYTO_CENTRAL_FIELD_US:'17385',
+        const env={...scene,M3_BACKUP:'/save/split.bin',DAYTO_CENTRAL_FIELD_US:'17385',
           DAYTO_CENTRAL_NAME:'web',DAYTO_CENTRAL_NODES:String(remote?.nodes??seats.length),
           DAYTO_CENTRAL_NODE:String(remote?.node??i),DAYTO_CENTRAL_DELAY:String(remote?links[i].delay:2),DAYTO_CENTRAL_TIMEOUT_MS:'8000',
           // Wait for the delayed peer records before advancing this field.
-          DAYTO_CENTRAL_ASYNC:'0',DAYTO_WEB_INTERP:'0',...online?.rules});
+          DAYTO_CENTRAL_ASYNC:'0',DAYTO_WEB_INTERP:'0',...online?.rules};
+        if(i===0) shell.replays?.beginSplit?.(host,env,seats[i],remote?.car||i+1);
+        host.start(env);
       }
       watch=setInterval(()=>{
         if(paused) return;

@@ -63,6 +63,28 @@ async function finishAndIsolation() {
   assert.equal(replay.viewer.ended,'Replay out of sync');
   assert.equal(warnings.length,1);
   assert.equal(saved.length,2);
+  // One recording per machine, including a guest-led local party.
+  globals.ScudReduxRace=race;
+  globals.ScudReduxProfiles.list=()=>[{id:'p',name:'Pilot'}];
+  shell.phase='split';
+  for(const [nodes,node] of [[2,0],[8,3]]){
+    let buffer;
+    const first={studio:true,split:true,renderer:{},worker:{postMessage:m=>{buffer=m.buffer;}}};
+    shell.replays.beginSplit(first,{DAYTO_CENTRAL_NODES:String(nodes),DAYTO_CENTRAL_NODE:String(node),
+      DAYTO_CENTRAL_DELAY:'2',DAYTO_CENTRAL_ASYNC:'0'},{profile:'p',paint:false,ram:b},node+1);
+    Atomics.store(new Int32Array(buffer),0,8);
+    for(const phase of [5,17,19,21,26]){
+      h[b+0x104004]=phase;
+      first.recordSplit(h,0);
+    }
+    await shell.replays.flush();
+    const {record:r}=await format.unpack(saved.at(-1));
+    assert.equal(r.network.node,node);
+    assert.equal(r.network.nodes,nodes);
+    assert.equal(r.fields,5);
+    assert.equal(r.driver,'Pilot');
+    assert.equal(r.result,'timeout');
+  }
 }
 
 async function linkedRoundTrip() {
@@ -287,6 +309,28 @@ async function transport() {
   assert.equal(opened,1);
   assert.equal(started,1);
   const camera=v.camera, identity=Float32Array.of(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1);
+  // Guest cabinet 2 swaps slots with node zero. The rival points along
+  // negative X, so the chase camera must also rotate to keep it centred.
+  globalThis.ScudGhostTrack=require('../src/overlay/ghost-track');
+  const heap=new Uint8Array(0x184000),ram=16,view=new DataView(heap.buffer,ram);
+  for(const i of [0,4,8])view.setFloat32(0x104900+i*4,1);
+  for(const [slot,id] of [2,1,0,3].entries()){
+    const base=0x181200+slot*0x300;
+    view.setUint8(base+4,id);
+    view.setFloat32(base+0x1c,10+id);
+    view.setFloat32(base+0x50+6*4,1);
+  }
+  const linked=new ScudReplayCamera({node:2,nodes:4});
+  linked.targets=ScudReplayCamera.drivers(heap,ram,4);
+  assert.deepEqual(linked.targets.map(t=>t[0]),[10,11,12,13]);
+  for(const id of [3,0,1,2]){
+    linked.follow();
+    assert.equal(linked.driver,id);
+    const matrix=identity.slice();
+    linked.project(matrix,false);
+    if(id===2)assert.deepEqual(matrix,identity);
+    else assert.ok(Math.abs(matrix[0]*(10+id)+matrix[12])<1e-5);
+  }
   for (const name of ['Close','Far','Bumper','Cockpit','Recorded']) {
     camera.cycle();
     assert.equal(camera.name,name);

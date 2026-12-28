@@ -10,13 +10,41 @@
     ['Cockpit',1.05,-.3,0]
   ];
   class ReplayCamera {
-    constructor() {
+    constructor(network) {
+      this.nodes=network?.nodes||1;
+      this.owner=this.driver=network?.node??0;
       this.index=0;
       this.free=false;
       this.reset();
     }
-    get name() { return this.free?'Freecam':views[this.index][0]; }
-    cycle() { this.free=false; this.index=(this.index+1)%views.length; }
+    get name() { return this.free?'Freecam':views[this.view][0]; }
+    get following() { return this.driver!==this.owner && !!this.targets?.[this.driver]; }
+    get view() { return this.index || (this.driver===this.owner?0:1); }
+    follow() {
+      this.driver=(this.driver+1)%this.nodes;
+      this.free=false;
+      this.reset();
+    }
+    static drivers(h,ram,nodes) {
+      if(!ram || !nodes || !root.ScudGhostTrack)return;
+      const view=new DataView(h.buffer,ram),camera=root.ScudGhostTrack.camera(view);
+      const targets=[];
+      // The local car is always first in RAM. Offset +4 identifies the
+      // link node even when the cabinet swaps its slot with node zero.
+      for(let i=0;i<nodes;i++){
+        const base=0x181200+i*0x300,id=view.getUint8(base+4);
+        if(id>=nodes)continue;
+        const pose=Array.from({length:12},(_,j)=>view.getFloat32(base+(j<9?0x50+j*4:0x1c+(j-9)*4)));
+        const m=root.ScudGhostTrack.transform(camera,pose,[]);
+        const target=[...m.slice(9),Math.atan2(m[6],m[8])];
+        if(target.every(Number.isFinite))targets[id]=target;
+      }
+      return targets;
+    }
+    cycle() {
+      this.free=false;
+      this.index=(this.view+1)%views.length;
+    }
     toggle() { this.free=!this.free; this.reset(); }
     reset() { this.x=this.y=this.z=this.yaw=this.pitch=0; }
     look(dx,dy) {
@@ -40,11 +68,14 @@
       if (base>=0) this.anchor=new Float32Array(heap.buffer,u[33]+(base+9)*4,3).slice();
     }
     project(p,sky) {
-      if (!this.index && !this.free) return;
-      const [,height,distance,tilt]=views[this.index];
-      const [x,y,z]=this.index?(this.anchor||[0,-2,-6]):[0,0,0];
-      const tx=x+(this.free?this.x:0),ty=y+height+(this.free?this.y:0),tz=z+distance+(this.free?this.z:0);
-      const yaw=this.free?this.yaw:0,pitch=tilt+(this.free?this.pitch:0);
+      const target=this.driver!==this.owner && this.targets?.[this.driver];
+      if(!target && !this.index && !this.free)return;
+      const [,height,distance,tilt]=views[this.view];
+      const [x,y,z,heading=0]=target||(this.index?(this.anchor||[0,-2,-6]):[0,0,0]);
+      const tx=x+distance*Math.sin(heading)+(this.free?this.x:0);
+      const ty=y+height+(this.free?this.y:0);
+      const tz=z+distance*Math.cos(heading)+(this.free?this.z:0);
+      const yaw=(this.free?this.yaw:0)-heading,pitch=tilt+(this.free?this.pitch:0);
       const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);
       // Column-major projection * inverse camera pose. Rotate the sky at
       // infinity without translating it. Leave the HUD and mirrors alone.

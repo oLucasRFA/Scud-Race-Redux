@@ -1,7 +1,8 @@
 'use strict';
 (() => {
   const shell=window.ScudRedux, format=window.ScudReplayFormat, storage=window.ScudReplayStorage;
-  const tape=new format.Tape(), deaths=[];
+  let tape=new format.Tape();
+  const deaths=[];
   let session, armed=false, rolling, active, last, stopped=false, write=Promise.resolve();
   let trace;
   let viewer=null,network,linkBuffer,models,live;
@@ -64,11 +65,12 @@
     if (!active && phase===21) {
       const car=h[b+0x104f47], course=h[b+0x10faa4], gear=h[b+0x104f46];
       if (car>7 || course>4 || gear>1) return;
-      const ap=window.ScudAP, env=ap.engine.env;
+      const ap=window.ScudAP, env=host.splitEnv||ap.engine.env;
       const rules={...session,reverse:Number(env.DAYTO_REVERSE==='1'),secretCars:Number(env.DAYTO_SECRET_CARS==='1')};
-      const paint=car>=4 && rules.customPaint && ap.garage ?
-        window.ScudAPPaint.paintCode(car-4,ap.garage.design(car-4)):null;
-      active={date:Date.now(),driver:window.ScudReduxProfiles.current().name,mode:network?'link':shell.mode,
+      const garage=host.split?host.renderer.splitGarage:ap.garage;
+      const paint=car>=4 && rules.customPaint && garage ?
+        window.ScudAPPaint.paintCode(car-4,garage.design(car-4)):null;
+      active={date:Date.now(),driver:host.splitDriver||window.ScudReduxProfiles.current().name,mode:network?'link':shell.mode,
         rules,start:rolling??n,course,car,gear,paint,place:0,laps:0,splits:[],ticks:0,checks:[]};
     }
     if (active?.mode==='local' && active.rules.raceMode===2 && phase===21 && window.ScudGhostTrack) {
@@ -78,7 +80,7 @@
     if (models && !live?.writer?.failed && (active || rolling!=null)) {
       try {
         live??=new window.ScudReplayFrames(host,true);
-        live.capture(n,h,packet,phase,active?.car,active?.start??rolling,models);
+        live.capture(n,h,packet,phase,active?.car,active?.start??rolling,models,b,network?.nodes);
       } catch (error) { cacheFailure(error); }
     }
     if (!active) return;
@@ -348,7 +350,7 @@
           if (!(++n%60)) guard();
           input(v,n,h,host.inputPtr,ram);
           models.observe(host,h,packet);
-          cache.capture(n,h,packet,phaseOf(h,ram),r.car,r.start,models);
+          cache.capture(n,h,packet,phaseOf(h,ram),r.car,r.start,models,ram,r.network?.nodes);
           if (n>=r.start && u[24] && u[29]) {
             cache.uploadModels(h,u);
             Atomics.store(host.ctl,CTL.staticUploaded,u[36]);
@@ -379,7 +381,7 @@
     if (host.renderer && packet!=null) {
       host.renderer.replayCamera=v.camera;
       v.cache??=new window.ScudReplayFrames(host);
-      v.cache.capture(n,h,packet,phaseOf(h,b),r.car,r.start,models);
+      v.cache.capture(n,h,packet,phaseOf(h,b),r.car,r.start,models,b,r.network?.nodes);
     }
     v.field=n+1;
     if (n!==v.target) {
@@ -399,7 +401,7 @@
   }
   function createViewer(record,ref,hash) {
     return {record,ref,hash,field:0,head:-1,check:0,death:0,paused:false,
-      goal:null,held:false,request:0,target:record.fields-1,camera:new window.ScudReplayCamera()};
+      goal:null,held:false,request:0,target:record.fields-1,camera:new window.ScudReplayCamera(record.network)};
   }
   // Both full and partial hits can use the probed renderer immediately.
   // Only a partial hit needs a background cabinet.
@@ -466,11 +468,31 @@
   }
   const api=shell.replays={
     begin(rules) { session=rules; },
+    // splitAudio has flushed the previous cabinet. Record one input tape
+    // and its consumed link events, without indexing four GPU streams live.
+    beginSplit(host,env,seat,playerNumber) {
+      tape=new format.Tape();
+      deaths.length=0;
+      armed=stopped=false;
+      rolling=active=last=trace=live=models=null;
+      session=window.ScudReduxRace.normalize({playerNumber,customPaint:Number(seat.paint)});
+      host.splitEnv=env;
+      host.splitDriver=window.ScudReduxProfiles.list().find(p=>p.id===seat.profile)?.name||'Player 1';
+      host.recordSplit=(h,p)=>{
+        if(stopped)return;
+        try { record(host,h,p,seat.ram); }
+        catch(error) {
+          stopped=true;
+          console.warn('[Replays] Split recording stopped',error);
+        }
+      };
+      api.link(host,env);
+    },
     get linked() { return !!network; },
     link(host,env) {
       if (!viewer) {
-        if (!session || host.studio) return;
-        const opt=k=>Number(env['DAYTO_CENTRAL_'+k]);
+        if (!session || (host.studio&&!host.recordSplit)) return;
+        const opt=k=>Number(env['DAYTO_CENTRAL_'+k]??1);
         network={nodes:opt('NODES'),node:opt('NODE'),delay:opt('DELAY'),async:opt('ASYNC'),predict:opt('PREDICT'),smooth:opt('SMOOTH')};
         try { linkBuffer=new SharedArrayBuffer(format.LINK_LIMIT+4); }
         catch {

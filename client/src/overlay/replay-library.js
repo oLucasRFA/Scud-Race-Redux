@@ -36,6 +36,7 @@
       </div>
       <div id="transport">
         <div class="readout"><b id="watchState"></b><button id="showInputs" aria-pressed="false" aria-controls="inputHUD" title="Driver inputs (I / D-pad down)">Inputs</button><span id="watchName"></span>
+          <button id="followDriver" hidden title="Next driver (V / R3)"></button>
           <span id="frameCount"></span><time></time></div>
         <input type="range" id="timeline" aria-label="Replay position" step="1">
         <div class="deck">
@@ -306,6 +307,13 @@
     player.querySelector('time').textContent=duration(n-r.start)+' / '+duration(r.fields-1-r.start);
     $('camera').querySelector('span').textContent=v.camera.free?'Cycle':v.camera.name;
     $('camera').setAttribute('aria-label','Change camera · '+v.camera.name);
+    $('followDriver').hidden=!r.network;
+    if(r.network) {
+      const label='P'+(v.camera.driver+1);
+      $('followDriver').textContent=label+' ›';
+      $('followDriver').setAttribute('aria-label','Following '+label+' · Next driver (V / R3)');
+      $('watchName').textContent=course(r)+'  /  Camera '+label+'  ·  Recorded by '+r.driver;
+    }
     $('freecam').setAttribute('aria-pressed',v.camera.free);
     $('camTips').hidden=!v.camera.free;
     if (v.camera.free) $('camTips').textContent=matchMedia('(pointer:coarse)').matches?
@@ -380,9 +388,10 @@
     if (shell.phase!=='watch') return;
     v.camera[action](...args);
     if (v.paused || v.held) v.host?.draw?.(1);
-    if (action==='toggle' || action==='cycle') { update(v); reveal(); }
+    if (action==='toggle' || action==='cycle' || action==='follow') { update(v); reveal(); }
   }
   $('camera').onclick=()=>camera('cycle');
+  $('followDriver').onclick=()=>camera('follow');
   $('freecam').onclick=()=>camera('toggle');
   $('hideUI').onclick=hide;
   player.onpointerdown=e=>{
@@ -426,6 +435,7 @@
       if (action==='filter') $('freecam').click();
       if (action==='inputs') $('showInputs').click();
       if (action==='camera') $('camera').click();
+      if (action==='driver' && v.record.network) $('followDriver').click();
       return;
     }
     if (busy) return;
@@ -460,6 +470,7 @@
     if (e.code==='Tab') return;
     e.preventDefault();
     if (shell.phase==='watch') {
+      if(e.code==='KeyV'){if(!e.repeat)key('driver');return;}
       if (e.code==='KeyI') {
         if (!e.repeat) key('inputs');
         return;
@@ -509,7 +520,7 @@
       const x=free?0:axis(0),y=free?0:axis(1);
       const step=watch && (hit(4)?-1:hit(5)?1:hit(6)?-5:hit(7)?5:0);
       const cmd=hit(1)?'back':hit(0)||hit(9)?'select':hit(3)?'filter':watch && hit(2)?'camera':
-        watch && hit(8)?'hide':watch && hit(13)?'inputs':step|| (hit(12)||y<-.6?'up':hit(13)||y>.6?'down':
+        watch && hit(11)?'driver':watch && hit(8)?'hide':watch && hit(13)?'inputs':step|| (hit(12)||y<-.6?'up':hit(13)||y>.6?'down':
         hit(14)||x<-.6?'left':hit(15)||x>.6?'right':null);
       if (held==='pad' && previous!==cmd) cancelHold();
       if (cmd && (previous===null || (typeof cmd==='number' && cmd!==previous))) {

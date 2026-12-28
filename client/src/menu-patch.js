@@ -424,7 +424,7 @@ const startLocalGrid = (${require('./online-split').toString()})(room, CentralLi
   $('overlay').hidden=true;
   window.ScudRedux.split.online(group, raceEnv(group[0].session.race), ()=>{
     if(room.isHost) room.stopRace();
-    else {room.leave();location.reload();}
+    else {room.leave();window.ScudRedux.replays.flush().finally(()=>location.reload());}
   });
 });`);
     replace('async function startLinked({ nodes, node, car, race }) {', `async function startLinked({ nodes, node, car, race }) {
@@ -599,7 +599,7 @@ async function launchRedux(options) {
     } else if (u32[24] && u32[29]) {`);
     // quality.y is reserved in this revision. Only the replay world can
     // opt out of clipping planes and back-face tests from the recorded eye.
-    replace('uniform[29] = 1;', 'uniform[29] = v.full && this.replayCamera?.free ? -1 : 1;');
+    replace('uniform[29] = 1;', 'uniform[29] = v.full && (this.replayCamera?.free || this.replayCamera?.following) ? -1 : 1;');
     // Both observers share the existing optional frame sample. Never wait on the GPU.
     replace('if (this.performanceProbe) {', 'if (this.performanceProbe || window.ScudAP?.raceProbe) {');
     replace('this.performanceProbe({ now: rt3', 'const sample = { now: rt3');
