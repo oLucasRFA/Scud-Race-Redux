@@ -410,6 +410,48 @@ for (const [id, base, front, rear] of [[0,30,1.06,1.29],[1,48,1.22,1.22],[2,29,1
     assert.equal(wheels[99],0x01eeaaaa);
   }
   assert.equal(result[b+178],0);
+  // Four drivers can pick the same GT. Reopen each garage from profile
+  // storage and inspect the renderer uploads, including the finish layout.
+  const {createProfiles}=require('../src/overlay/redux-profiles');
+  const profiles=createProfiles(env.g.localStorage,require('node:crypto').randomUUID);
+  for(let i=1;i<4;i++) profiles.create('Seat '+(i+1));
+  const seats=profiles.list().map((profile,i)=>{
+    const seat={paint:true,ram:16};
+    const open=()=>env.g.ScudAP.createSplitGarage(profiles.storageFor(profile.id),seat);
+    const garage=open();
+    const primary=['#112233','#224466','#336699','#4488cc'][i];
+    const ink=[null,'#000000','#55ff00','#ffffff'][i];
+    assert(garage.commit(id,{primary,number:'0'+i,ink,rims:primary,rearRims:'#00ff00',
+      sidewall:'#232323',tread:'#151515',decal0:primary}));
+    return {seat,open,primary,ink};
+  });
+  assert.equal(seats.length,4);
+  for(const [i,{seat,open,primary,ink}] of seats.entries()){
+    const garage=open();
+    assert.equal(garage.design(id).primary,primary);
+    const heap=new Uint8Array(0x110000), packet=new Uint32Array(44);
+    heap[seat.ram+0x104f47]=4+id;
+    packet[1]=3; packet[2]=8192; packet[32]=60; packet[33]=0;
+    for(const phase of [21,22,23]){
+      heap[seat.ram+0x104004]=phase;
+      new Uint32Array(heap.buffer).set(phase===21?words:result);
+      for(const enabled of [true,false,true]){
+        seat.paint=enabled;
+        let uploads=0;
+        garage.panels(heap,packet);
+        garage.styleInstances(heap,packet,{writeBuffer(buffer,offset,data){
+          uploads++;
+          assert.equal(offset,b*4);
+          assert.equal(data[19]&255,i);
+          assert.equal(data[39],ink?0x1000000+parseInt(ink.slice(1),16):id>=2?0x1d62922:0x1171922);
+          assert.equal(data[18]&0xffffff,parseInt(primary.slice(1),16));
+          const wheels=[parseInt(primary.slice(1),16),0x00ff00,0x232323,0x151515];
+          wheels.forEach((rgb,j)=>assert.equal(data[((phase===21?4:5)+j)*20+18]&0xffffff,rgb));
+        }});
+        assert.equal(uploads,Number(enabled));
+      }
+    }
+  }
   f[b+89] = 0;
   assert.equal(Paint.vehicleBase(words, id), -1);
   const style = {primary:null,secondary:'#012345',finish:'metallic',rims:'#000000'};
