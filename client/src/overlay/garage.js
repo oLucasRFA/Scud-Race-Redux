@@ -4,11 +4,11 @@
   const ScudAP = window.ScudAP || {};
   // Factory swatches only. Stock models always use the original ROM textures.
   const cars = [
-    ['Porsche 911 GT2', '#ffd330', '#c92f35'],
-    ['Dodge Viper GTS-R', '#f2f0e9', '#2861a8'],
-    ['Ferrari F40', '#f5dc20', '#183f8a'],
-    ['McLaren F1 GTR', '#174778', '#f07828'],
-  ].map(([name, primary, secondary]) => ({name, primary, secondary, rims:'#bcbcbc'}));
+    ['Porsche 911 GT2', '#ffd330', '#c92f35', '#171922'],
+    ['Dodge Viper GTS-R', '#f2f0e9', '#2861a8', '#171922'],
+    ['Ferrari F40', '#f5dc20', '#183f8a', '#d62922'],
+    ['McLaren F1 GTR', '#174778', '#f07828', '#d62922'],
+  ].map(([name, primary, secondary, ink]) => ({name, primary, secondary, ink, rims:'#bcbcbc'}));
   const Paint = window.ScudAPPaint;
   if (!Paint) {
     console.error('[ScudAP] Paint utilities did not load; GT paint studio was skipped.');
@@ -88,7 +88,9 @@
       }
       if (bodyCount===5) instanceCopy[98] = 0xb8000000;
       instanceCopy[19] = 0xa8000000 | (model<<8) | (paint.number ? Number(paint.number) : 255);
-      instanceCopy[39] = pack(paint.ink);
+      // Custom digits need factory pigment even when the plate background changes.
+      // Leave native digits untagged so their original texture stays intact.
+      instanceCopy[39] = pack(paint.ink || (paint.number && cars[model].ink));
       instanceCopy[59] = pack(paint.paper);
       instanceCopy[79] = pack(trim);
     }

@@ -394,10 +394,15 @@ for (const [id, base, front, rear] of [[0,30,1.06,1.29],[1,48,1.22,1.22],[2,29,1
     {rims:'#00ff00',number:'64',decal4:'#eeaaaa'},id,layout.bodyCount);
   assert.equal(styled.length,180);
   assert.equal(styled[19]&255,64);
+  assert.equal(styled[39],id>=2?0x01d62922:0x01171922);
   assert.equal(styled[98],0xb8000000);
   assert.equal(styled[99],0x01eeaaaa);
   for(let i=5;i<9;i++) assert.equal(styled[20*i+18],0xa700ff00);
   for (const bodies of [4,5]) {
+    const plate=paint=>env.g.ScudAP.garage.style(result,b,paint,id,bodies)[39];
+    assert.equal(plate({number:'00',ink:'#000000'}),0x01000000);
+    assert.equal(plate({number:'00',paper:'#112233'}),id>=2?0x01d62922:0x01171922);
+    assert.equal(plate({paper:'#112233'}),0);
     const wheels=env.g.ScudAP.garage.style(result,b,
       {rims:'#000000',rearRims:'#55aaff',sidewall:'#120034',tread:'#161616',decal4:'#eeaaaa'},id,bodies);
     const colors=[0xc1000000,0xc355aaff,0xc5120034,0xc7161616];

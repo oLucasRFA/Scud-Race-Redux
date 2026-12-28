@@ -45,7 +45,7 @@
   const icon=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const wrap=(i,n)=>(i%n+n)%n, clamp=(x,max=1)=>Math.max(0,Math.min(max,x));
   const num=i=>String(i).padStart(2,'0');
-  const color=(d,k)=>d[k]||(k==='rearRims' && (d.rims||garage.cars[id].rims))||garage.cars[id][k]||({sidewall:'#24262a',tread:'#18191c',glass:'#63839f',ink:id>=2?'#d62922':'#171922',paper:'#eeeeee'})[k]||'#ffffff';
+  const color=(d,k)=>d[k]||(k==='rearRims' && (d.rims||garage.cars[id].rims))||garage.cars[id][k]||({sidewall:'#24262a',tread:'#18191c',glass:'#63839f',paper:'#eeeeee'})[k]||'#ffffff';
   const chip=c=>`<i class="chip" style="background:${c}"></i>`;
   const history=garage.cars.map(()=>({undo:[],redo:[]}));
   let id, device, leave, mode, index, actions, editor, draft, channel, hsv, preset, prompt;
