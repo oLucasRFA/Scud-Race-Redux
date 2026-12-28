@@ -10,7 +10,7 @@ Windows QA through the follow-up to `4948248`. Desktop browser tests used dispos
 
 | Area | Evidence | Remaining check |
 | --- | --- | --- |
-| Online | Two browser peers recovered reserved seats after a lobby disconnect and host restart, then added local pads for 2+2, 3+3 and 4+4. A full grid refused a ninth driver. Both 2+2 ROM runs produced four unique ranks, one finish and three timeouts. UDP discovery and WebSocket transport passed separately on loopback. | Guest clocks lagged even in isolation. Investigate peer pacing and repeat between machines. Lobby recovery does not establish mid-race recovery. |
+| Online | Two browser peers recovered reserved seats after a lobby disconnect and host restart, then added local pads for 2+2, 3+3 and 4+4. A full grid refused a ninth driver. Lockstep stopped growing clock drift in a local 2+2 race. UDP discovery and WebSocket transport passed separately on loopback. | Check latency, slow peers and finish behavior between machines. Lobby recovery does not establish mid-race recovery. |
 | Replays | A six-lap Super Beginner replay passed 325 checks in each of two fresh browser profiles at 720p and 1080p. All splits and the 18,293-tick total matched. Twelve simulated clock cases covered 30/60/120 Hz, two field rates and audio drift. | Compare physical devices and refresh rates with live sound. |
 | Split Screen | Isolated Electron run at 1080p with four simulated pads and 180 seconds of active racing averaged 57.35–57.39 FPS per view. All four remained linked, paused and resumed. No new underruns or silent samples during racing. Summed process working sets at minute boundaries were 4,046, 4,126 and 4,038 MiB. | Check audible quality with physical controllers and longer runs. Memory was higher than in the earlier run. |
 | Ghost Battle | 960 simulated handoff and finish cases cover five course IDs, eight GT and gearbox combinations per side and three outcomes. The Porsche matched all six Super Beginner splits and tied at 5:20.92. A second line won all six laps in 5:19.17 against 5:20.92. The WIN banner and Victory report matched the 1.75 s margin. Defeat was also verified. See trajectory checks below. | Finish Medium with a faster line. Repeat live rival and result UI checks outside Super Beginner. |
@@ -20,7 +20,9 @@ Windows QA through the follow-up to `4948248`. Desktop browser tests used dispos
 
 ### Mixed-party race follow-up
 
-Two local browser pages exchanged records over BroadcastChannel with two simulated controllers each. The isolated Super Beginner run disabled browser background throttling, muted audio and sampled rendering every 100 fields. The host pair reached six and five laps at 17,361 and 17,147 ticks. The guests reached four laps each at 10,410 and 9,683 ticks. Distinct final ranks alone cannot establish synchronization. Compare simulation progress at shared record boundaries before changing network timing.
+Two local browser pages exchanged records over BroadcastChannel with two simulated controllers each. The isolated Super Beginner run disabled browser background throttling, muted audio and sampled rendering every 100 fields. With asynchronous simulation the host pair reached six and five laps at 17,361 and 17,147 ticks. The guests reached four laps each at 10,410 and 9,683 ticks.
+
+Live solo and split peers now use the engine's lockstep transport. Replays retain their recorded mode. In the 2+2 retest all four entered the linked race at field 1,469. The initial spread of 24 ticks at matching local field counts stayed constant from field 3,000 through 20,000. A guest finished six laps at 18,051 ticks. The other three timed out after five laps at 18,056 ticks, with four distinct ranks overall. Lockstep can slow the whole room when one machine falls behind. Check real network jitter and the short finish window separately.
 
 ### Four-player performance
 
