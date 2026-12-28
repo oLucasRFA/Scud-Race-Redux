@@ -122,7 +122,22 @@
     }
     return result;
   }
-  const api={eligible,matches,Trace,player,camera,transform,encode,decode,at,gap};
+  // Arc length at each recorded field. Convert the closest time sample
+  // on this lap to a signed distance, including across the finish line.
+  function distances(data) {
+    const path=new Float64Array(data.length/12+1);
+    for(let i=1;i<path.length;i++){
+      const j=(i-1)*12+9;
+      path[i]=path[i-1]+(i===1?0:Math.hypot(data[j]-data[j-12],data[j+1]-data[j-11],data[j+2]-data[j-10]));
+    }
+    return path;
+  }
+  function advantage(path,tick,gap){
+    if(gap==null)return null;
+    const at=n=>path[Math.max(0,Math.min(n,path.length-1))];
+    return at(tick-gap)-at(tick);
+  }
+  const api={distances,advantage,eligible,matches,Trace,player,camera,transform,encode,decode,at,gap};
   if (node) module.exports=api;
   else root.ScudGhostTrack=api;
 })(globalThis);

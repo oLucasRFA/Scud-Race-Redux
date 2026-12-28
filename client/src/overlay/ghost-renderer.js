@@ -82,6 +82,18 @@
       this.device.queue.writeBuffer(buffer,0,data);
       return buffer;
     }
+    rival(mesh) {
+      if(!mesh)return;
+      const {vertices,indices,parts}=mesh;
+      if(!indices.length||indices.length%6)return;
+      const base=parts.subarray(20,32);
+      for(let i=0;i<8;i++){
+        const relative=track.transform(base,parts.subarray(i*20,i*20+12),new Float32Array(12),true);
+        matrix(this.data,32+16*i,relative);
+      }
+      this.rivalMesh=this.upload(indices,GPUBufferUsage.VERTEX);
+      this.rivalModel=this.upload(vertices,GPUBufferUsage.STORAGE);
+    }
     model(h,u,car) {
       if (!u[24] || !u[29]) return;
       if (this.generation===u[38] && this.mesh) return;
@@ -105,7 +117,7 @@
     update(h,packet,view,car,pose) {
       if (packet==null) return;
       const u=new Uint32Array(h.buffer,packet,44);
-      this.model(h,u,car);
+      if(!this.rivalModel&&view.getUint8(0x104f47)===car)this.model(h,u,car);
       this.previous=this.current;
       this.current=pose && track.transform(track.camera(view),pose,new Float32Array(12));
       if (!this.current) return;
@@ -122,7 +134,7 @@
       if (!world || world.v.priority!==priority) return;
       const {pull,gpuMode}=this.renderer;
       const full=gpuMode && this.mesh && pull.statics && pull.generation===this.generation;
-      const model=full?pull.statics:this.fallback,indices=full?this.mesh:this.simple;
+      const model=this.rivalModel||(full?pull.statics:this.fallback),indices=this.rivalMesh||(full?this.mesh:this.simple);
       if (this.bound!==model) {
         this.groups=this.pipelines.map(pipe=>this.device.createBindGroup({layout:pipe.getBindGroupLayout(0),
           entries:[{binding:0,resource:{buffer:this.uniform}},{binding:1,resource:{buffer:model}}]}));

@@ -152,9 +152,9 @@ function applyDisplay() {`);
   host.start({ M3_BACKUP:`);
     replace("if (intent?.view === 'room' && intent.closed)", `window.ScudRedux?.ready({
       start: async () => { controls.enabled = false; await startSingle(); },
-      raceGhost: (ref,hash) => restartRedux({view:'redux-ghost',mode:'local',ref,hash}),
+      raceGhost: (ref,hash,setup) => restartRedux({view:'redux-ghost',mode:'local',ref,hash,setup}),
       leaveGhost: hash => restartWith({view:'redux-ghost-menu',mode:'local',hash}),
-      retryGhost: (ref,hash) => restartWith({view:'redux-ghost',mode:'local',ref,hash}),
+      retryGhost: (ref,hash,setup) => restartWith({view:'redux-ghost',mode:'local',ref,hash,setup}),
       startGhost: async record => {
         sessionKind='single';
         host.backupSaved=()=>{};

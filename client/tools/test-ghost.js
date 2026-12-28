@@ -104,6 +104,38 @@ async function battle() {
   assert.equal(draws,4);
   assert.deepEqual(outcome,{message:null,clock:{raceTicks:4,lapTicks:[2,2]}});
   assert.equal(shell.phase,'ghost-result');
+  draws=0;
+  await game.begin({},text.slice(5,69),{car:6,gear:1});
+  h.fill(88,7,16);
+  v.setUint8(0x104004,17);
+  v.setUint8(0x104f47,6);
+  v.setUint8(0x180337,3);
+  for(let i=0;i<=75;i++)game.field(host,h,0);
+  assert.equal(h[5],255);
+  v.setUint8(0x104f46,1);
+  v.setUint8(0x180337,5);
+  game.field(host,h,0);
+  assert.equal(h[0],16);
+  assert(h.slice(7,16).every(x=>x===88),'only seven cabinet input bytes are writable');
+  v.setUint8(0x104004,19);
+  game.field(host,h,0);
+  v.setUint8(0x104004,21);
+  v.setUint32(0x10400c,1);
+  v.setUint8(0x181298,0);
+  h.fill(42,0,7);
+  game.field(host,h,0);
+  assert.equal(draws,1);
+  assert.equal(shell.phase,'play');
+  assert(h.slice(0,7).every(x=>x===42));
   console.log('Ghost Battle passed: eligibility, poses, lap boundaries, input handoff, isolation and finish.');
 }
 battle().catch(error=>{console.error(error);process.exitCode=1;});
+
+{
+  const data=new Float32Array(48);
+  for(let i=0;i<4;i++)data[i*12+9]=i*5;
+  const arc=track.distances(data);
+  assert.equal(track.advantage(arc,2,-2),10);
+  assert.equal(track.advantage(arc,4,2),-10);
+  assert.equal(track.advantage(arc,4,null),null);
+}

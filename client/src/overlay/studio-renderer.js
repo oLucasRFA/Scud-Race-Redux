@@ -425,6 +425,17 @@
     job.reports.add(report);
     return {
       ready: id => job.models[id].count === STEPS,
+      // A rival can drive a different GT from the live cabinet.
+      // Export just the rigid GT parts, never menu scenery or CPU polygons.
+      hologram(id) {
+        const model=job.models[id], pose=model.poses[0];
+        if(model.count!==STEPS||!pose)return null;
+        const indices=[];
+        for(let i=0;i<pose.refs.length;i+=2)
+          if(pose.refs[i+1]<8)indices.push(pose.refs[i],pose.refs[i+1]);
+        return {vertices:model.statics,indices:new Uint32Array(indices),
+          parts:new Float32Array(pose.instances.buffer,pose.instances.byteOffset,160)};
+      },
       // Decode only the selected model's small sponsor tiles, on demand.
       decalIcon(id,slot) {
         const ram=job.models[id].texture;

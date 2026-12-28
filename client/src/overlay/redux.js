@@ -79,7 +79,7 @@
       this.arcade = arcade;
       arcade.preloadMenuSounds?.();
       if (resuming === 'redux-ghost') {
-        void this.ghost.begin(intent.ref,intent.hash);
+        void this.ghost.begin(intent.ref,intent.hash,intent.setup);
         return;
       }
       if (resuming === 'redux-ghost-menu') {

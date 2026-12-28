@@ -86,7 +86,7 @@
       host.channel?.port2.close();
     }
   }
-  async function begin(ref,hash) {
+  async function begin(ref,hash,setup) {
     race={ref,hash,field:0};
     shell.phase='ghost-load';
     shell.dismissLoader();
@@ -96,11 +96,16 @@
       const {record:r,next}=await format.unpack(text);
       requireSync(text.slice(5,69)===hash && tracks.eligible(r) && r.checks[0][0]>=r.start);
       race.record=r;
+      if(setup && [4,5,6,7].includes(setup.car) && [0,1].includes(setup.gear)){
+        race.setup=setup;
+        race.custom=setup.car!==r.car||setup.gear!==r.gear;
+      }
       race.next=next;
       race.start=r.checks[0][0];
       race.path=await prepare(text,r,hash);
       api.ui.progress('Setting up the grid',0);
-      await shell.arcade.startGhost(r);
+      race.metres=tracks.distances(race.path);
+      await shell.arcade.startGhost(race.custom?{...r,rules:{...r.rules,secretCars:0}}:r);
     } catch (e) {
       console.warn('[Ghost Battle]',e);
       failed();
@@ -115,11 +120,42 @@
   }
   function failed() { end('Recording unavailable or out of sync'); }
   function field(host,h,p,packet) {
-    if (!race || race.done) return;
+    if (!race || race.done || race.finishing) return;
     try {
       race.host=host;
       const n=race.field++,r=race.record,b=window.ScudAP.engine.ram;
       const phase=b && h[b+0x104004];
+      if(race.custom && !race.live){
+        // Reuse the original course and direction. From car select, steer
+        // the cabinet through its own menus instead of changing race RAM.
+        const step=phase===17?h[b+0x180337]:-1;
+        if(step>=3)race.selecting=true;
+        if(!race.selecting)race.next(h,p);
+        else if(phase!==21){
+          h.fill(0,p,p+7);h[p+4]=128;
+          if(step>=3&&step<=7){
+            const car=step<=4,order=car?[4,6,5,7]:[0,1];
+            const target=car?race.setup.car:race.setup.gear;
+            const current=h[b+(car?0x104f47:0x104f46)];
+            // Let the cabinet settle before confirming the new cursor.
+            if(race.cursor!==car){race.cursor=car;race.settled=0;}
+            if(!car){h[p]=16;race.timeLap=true;}
+            if(current===target){
+              race.settled=(race.settled||0)+1;
+              h[p+5]=race.settled>=45 && n%75<34?255:0;
+            }
+            else {
+              race.settled=0;
+              if(n%16>=6)h[p+4]=order.indexOf(current)<order.indexOf(target)?255:1;
+            }
+          }
+        }
+        if(phase===19 && shell.phase==='ghost-load'){
+          api.ui.live(r);shell.arcade.finishWarmup();void shell.arcade.resume();
+        }
+        if(phase!==21){requireSync(n<race.start+3600);return;}
+        race.start=n;
+      }
       if (n<race.start) {
         // Replay the recorded cabinet choices, including the Start modifier
         // for Time Lap. The first racing input always belongs to the player.
@@ -137,9 +173,11 @@
       }
       const view=new DataView(h.buffer,b);
       if (n===race.start) {
-        requireSync(phase===21 && race.timeLap && tracks.matches(r,view) &&
-          shell.replays.signature(h,b)===r.checks[0][1] && shell.phase==='play');
+        race.live=true;
+        requireSync(phase===21 && race.timeLap && tracks.matches(race.setup?{course:r.course,car:race.setup.car,gear:race.setup.gear}:r,view) && (race.custom ||
+          shell.replays.signature(h,b)===r.checks[0][1]) && shell.phase==='play');
         host.renderer.ghost=new window.ScudGhostRenderer(host.renderer);
+        if(race.setup && race.setup.car!==r.car)api.ui.rival?.(host.renderer.ghost);
       }
       if (phase===21) {
         const tick=view.getUint32(0x10400c),lap=view.getUint8(0x181298);
@@ -151,13 +189,18 @@
           }
           race.lap=lap;
           const split=tick<race.split?.until;
-          api.ui.update(r,lap,tick,split?race.split.gap:tracks.gap(race.path,r.splits,lap,tick,view),split);
+          const gap=tracks.gap(race.path,r.splits,lap,tick,view);
+          api.ui.update(r,lap,tick,gap,split,tracks.advantage(race.metres,tick,gap),race.split?.gap);
         }
       } else if (phase===22 || phase===23) {
         const clock=readClock(view);
         if (clock) {
           requireSync(clock.lapTicks.length===r.laps);
-          end(null,clock);
+          if(!api.ui.finish)return end(null,clock);
+          race.finishing=true;
+          host.renderer.ghost=null;
+          api.ui.finish(clock.raceTicks-r.ticks);
+          setTimeout(()=>end(null,clock),3200);
         } else if ((race.wait=(race.wait||0)+1)>90) failed();
       } else end(phase===26 || phase===27?'Time up':'Race interrupted');
     } catch (e) {
@@ -168,8 +211,9 @@
   const api=shell.ghost={
     begin,field,failed,
     get active() { return !!race; },
+    get player() { return race?.setup; },
     get record() { return race?.record; },
-    retry() { shell.arcade.retryGhost(race.ref,race.hash); },
+    retry() { shell.arcade.retryGhost(race.ref,race.hash,race.setup); },
     leave() { shell.arcade.leaveGhost(race.hash); }
   };
 })();
