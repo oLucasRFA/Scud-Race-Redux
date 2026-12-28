@@ -6,7 +6,7 @@ module.exports=async page=>{
     const room=window.__d2room,net=room.link;
     const {BUILD_ID}=await import('/version.js');
     const assert=(v,msg)=>{if(!v)throw Error(msg);};
-    navigator.getGamepads=()=>[0,1,2,3].map(index=>({index,connected:true,buttons:[],axes:[]}));
+    navigator.getGamepads=()=>[0,1,2,3].map(index=>({id:'Xbox',index,connected:true,buttons:[],axes:[]}));
     net.host=async()=>{net.isHost=true;net.peer={id:'host'};return 'ABCDEF';};
     await room.create('Host');
     const button=document.querySelector('#readyRoom').previousElementSibling;

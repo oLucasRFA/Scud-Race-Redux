@@ -1,11 +1,13 @@
 'use strict';
 // Two pages with an in-memory transport. Signaling stays offline.
-module.exports=async(page,file)=>{
+module.exports=async(page,file,drivers=2)=>{
+  const assert=require('node:assert/strict');
+  assert([2,3,4].includes(drivers));
   const other=await page.context().newPage(),url=page.url();
   async function setup(p,host){
     await p.goto(url);
     await p.waitForFunction(()=>!!window.__d2room);
-    await p.evaluate(async host=>{
+    await p.evaluate(async ({host,drivers})=>{
       const {EngineHost}=await import('/engine-host.js');
       const {AudioOutput}=await import('/audio.js');
       AudioOutput.prototype.start=async()=>{};
@@ -38,11 +40,11 @@ module.exports=async(page,file)=>{
         this.hostConn=socket(this.id,this);
         this.onConnect(this.hostConn);
       };
-      window.pads=[0,1].map(index=>({id:'Xbox',index,connected:true,axes:[0,0],buttons:Array.from({length:18},()=>({value:0,pressed:false}))}));
+      window.pads=Array.from({length:drivers},(_,index)=>({id:'Xbox',index,connected:true,axes:[0,0],buttons:Array.from({length:18},()=>({value:0,pressed:false}))}));
       navigator.getGamepads=()=>pads;
       window.openDrivers=()=>document.querySelector('#readyRoom').previousElementSibling.click();
       window.choose=t=>Array.from(document.querySelectorAll('dialog[open] button')).find(b=>b.textContent===t).click();
-    },host);
+    },{host,drivers});
     if(file){
       await p.setInputFiles('#romInput',file);
       await p.waitForFunction(()=>ScudRedux.phase==='attract',null,{timeout:90000});
@@ -62,25 +64,33 @@ module.exports=async(page,file)=>{
     }
     await approve();
     await other.waitForFunction(()=>__d2room.active);
-    for(const p of [page,other])await p.evaluate(()=>{openDrivers();choose('+ Gamepad 2');});
-    await approve();
+    for(const p of [page,other])await p.evaluate(()=>openDrivers());
+    for(let i=2;i<=drivers;i++){
+      for(const p of [page,other])await p.evaluate(n=>choose('+ Gamepad '+n),i);
+      await approve();
+      for(const p of [page,other])await p.waitForFunction(n=>__d2room.members.length===2*n,i);
+    }
     for(const p of [page,other]){
-      await p.waitForFunction(()=>__d2room.members.length===4);
-      await p.evaluate(()=>{choose('Ready');choose('Back to lobby');__d2room.ready(true);});
+      for(let i=2;i<=drivers;i++){
+        const row=p.locator('dialog[open] p').filter({hasText:'P'+i+' ·'});
+        await row.getByRole('button',{name:'Ready',exact:true}).click();
+        await row.getByRole('button',{name:'Ready ✓'}).waitFor();
+      }
+      await p.evaluate(()=>{choose('Back to lobby');__d2room.ready(true);});
     }
     await page.waitForFunction(()=>__d2room.canStart());
     await page.evaluate(()=>{if(__d2room.resumeState().members.length!==2)throw Error('Stale local seats');return __d2room.start();});
     if(file)await Promise.all([page,other].map(p=>p.evaluate(()=>{setInterval(()=>pads.forEach(p=>p.buttons[7].value=Number(Date.now()%1200<480)),50);})));
     const ids=[];
     for(const p of [page,other]){
-      await p.waitForFunction(file=>file?nodes.length===2:window.group?.length===2,!!file,{timeout:90000});
+      await p.waitForFunction(({rom,n})=>rom?nodes.length===n:window.group?.length===n,{rom:!!file,n:drivers},{timeout:90000});
       if(file){
 
         await p.waitForFunction(()=>nodes.every(h=>h.link.isLinked&&h.link.racing),null,{timeout:150000});
       }
       ids.push(...await p.evaluate(file=>file?nodes.map(h=>h.link.node):group.map(s=>s.session.node),!!file));
     }
-    require('node:assert/strict').deepEqual(ids.sort(),[0,1,2,3]);
-    console.log('Host + guest, two drivers each passed',ids);
+    assert.deepEqual(ids.sort(),Array.from({length:2*drivers},(_,i)=>i));
+    console.log('Host + guest passed',drivers,'drivers each',ids);
   }finally{await other.close();}
 };
