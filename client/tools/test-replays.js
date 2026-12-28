@@ -41,7 +41,20 @@ function distantDriver() {
   assert.equal(restored[12*20+11],-46);
   assert.equal(out.refs[1788*2+1],12);
   assert.deepEqual(heap,before);
+  // No proxy or wheels survive the original frustum. Recreate the linked
+  // car behind the recording camera from its rotated simulation basis.
+  const omitted=[10,0,15,Math.PI/2,0,0,-1,0,1,0,1,0,0];
+  const ranges=vp.slice();
+  ranges.set([0,1884,1884,78],52);
+  ranges[108]=1962;
+  const full=detail(heap,u,ranges.slice(),[null,omitted],[4,12],bank);
+  assert.equal(full.refs.length,2*(1962+1866));
+  assert.equal(new Float32Array(full[33].buffer)[12*20+9],12);
+  assert.deepEqual(heap,before);
   u[38]++;
+  const rescue=[];
+  assert.equal(detail(heap,u,ranges,[null,omitted],[4,12],bank,rescue),undefined);
+  assert.deepEqual(rescue,[{id:1,model:2,box:-1}]);
   assert.equal(detail(heap,u,vp,[null,targets[1]],[12,12],bank),undefined);
 }
 distantDriver();

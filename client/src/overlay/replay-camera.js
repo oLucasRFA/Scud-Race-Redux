@@ -39,7 +39,13 @@
         const pose=Array.from({length:12},(_,j)=>view.getFloat32(base+(j<9?0x50+j*4:0x1c+(j-9)*4)));
         const m=root.ScudGhostTrack.transform(camera,pose,[]);
         const target=[...m.slice(9),Math.atan2(m[6],m[8])];
-        if(target.every(Number.isFinite))targets[id]=target;
+        if(target.every(Number.isFinite)){
+          // Keep the full basis for banked turns and the rolling-start flyby.
+          // Older fixtures and unreadable poses still support yaw-only views.
+          if([0,3,6].every(j=>Math.abs(Math.hypot(m[j],m[j+1],m[j+2])-1)<.02))
+            target.push(...m.slice(0,9));
+          targets[id]=target;
+        }
       }
       return targets;
     }
@@ -62,7 +68,8 @@
       this.targets.forEach((target,id)=>{
         if(!target || (!this.free && id===this.driver))return;
         const [x,y,z]=target;
-        const clip=i=>p[i]*x+p[4+i]*(y+1.55)+p[8+i]*z+p[12+i];
+        const clip=i=>p[i]*(x+1.55*(target[7]??0))+p[4+i]*(y+1.55*(target[8]??1))+
+          p[8+i]*(z+1.55*(target[9]??0))+p[12+i];
         const w=clip(3);
         if(!(w>.6))return;
         const u=.5+.5*overX*clip(0)/w, v=.5+.5*overY*clip(1)/w;
@@ -101,10 +108,11 @@
       if(!target && !this.index && !this.free)return;
       const [,height,distance,tilt]=views[this.view];
       const [x,y,z,heading=0]=target||(this.index?(this.anchor||[0,-2,-6]):[0,0,0]);
-      const tx=x+distance*Math.sin(heading)+(this.free?this.x:0);
-      const ty=y+height+(this.free?this.y:0);
-      const tz=z+distance*Math.cos(heading)+(this.free?this.z:0);
-      const yaw=(this.free?this.yaw:0)-heading,pitch=tilt+(this.free?this.pitch:0);
+      const basis=target && target.length>=13;
+      const tx=x+(basis?0:distance*Math.sin(heading));
+      const ty=y+(basis?0:height);
+      const tz=z+(basis?0:distance*Math.cos(heading));
+      const yaw=(this.free?this.yaw:0)-(basis?0:heading),pitch=tilt+(this.free?this.pitch:0);
       const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);
       // Column-major projection * inverse camera pose. Rotate the sky at
       // infinity without translating it. Leave the HUD and mirrors alone.
@@ -113,7 +121,14 @@
         p[row]=c*right-s*back;
         p[row+4]=up;
         p[row+8]=s*right+c*back;
-        if (!sky) p[row+12]-=tx*p[row]+ty*up+tz*p[row+8];
+        if(this.free && !sky)p[row+12]-=this.x*p[row]+this.y*up+this.z*p[row+8];
+        if(basis){
+          // The recorded camera may itself be rolling or pointing backwards.
+          const r=p[row],b=p[row+8];
+          if(!sky)p[row+12]-=height*up+distance*b;
+          for(let k=0;k<3;k++)p[row+k*4]=r*target[4+k]+up*target[7+k]+b*target[10+k];
+        }
+        if (!sky) p[row+12]-=tx*p[row]+ty*p[row+4]+tz*p[row+8];
       }
     }
   }

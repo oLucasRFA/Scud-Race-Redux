@@ -192,8 +192,7 @@
   // Linked opponents switch to a box at distance. Borrow the rigid body
   // and wheels of a closer instance of the same arcade model. Only work on
   // the display copy, never the running cabinet or the portable input tape.
-  function detail(h,u,vp,targets,types,bank) {
-
+  function detail(h,u,vp,targets,types,bank,rescue=[]) {
     if(!targets || !u[29] || !u[32])return;
     if(bank.generation!==u[38]) {bank.clear();bank.generation=u[38];}
     const words=new Uint32Array(h.buffer,u[33],u[32]*20);
@@ -214,26 +213,53 @@
       }
       if(markers)vp[53]=0;
     }
-    const cars=[];
+    const cars=[],missing=[];
+    const track=root.ScudGhostTrack;
+    let world=-1;
+    for(let o=0;o<vp.length;o+=56){
+      if(vp[o+5] && !vp[o+7] && vp[o+53] && (world<0 || vp[o+53]>vp[world+53]))world=o;
+    }
     for(let id=0;id<targets.length;id++){
       if(!targets[id])continue;
-      const [x,y,z]=targets[id];
+      const target=targets[id],type=types[id];
+      const rigid=target.length>=13;
+      // Guest types 12..15 are F40, Porsche, McLaren and Viper.
+      // The recording cabinet uses its own selection IDs 4..7.
+      if(type>=4 && type<=7){
+        // Race body sections share the local driver's origin. Paint-specific
+        // showroom layout checks can reject a perfectly visible link car.
+        let sections=0;
+        for(let j=0;j<poses.length && sections<2;j+=20){
+          if(Math.abs(poses[j+9]-target[0])<.25 && Math.abs(poses[j+10]-target[1])<.25 &&
+             Math.abs(poses[j+11]-target[2])<.25)sections++;
+        }
+        if(rigid && sections<2 && root.ScudAPPaint?.vehicleBase(words,type-4)===-1)
+          rescue.push({id,model:type-4});
+        continue;
+      }
+      if(type<12 || type>15)continue;
+      const x=target[0]+.65*(target[7]??0),y=target[1]+.65*(target[8]??1),z=target[2]+.65*(target[9]??0);
       let best=.13,body=-1;
       for(let j=0;j<poses.length;j+=20){
         if(Math.abs(poses[j+9]-x)>.4 || Math.abs(poses[j+11]-z)>.4)continue;
-        const d=(poses[j+9]-x)**2+(poses[j+10]-y-.65)**2+(poses[j+11]-z)**2;
+        const d=(poses[j+9]-x)**2+(poses[j+10]-y)**2+(poses[j+11]-z)**2;
         if(d<best){best=d;body=j/20;}
       }
-      if(body>=0 && !cars.some(c=>c.body===body))cars.push({body,type:types[id]});
+      if(body>=0){
+        if(!cars.some(c=>c.body===body))cars.push({body,type,id});
+      }else if(rigid && world>=0){
+        // No submitted mesh, not even a box. The simulation still provides
+        // the driver's chassis pose, whose origin is below the remote shell.
+        missing.push({body:-1,type,id,view:world,pose:[...target.slice(4,13),x,y,z]});
+      }
     }
-    if(!cars.length)return;
+    if(!cars.length && !missing.length)return;
     const counts=new Uint32Array(u[32]),first=new Uint32Array(u[32]);
     for(let i=1;i<refs.length;i+=2){
       const j=refs[i];
       if(j<counts.length && !counts[j]++)first[j]=i>>1;
     }
-    const track=root.ScudGhostTrack;
-    const edits=[];
+    const edits=missing;
     for(const car of cars){
       const {body,type}=car;
       const at=first[body];
@@ -251,7 +277,9 @@
         }
         continue;
       }
-      if(counts[body]<900 || bank.has(type) || body+4>=u[32])continue;
+      if(counts[body]<900 || body+4>=u[32])continue;
+      const key=type*16+car.id;
+      if((bank.get(key)?.quality||0)>=counts[body])continue;
       const wheels=counts.subarray(body+1,body+5);
       if(!wheels.every(n=>n===wheels[0] && n>=120 && n<=240))continue;
       const base=body*20,relative=[];
@@ -284,27 +312,36 @@
         const list=i/2>=t && i/2<t+vp[car.view+55]?glass:opaque;
         list.push(refs[i],part<0?4-part:part);
       }
-      bank.set(type,{parts,relative,opaque,glass,palette,colours:colours.slice(palette,parts[36]+64)});
+      const model={parts,relative,opaque,glass,palette,quality:counts[body],colours:colours.slice(palette,parts[36]+64)};
+      bank.set(key,model);
+      if(model.quality>(bank.get(type)?.quality||0))bank.set(type,model);
     }
     const changes=[],extra=[],paint=[];
-    for(const {body,type,view} of edits){
-      const model=bank.get(type);
-      if(!model)continue;
+    for(const {body,type,view,id,pose} of edits){
+      const model=bank.get(type*16+id)||bank.get(type);
+      if(!model){
+        if(targets[id].length>=13)rescue.push({id,model:[2,0,3,1][type-12],box:body<0?-1:first[body]});
+        continue;
+      }
       const index=u[32]+extra.length/20,base=body*20;
       const parts=model.parts.slice(),matrices=new Float32Array(parts.buffer);
-      matrices.set(poses.subarray(base,base+12));
+      matrices.set(pose||poses.subarray(base,base+12));
       model.relative.forEach((m,j)=>track.transform(matrices,m,matrices.subarray((j+1)*20)));
       for(let j=16;j<parts.length;j+=20)parts[j]+=colours.length+paint.length-model.palette;
       extra.push(...parts);
       paint.push(...model.colours);
       for(const [slot,list] of [[52,model.opaque],[54,model.glass]]){
         if(!list.length)continue;
-        const pos=slot===52?first[body]:vp[view+slot];
+        const pos=slot===52 && body>=0?first[body]:vp[view+slot];
         const add=Uint32Array.from(list,(v,i)=>i%2?v+index:v);
-        changes.push({pos,remove:slot===52?96:0,add,slot:view+slot});
+        changes.push({pos,remove:slot===52 && body>=0?96:0,add,slot:view+slot});
       }
     }
     if(!changes.length)return;
+    for(const r of rescue)if(r.box>=0){
+      const start=r.box;
+      for(const c of changes)if(c.pos<=start)r.box+=c.add.length/2-c.remove;
+    }
     const result=new Uint32Array(refs.length+changes.reduce((s,c)=>s+c.add.length-c.remove*2,0));
     let read=0,write=0;
     for(const {pos,remove,add,slot} of changes.sort((a,b)=>a.pos-b.pos || a.remove-b.remove)){
@@ -638,7 +675,14 @@
           // The normal upload destroys the old buffer at a generation change.
           r.pull.statics=null;
         }
-        this.geometry=scene(h,u,models,targets&&detail(h,u,vp,targets,types,this.details??=new Map()));
+        const rescue=[];
+        const enhanced=targets&&detail(h,u,vp,targets,types,this.details??=new Map(),rescue);
+        this.rescue=rescue.length?rescue:undefined;
+        this.geometry=scene(h,u,models,enhanced);
+        this.linkViews=targets?vp:undefined;
+      }else if(targets && this.linkViews?.length===vp.length){
+        // A repeated field still uses the previous geometry and draw ranges.
+        for(let j=52;j<vp.length;j+=56)vp.set(this.linkViews.subarray(j,j+4),j);
       }
       if (first || (u[24] && u[6])) this.texture.capture(n,h,u[5],first?null:new Uint32Array(h.buffer,u[7],64));
       if (r.gpuTilegen && u[28]) {
@@ -647,7 +691,7 @@
         this.layers=[896,496].map((width,i)=>compress(new Blob([h.slice(u[8+i],u[8+i]+width*384*4)])));
       }
       const f=new Float32Array(h.buffer,packet,28);
-      const frame={geometry:this.geometry,layers:this.layers,phase,car,targets,
+      const frame={geometry:this.geometry,layers:this.layers,phase,car,targets,rescue:this.rescue,
         state:{viewports:vp,scrollFog:Array.from(f.subarray(15,19)),scrollVp:Array.from(f.subarray(19,23)),
           flags:{clipHud:u[11],menuFill:u[12],pictureFill:u[13],backExtended:u[14],scrollFull:u[23]}}};
       if (models) this.writer?.add(frame,models);
@@ -701,7 +745,10 @@
         for (const apply of tiles) apply();
         if (layers) [896,496].forEach((w,i)=>r.device.queue.writeTexture({texture:i?r.front:r.back},
           layers[i],{bytesPerRow:w*4},[w,384]));
-        if(r.replayCamera)r.replayCamera.targets=frame.targets;
+        if(r.replayCamera){
+          r.replayCamera.targets=frame.targets;
+          r.replayCamera.rescue=frame.rescue;
+        }
         Object.assign(r,frame.state,{interpOK:false});
         this.at=n;
         this.presented=frame.geometry;
