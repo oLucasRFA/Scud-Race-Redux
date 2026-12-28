@@ -68,16 +68,19 @@
     if (shell.phase!=='title' || prompt.disabled) return;
     clearTimeout(idle);
     prompt.disabled = true;
-    shell.arcade?.menuSound?.('course');
+    // Two steps per cycle so the middle keyframe is actually displayed.
     const pulse = motion.matches ? null : prompt.animate(
-      [{opacity:1},{opacity:0},{opacity:1}], {duration:150, iterations:3, easing:'steps(1,end)'});
+      [{opacity:0.08},{opacity:1},{opacity:0.08}], {duration:180, iterations:2, easing:'steps(2,end)'});
+    shell.arcade?.menuSound?.('course');
     index = 0;
     hints(device);
-    setTimeout(()=>{
+    const finish = ()=>{
       pulse?.cancel();
       prompt.disabled = false;
       if (shell.phase==='title') shell.openMenu();
-    }, pulse ? 450 : 0);
+    };
+    if (pulse) pulse.finished.then(finish,finish);
+    else setTimeout(finish,0);
   }
   function pollTitle() {
     if (shell.phase!=='title') return;
