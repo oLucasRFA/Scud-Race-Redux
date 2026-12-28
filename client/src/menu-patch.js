@@ -66,13 +66,47 @@ function patch(file, source) {
     // A new ring must not inherit the previous cabinet's priming state.
     // Give four linked boards another 46 ms to absorb field jitter.
     replace('const { memory, ptr } = e.data;', `const { memory, ptr, drivers } = e.data;
-      this.reserve = drivers === 4 ? 5120 : 3072;
+      this.fourBoards = drivers === 4;
+      this.stretch = 0;
+      this.splices = 0;
+      this.reserve = this.fourBoards ? 5120 : 3072;
       this.target = this.reserve;
       this.primed = false; this.level = this.frac = this.calm = 0; this.rate = 1;`);
     // After a stall the adaptive target rises. Refilling only half of it
     // leaves the mixer exposed to the next stall for several seconds.
     replace('Math.max(3072, this.target >> 1)',
       '(this.reserve > 3072 ? this.target : Math.max(3072, this.target >> 1))');
+    // Four boards under load can supply 56 instead of 57.52 fields/s.
+    // A larger ring alone cannot absorb that sustained 2.6% deficit.
+    // Follow the smoothed queue only when it falls below 90% of reserve.
+    // Preserve the original drift correction near and above the target.
+    replace('this.rate = 1 + Math.max(-0.01, Math.min(0.01, error * 0.02));',
+      `this.rate = 1 + Math.max(-0.01, Math.min(0.01, error * 0.02));
+    if (this.fourBoards && this.primed && error < -0.1) {
+      this.rate = Math.max(0.96, this.rate + (error + 0.1) * 0.08);
+    }`);
+    // Under heavier load, borrow one field from unread audio. Crossfade
+    // its tail into the start of that field, keeping both channels aligned.
+    // Never rewind the shared cursor or repeat if the writer has stopped.
+    replace('this.primed = true; this.level = count;',
+      'this.primed = true; this.level = count; this.lastSplice = write;');
+    replace('const d = g.data;', `const d = g.data;
+    if (this.fourBoards && this.primed && !this.stretch && count >= 1024 &&
+        count < 2560 && write !== this.lastSplice) {
+      this.stretch = 1024;
+      this.lastSplice = write;
+      this.splices++;
+    }`);
+    replace('if (this.primed && count > 1) {', `if (this.stretch) {
+        const offset = 1024 - this.stretch;
+        const a = ((this.read + offset) & mask) * 2;
+        const b = offset < 768 ? a : ((this.read + offset - 768) & mask) * 2;
+        const mix = Math.max(0, (offset - 768) / 256);
+        L[i] = limit((d[a] + (d[b] - d[a]) * mix) * k);
+        R[i] = limit((d[a+1] + (d[b+1] - d[a+1]) * mix) * k);
+        if (!--this.stretch) { this.read += 256; count -= 256; }
+      } else if (this.primed && count > 1) {`);
+    replace('underruns: this.underruns,', 'underruns: this.underruns, splices: this.splices,');
     replace('this.target > 3072', 'this.target > this.reserve');
     replace('Math.max(3072, this.target - 512)', 'Math.max(this.reserve, this.target - 512)');
   }

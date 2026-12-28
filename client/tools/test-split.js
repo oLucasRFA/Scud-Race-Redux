@@ -45,6 +45,44 @@ const vm=require('node:vm'),fs=require('node:fs');
   head[0]+=3072; pump();
   assert.equal(mixer.primed,true);
   assert.equal(mixer.target,3072);
+
+  // Match the measured four-cabinet load. A 1% correction alone empties
+  // the ring after about seven seconds when the producer runs at 56 Hz.
+  out.attach(memory,0,4);
+  const start=head[0]+5120;
+  const ratio=56*0.017385;
+  for(let n=0;n<8000;n++){
+    head[0]=start+Math.floor(n*128*ratio);
+    pump();
+    assert.ok(block.every(v=>v>0));
+    assert.ok(mixer.rate>=0.96);
+  }
+  assert.equal(mixer.underruns,1);
+  assert.ok(Math.abs(mixer.rate-ratio)<0.001);
+  assert.equal(mixer.splices,0);
+  // Bursty 31 FPS production, stereo polarity, ring wrap and a full stop.
+  out.attach(memory,0,4);
+  const samples=new Int16Array(memory.buffer,16);
+  for(let i=1;i<samples.length;i+=2)samples[i]=-1000;
+  const right=new Float32Array(128);
+  const slowStart=head[0]+5120;
+  for(let n=0;n<8000;n++){
+    head[0]=slowStart+Math.floor(n*128*31/44100)*767;
+    mixer.process([],[[block,right]]);
+    assert.ok(block.every((v,i)=>v>0&&right[i]===-v));
+    assert.ok(head[1]<=head[0]);
+  }
+  assert.ok(mixer.splices>0);
+  assert.equal(mixer.underruns,1);
+  for(let n=0;n<100;n++)pump();
+  assert.equal(mixer.underruns,2);
+  assert.ok(block.every(v=>v===0));
+  // A new solo cabinet keeps the original +/-1% clock correction.
+  out.attach(memory,0);
+  head[0]+=3072;
+  for(let n=0;n<20;n++) pump();
+  assert.ok(mixer.rate>=0.99);
+  assert.equal(mixer.splices,0);
 }
 const scope={ScudAP:{},ScudAPPaint:require('../src/overlay/paint-utils'),ScudReduxProfiles:profiles};
 vm.runInNewContext(fs.readFileSync(require.resolve('../src/overlay/garage'),'utf8'),{window:scope});
