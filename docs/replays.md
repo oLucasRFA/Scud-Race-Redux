@@ -43,6 +43,7 @@ For a partial index, you can pause, use Freecam and step through the saved field
 | Go to the start | Up | D-pad up | Drag to the start |
 | Cycle views | C | X / Square | Camera name |
 | Toggle free camera | F | Y / Triangle | Freecam |
+| Follow next multiplayer driver | V | R3 (right stick click) | P1 › / P2 › etc. |
 | Hide or show controls | H | Back / Share | Hide UI / tap the picture |
 | Return | Esc | B / Circle | Library or Android Back |
 
@@ -73,6 +74,12 @@ The cabinet uses the recorded course and direction with your chosen car and tran
 Pause to resume, restart or quit. The finish camera keeps moving under a **WIN**, **LOSE** or **DRAW** banner. On the results screen, compare each lap and choose **Rematch** or **Select rival**. Challenges leave profile statistics, cabinet records, Archipelago progress and the source recording unchanged.
 
 New Time Laps include a world-space pose per racing field up to 40,000 fields. This adds 64 bytes per field to the portable file, counted within the same combined disk budget. Older recordings without this data require an initial pass through the original inputs in an isolated cabinet. The last such trajectory is reused during this session if browser storage is available. The original file is unchanged.
+
+## Multiplayer viewpoints
+
+Split screen, LAN and private online races use one recording per device. Cycle through the linked drivers during playback or while paused. Switching drivers preserves the timeline and exits freecam. Return to the recording driver for the original viewpoint. Driver numbers refer to link slots. Audio, arcade HUD and recorded controls belong to the recording driver throughout.
+
+Existing linked files can rebuild their camera data on first playback. The camera uses the scene submitted by the recording cabinet. Scenery and cars outside its visible area may be missing when drivers are far apart.
 
 ## Format and limits
 

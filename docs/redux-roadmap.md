@@ -184,7 +184,7 @@ Each profile has its own garage, five designs per GT, statistics, settings, reco
 
 **Multi Player → Split Screen** supports two to four participants. Press Start on each controller. One keyboard can join with Enter. P1 chooses a vertical or horizontal split for two, a larger view for any driver or a grid with Live TV for three, or an equal grid for four. Live TV cycles through the three drivers' cameras. Desktop users can open a window per driver when enough extended displays are available.
 
-Each participant selects a unique profile or a guest, sets **Use GT Studio** and can edit all four designs in their own area. Back cancels setup for everyone. When everyone selects **Ready**, locally linked cabinets start in sync with P1 audio. During a race, Start on any controller or Esc pauses all cabinets. Resume or confirm a group exit from the menu. Holding Back or Esc ends the session. Race controls can be remapped independently by profile for keyboard and gamepad. Simultaneous replay recording remains pending.
+Each participant selects a unique profile or a guest, sets **Use GT Studio** and can edit all four designs in their own area. Back cancels setup for everyone. When everyone selects **Ready**, locally linked cabinets start in sync with P1 audio. During a race, Start on any controller or Esc pauses all cabinets. Resume or confirm a group exit from the menu. Holding Back or Esc ends the session. Race controls can be remapped independently by profile for keyboard and gamepad. One recording per device now supports switching linked drivers with V, R3 or the on-screen driver button. Separate recordings per local seat remain an open decision.
 
 **Validation results**
 
