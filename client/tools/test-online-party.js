@@ -24,6 +24,11 @@ module.exports=async(page,file,drivers=2)=>{
       const room=__d2room,Net=room.link.constructor;
       const bus=new BroadcastChannel('test-split');
       const sockets=new Map();
+      window.dropPeer=id=>{
+        const {net,c}=sockets.get(id);
+        c.close();
+        net.onDisconnect(c);
+      };
       function socket(id,net){
         const c={peer:id,open:true,send:data=>bus.postMessage({id,data}),close:()=>{c.open=false;}};
         sockets.set(id,{net,c});
@@ -64,6 +69,27 @@ module.exports=async(page,file,drivers=2)=>{
     }
     await approve();
     await other.waitForFunction(()=>__d2room.active);
+    if(!file){
+      // Simulate a lost connection and the same room returning after a
+      // host restart. The primary driver has a token, local pads rejoin below.
+      const state=await page.evaluate(()=>__d2room.resumeState());
+      const visitor=await other.evaluate(()=>({
+        id:__d2room.id,restore:__d2room.resumeState()
+      }));
+      assert(visitor.restore?.token);
+      await other.evaluate(id=>dropPeer(id),visitor.id);
+      await page.evaluate(id=>dropPeer(id),visitor.id);
+      assert.equal(await page.evaluate(()=>__d2room.members.length),1);
+      await page.evaluate(s=>__d2room.create(s.name,{restore:s}),state);
+      assert.equal(await page.evaluate(()=>__d2room.reserved.length),1);
+      await other.evaluate(s=>__d2room.join(s.code,s.name,s.token),visitor.restore);
+      await other.waitForFunction(()=>__d2room.active);
+      const resumed=await page.evaluate(()=>({
+        seats:__d2room.members.map(m=>m.cabinet),
+        pending:__d2room.pending.length,reserved:__d2room.reserved.length
+      }));
+      assert.deepEqual(resumed,{seats:state.members.map(m=>m.cabinet),pending:0,reserved:0});
+    }
     for(const p of [page,other])await p.evaluate(()=>openDrivers());
     for(let i=2;i<=drivers;i++){
       for(const p of [page,other])await p.evaluate(n=>choose('+ Gamepad '+n),i);

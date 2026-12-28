@@ -143,6 +143,56 @@ async function progressivePlayback(saved) {
   } finally {await api.close();}
 }
 
+// A decoded frame may take longer than an arcade field. Reproduce presentation
+// at several refresh rates without relying on a real display or wall timers.
+async function playbackCadence() {
+  const source=await fs.readFile(path.join(__dirname,'../src/overlay/redux-replays.js'),'utf8');
+  const record={start:12,fields:612};
+  for (const fieldMs of [17.385,1000/60]) {
+    for (const hz of [30,60,120]) {
+      for (const audio of [false,true]) {
+        let now=0, pending, visible, input;
+        // A small deliberate skew catches a viewer using the wrong clock.
+        const rate=audio?0.98:1;
+        const elapsed=()=>now*rate;
+        const sound={start:()=>audio,elapsed,stop(){}};
+        class Frames {
+          constructor(){this.sound=sound;}
+          hydrate(){}
+          prepare(n){return ()=>{visible=n;};}
+          finish(){}
+        }
+        const host={renderer:{},draw(){},setPaused(){}};
+        const shell={loading(){},dismissLoader(){},checkVisibility(){},
+          arcade:{studioRenderer(){},cachedReplay:()=>host,finishWarmup(){}}};
+        const window={ScudRedux:shell,ScudReplayStorage:{read:()=>''},ScudReplayCamera:class {},
+          ScudReplayFormat:{Tape:class {},unpack:()=>({record})},ScudReplayFrames:Frames,
+          ScudReplayCache:{load:()=>({end:record.fields,ms:fieldMs})}};
+        require('node:vm').runInNewContext(source,{window,console,performance:{now:()=>now},
+          setTimeout(fn,ms){pending={fn,at:now+ms};},clearTimeout(){pending=null;}});
+        const api=shell.replays;
+        api.ui={watch(){},update(){},drawInputs(v,n){input=n;}};
+        await api.open({});
+        const duration=(record.fields-1-record.start)*fieldMs/rate;
+        for(let frame=1;frame<=Math.ceil(duration*hz/1000)+1;frame++){
+          now=frame*1000/hz;
+          if (pending && now>=pending.at) {
+            const {fn}=pending;
+            pending=null;
+            fn();
+            await Promise.resolve();
+          }
+          assert.equal(input,visible);
+          const expected=Math.min(record.fields-1,record.start+Math.floor(elapsed()/fieldMs));
+          assert(visible<=expected && expected-visible<=1,'playhead drift at '+hz+' Hz');
+        }
+        assert.equal(visible,record.fields-1);
+        assert.equal(api.viewer.ended,'Replay complete');
+      }
+    }
+  }
+}
+
 async function transport() {
   const vm=require('node:vm');
   require('../src/overlay/replay-camera');
@@ -458,6 +508,7 @@ async function run() {
   backgroundModels();
   await monitorRing();
   await transport();
+  await playbackCadence();
   await progressivePlayback(0);
   await progressivePlayback(64);
   soundTimeline();
