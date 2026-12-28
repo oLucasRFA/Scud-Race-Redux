@@ -79,7 +79,7 @@ New Time Laps include a world-space pose per racing field up to 40,000 fields. T
 
 Split screen, LAN and private online races use one recording per device. Cycle through the linked drivers during playback or while paused. Switching drivers preserves the timeline and exits freecam. Return to the recording driver for the original viewpoint. Driver numbers refer to link slots. Audio, arcade HUD and recorded controls belong to the recording driver throughout.
 
-Existing linked files rebuild older camera caches on first playback. When the arcade substitutes a distant car with a box, the indexer can reuse a detailed body and wheels seen for the same model in the current geometry generation. It preserves the distant car's pose. Wheel angles and paint can differ from the original. If no matching model has appeared, the recorded geometry remains. Scenery and cars omitted entirely by the recording cabinet may still be missing.
+Existing linked files rebuild older camera caches on first playback. When the arcade substitutes a distant car with a box, the indexer can reuse a detailed body, lights, interior and wheels seen for the same model in the current geometry generation. It preserves the distant car's pose. Wheel angles and paint can differ from the original. If no matching model has appeared, the recorded geometry remains. Scenery and cars omitted entirely by the recording cabinet may still be missing.
 
 ## Format and limits
 

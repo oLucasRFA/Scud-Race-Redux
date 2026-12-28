@@ -242,15 +242,32 @@
       const base=body*20,relative=[];
       for(let j=1;j<=4;j++)relative.push(track.transform(poses.subarray(base),poses.subarray(base+j*20),[],true));
       if(!relative.every(m=>Math.abs(Math.abs(m[9])-.75)<.25 && Math.abs(m[11])<2))continue;
-      const parts=words.slice(base,base+100),palette=parts[16];
+      // Lamps, grille and interior precede the shell in the same model.
+      // Follow contiguous vertex ranges back to the model boundary, never
+      // copying the separate ground shadow or a neighbouring car.
+      let start=body;
+      while(start>0 && body-start<96){
+        const prev=start-1, at=first[prev], next=first[start];
+        if(!counts[prev] || at<vp[car.view+52] || at>=next ||
+           refs[at*2]+counts[prev]!==refs[next*2])break;
+        const m=track.transform(poses.subarray(base),poses.subarray(prev*20),[],true);
+        if(Math.abs(m[9])>1.6 || Math.abs(m[10])>1.5 || Math.abs(m[11])>3)break;
+        relative.push(m);
+        start--;
+      }
+      // Keep the shell first, then wheels, then the preceding submeshes.
+      const parts=new Uint32Array((5+body-start)*20);
+      parts.set(words.subarray(base,base+100));
+      for(let j=start;j<body;j++)parts.set(words.subarray(j*20,j*20+20),(4+body-j)*20);
+      const palette=words[start*20+16];
       if(parts[36]<palette || parts[36]-palette>1024 || parts[36]>colours.length)continue;
       const opaque=[],glass=[];
       for(let i=0;i<refs.length;i+=2){
         const part=refs[i+1]-body;
-        if(part<0 || part>4)continue;
+        if(part<start-body || part>4)continue;
         const t=vp[car.view+54];
         const list=i/2>=t && i/2<t+vp[car.view+55]?glass:opaque;
-        list.push(refs[i],part);
+        list.push(refs[i],part<0?4-part:part);
       }
       bank.set(type,{parts,relative,opaque,glass,palette,colours:colours.slice(palette,parts[36]+64)});
     }
@@ -262,7 +279,7 @@
       const parts=model.parts.slice(),matrices=new Float32Array(parts.buffer);
       matrices.set(poses.subarray(base,base+12));
       model.relative.forEach((m,j)=>track.transform(matrices,m,matrices.subarray((j+1)*20)));
-      for(let j=16;j<100;j+=20)parts[j]+=colours.length+paint.length-model.palette;
+      for(let j=16;j<parts.length;j+=20)parts[j]+=colours.length+paint.length-model.palette;
       extra.push(...parts);
       paint.push(...model.colours);
       for(const [slot,list] of [[52,model.opaque],[54,model.glass]]){
