@@ -6,16 +6,41 @@ Scud Race Redux aims to make the arcade game feel at home on a console. The cabi
 
 ## High-priority validation
 
-Windows QA based on commit `ab448b7`. Desktop browser tests used disposable profiles. Local ROM checks used simulated controls. Replay and multiworld tests extended the arcade countdown in the test harness.
+Windows QA through the follow-up to `4948248`. Desktop browser tests used disposable profiles. Local ROM checks used simulated controls. Long runs extended the arcade countdown in the test harness.
 
 | Area | Evidence | Remaining check |
 | --- | --- | --- |
-| Online | Two browser peers reserved distinct slots in 2+2, 3+3 and 4+4 groups. A full grid refused a ninth driver. The local 2+2 ROM test reached racing with four linked nodes. UDP discovery and WebSocket transport passed separately on loopback. | Finish a mixed-party race between machines. |
-| Split Screen | Four linked views at 1080p for 180 seconds averaged 55.96–56.02 FPS per view. Summed process working sets at minute boundaries were 3,850, 3,639 and 2,816 MiB. The audio underrun counter rose from 2 to 13 while other ROM tests ran. | Repeat without concurrent tests, check sound with physical pads and measure only active race time. |
-| Ghost Battle | 960 simulated handoff and finish cases cover five course IDs, eight GT and gearbox combinations per side and three outcomes. The Porsche matched all six Super Beginner splits and tied at 5:20.92. Maximum body position error was 0.181 mm across 18,294 samples (rounded up). A second line won all six laps in 5:19.17 against 5:20.92. The WIN banner and Victory report matched the 1.75 s margin. Defeat was also verified. | Repeat the ROM test on the remaining four courses. |
+| Online | Two browser peers recovered reserved seats after a lobby disconnect and host restart, then added local pads for 2+2, 3+3 and 4+4. A full grid refused a ninth driver. Both 2+2 ROM runs produced four unique ranks, one finish and three timeouts. UDP discovery and WebSocket transport passed separately on loopback. | Guest clocks lagged even in isolation. Investigate peer pacing and repeat between machines. Lobby recovery does not establish mid-race recovery. |
+| Replays | A six-lap Super Beginner replay passed 325 checks in each of two fresh browser profiles at 720p and 1080p. All splits and the 18,293-tick total matched. Twelve simulated clock cases covered 30/60/120 Hz, two field rates and audio drift. | Compare physical devices and refresh rates with live sound. |
+| Split Screen | Isolated Electron run at 1080p with four simulated pads and 180 seconds of active racing averaged 57.35–57.39 FPS per view. All four remained linked, paused and resumed. No new underruns or silent samples during racing. Summed process working sets at minute boundaries were 4,046, 4,126 and 4,038 MiB. | Check audible quality with physical controllers and longer runs. Memory was higher than in the earlier run. |
+| Ghost Battle | 960 simulated handoff and finish cases cover five course IDs, eight GT and gearbox combinations per side and three outcomes. The Porsche matched all six Super Beginner splits and tied at 5:20.92. A second line won all six laps in 5:19.17 against 5:20.92. The WIN banner and Victory report matched the 1.75 s margin. Defeat was also verified. See trajectory checks below. | Finish Medium with a faster line. Repeat live rival and result UI checks outside Super Beginner. |
 | Archipelago | A two-slot local 0.6.8 server accepted a reconnect during course selection. Five real Super Beginner laps awarded a Trophy Piece and the server confirmed goal completion. | Verify a remote session and both players finishing. |
 | Android | WebView bundle checks passed for input, startup, recovery and integration hooks. | Physical Android performance, controls, audio and replay playback. |
-| GT Studio | 144 simulated upload cases cover four GTs, four seats, racing, finish and results with paint on, off and restored. Stock F40 and McLaren digits use red. Explicit black stays black. All eight EEPROM player settings produced identical texture RAM on the Porsche grid in Super Beginner. | Check final shading, linked cabinets and other GTs. Confirm ink visually. |
+| GT Studio | 144 simulated upload cases cover four GTs, four seats, racing, finish and results with paint on, off and restored. Showroom captures confirmed red stock digits on F40 and McLaren and dark digits on Porsche and Viper. Explicit black worked and the reset capture matched the original byte for byte. All eight EEPROM player settings produced identical texture RAM on the Porsche grid in Super Beginner. | Check linked shading and the other GT grids before claiming eight distinct factory paints. |
+
+### Mixed-party race follow-up
+
+Two local browser pages exchanged records over BroadcastChannel with two simulated controllers each. The isolated Super Beginner run disabled browser background throttling, muted audio and sampled rendering every 100 fields. The host pair reached six and five laps at 17,361 and 17,147 ticks. The guests reached four laps each at 10,410 and 9,683 ticks. Distinct final ranks alone cannot establish synchronization. Compare simulation progress at shared record boundaries before changing network timing.
+
+### Four-player performance
+
+The earlier experimental build with reduced worker spinning averaged about 40.75 FPS and recorded 91 new underruns over 180 seconds. The final run used default spinning, drained unused audio rings and allowed dynamic resolution to fall to 50% under load. Final scale was 100% on all four views. The experiments changed several variables together.
+
+Only the four-board mixer can slow playback by up to 4% when the queue runs low. For larger shortages it crossfades unread stereo samples, with 17 splices during the timed race. The underrun counter was already at two before timing began and stayed there. The window was muted. Automated tests also cover a stopped producer, ring wrap, stereo polarity and a return to solo playback.
+
+### Time Lap trajectory checks
+
+The local ROM test compares each visible car position with its decoded ghost projected through the original camera. The bounds below round up to the next thousandth of a millimetre. This measures recording precision independently of live race pacing.
+
+| Course | Car | Laps checked | Samples | Maximum error |
+| --- | --- | ---: | ---: | ---: |
+| Super Beginner | Porsche | 6 | 18,294 | 0.181 mm |
+| Beginner Day | Porsche | 4 | 22,830 | 0.298 mm |
+| Beginner Night | Ferrari | 4 | 24,168 | 0.341 mm |
+| Medium | Viper | 1 (partial race) | 19,201 | 0.334 mm |
+| Expert | McLaren | 3 | 31,717 | 0.396 mm |
+
+Run `client/tools/test-ghost-trajectory-rom.js` as a Playwright helper with a fresh page at the patched client origin and a local ROM path. Pass course and car IDs, optional steering amplitude and an optional lap limit. For Medium use `(page, file, 1, 5, 0, 1)`. Both attempts at the full race reached the harness timeout. Partial captures report their sample count in place of official finish ticks.
 
 ## Latest review
 
