@@ -580,6 +580,7 @@ async function launchRedux(options) {
     replace('uniform.set(vps.subarray(o + 24, o + 28), 16);', `if (v.full) this.replayCamera?.project(uniform,v.framedSky);
       uniform.set(vps.subarray(o + 24, o + 28), 16);`);
     replace('      pass.end();\n      while (i < draws.length', `      this.ghost?.draw(pass,draws,priority,t);
+      this.replayCamera?.draw(this,pass,draws,priority,overX,overY,lay,cw,ch);
       pass.end();
       while (i < draws.length`);
     // Background model growth can replace a buffer while the displayed

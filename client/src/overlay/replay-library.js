@@ -24,6 +24,7 @@
         <button id="keep">Cancel</button><button id="erase">Delete</button></dialog>
     </section>
     <section id="playback" hidden aria-label="Replay viewer">
+      <div id="driverTags" aria-hidden="true"></div>
       <div id="inputHUD" hidden>
         <svg id="steerWheel" viewBox="0 0 48 48" role="img" aria-label="Steering">
           <circle cx="24" cy="24" r="20" fill="none" stroke="#e5f3ff" stroke-width="5"/>
@@ -36,6 +37,7 @@
       </div>
       <div id="transport">
         <div class="readout"><b id="watchState"></b><button id="showInputs" aria-pressed="false" aria-controls="inputHUD" title="Driver inputs (I / D-pad down)">Inputs</button><span id="watchName"></span>
+          <button id="showTags" hidden aria-pressed="true" aria-controls="driverTags" title="Driver markers (M / L3)">Tags</button>
           <button id="followDriver" hidden title="Next driver (V / R3)"></button>
           <span id="frameCount"></span><time></time></div>
         <input type="range" id="timeline" aria-label="Replay position" step="1">
@@ -269,7 +271,46 @@
     deck.hidden=manualHide=true;
     inputHUD.style.visibility='hidden';
   }
+  const tags=$('driverTags');
+  function positionTags(list) {
+    // Stack close drivers above one another, giving YOU first choice.
+    const used=[];
+    for(const tag of list){
+      const el=tags.children[tag.id];
+      if(!el)continue;
+      let y=tag.y;
+      const gap=Math.max(.043,30/innerHeight);
+      while(used.some(t=>Math.abs(t.x-tag.x)<Math.max(.047,48/innerWidth) && Math.abs(t.y-y)<gap))y-=gap*1.05;
+      used.push({id:tag.id,x:tag.x,y});
+      el.style.left=(100*tag.x)+'%';
+      el.style.top=(100*y)+'%';
+    }
+    for(let i=0;i<tags.children.length;i++)tags.children[i].hidden=!used.some(t=>t.id===i);
+  }
+  $('showTags').onclick=()=>{
+    const v=api.viewer;
+    if(!v?.record.network)return;
+    const enabled=v.camera.markers=!v.camera.markers;
+    $('showTags').setAttribute('aria-pressed',String(enabled));
+    tags.hidden=!enabled;
+    if(v.paused || v.held)v.host?.draw?.(1);
+    reveal(true);
+  };
   function watch(v) {
+    tags.replaceChildren();
+    $('showTags').hidden=!v.record.network;
+    tags.hidden=!v.record.network || !v.camera.markers;
+    if(v.record.network){
+      $('showTags').setAttribute('aria-pressed',String(v.camera.markers));
+      for(let i=0;i<v.camera.nodes;i++){
+        const tag=document.createElement('b');
+        tag.hidden=true;
+        tag.textContent=i===v.camera.owner?'YOU':'P'+(i+1);
+        tag.classList.toggle('you',i===v.camera.owner);
+        tags.append(tag);
+      }
+      v.camera.onLabels=positionTags;
+    }
     host.dataset.viewer='';
     document.documentElement.classList.add('redux-viewer');
     $('watchName').textContent=course(v.record)+'  /  '+v.record.driver;
@@ -433,6 +474,7 @@
       if (action==='up') api.seek(v.record.start);
       if (action==='left' || action==='right') api.seek((v.goal??v.field-1)+(action==='left'?-575:575));
       if (action==='filter') $('freecam').click();
+      if (action==='tags' && v.record.network) $('showTags').click();
       if (action==='inputs') $('showInputs').click();
       if (action==='camera') $('camera').click();
       if (action==='driver' && v.record.network) $('followDriver').click();
@@ -470,6 +512,7 @@
     if (e.code==='Tab') return;
     e.preventDefault();
     if (shell.phase==='watch') {
+      if(e.code==='KeyM'){if(!e.repeat)key('tags');return;}
       if(e.code==='KeyV'){if(!e.repeat)key('driver');return;}
       if (e.code==='KeyI') {
         if (!e.repeat) key('inputs');
@@ -520,7 +563,7 @@
       const x=free?0:axis(0),y=free?0:axis(1);
       const step=watch && (hit(4)?-1:hit(5)?1:hit(6)?-5:hit(7)?5:0);
       const cmd=hit(1)?'back':hit(0)||hit(9)?'select':hit(3)?'filter':watch && hit(2)?'camera':
-        watch && hit(11)?'driver':watch && hit(8)?'hide':watch && hit(13)?'inputs':step|| (hit(12)||y<-.6?'up':hit(13)||y>.6?'down':
+        watch && hit(10)?'tags':watch && hit(11)?'driver':watch && hit(8)?'hide':watch && hit(13)?'inputs':step|| (hit(12)||y<-.6?'up':hit(13)||y>.6?'down':
         hit(14)||x<-.6?'left':hit(15)||x>.6?'right':null);
       if (held==='pad' && previous!==cmd) cancelHold();
       if (cmd && (previous===null || (typeof cmd==='number' && cmd!==previous))) {

@@ -13,6 +13,7 @@
     constructor(network) {
       this.nodes=network?.nodes||1;
       this.owner=this.driver=network?.node??0;
+      this.markers=true;
       this.index=0;
       this.free=false;
       this.reset();
@@ -41,6 +42,33 @@
         if(target.every(Number.isFinite))targets[id]=target;
       }
       return targets;
+    }
+    draw(renderer,pass,draws,priority,overX,overY,lay,cw,ch) {
+      if(!this.targets)return;
+      let world;
+      for(const d of draws){
+        if(d.kind==='opaque' && d.v.full && !d.v.framedSky && (!world || d.count>world.count))world=d;
+      }
+      if(!world || world.v.priority!==priority)return;
+      const tags=this.markers?this.labels(world.u,overX,overY):[];
+      for(const tag of tags){
+        tag.x=(lay.ox+tag.x*lay.viewW*lay.scale)/cw;
+        tag.y=(lay.oy+tag.y*384*lay.scale)/ch;
+      }
+      this.onLabels?.(tags);
+    }
+    labels(p,overX=1,overY=1) {
+      const tags=[];
+      this.targets.forEach((target,id)=>{
+        if(!target || (!this.free && id===this.driver))return;
+        const [x,y,z]=target;
+        const clip=i=>p[i]*x+p[4+i]*(y+1.55)+p[8+i]*z+p[12+i];
+        const w=clip(3);
+        if(!(w>.6))return;
+        const u=.5+.5*overX*clip(0)/w, v=.5+.5*overY*clip(1)/w;
+        if(u>0 && u<1 && v>0 && v<1)tags.push({id,x:u,y:v,depth:w,you:id===this.owner});
+      });
+      return tags.sort((a,b)=>Number(b.you)-Number(a.you)||a.depth-b.depth);
     }
     cycle() {
       this.free=false;

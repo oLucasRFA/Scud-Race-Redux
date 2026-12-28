@@ -372,6 +372,14 @@ async function transport() {
     if(id===2)assert.deepEqual(matrix,identity);
     else assert.ok(Math.abs(matrix[0]*(10+id)+matrix[12])<1e-5);
   }
+  linked.targets=[[0,-1,0],null,[0,-1,0],[.8,-1,0]];
+  assert.deepEqual(linked.labels(identity).map(t=>t.id),[0,3]);
+  linked.follow();
+  assert.deepEqual(linked.labels(identity).map(t=>[t.id,t.you]),[[2,true],[0,false]]);
+  linked.toggle();
+  assert.deepEqual(linked.labels(identity).map(t=>t.id),[2,0,3]);
+  const behind=identity.slice();behind[15]=-1;
+  assert.deepEqual(linked.labels(behind),[]);
   for (const name of ['Close','Far','Bumper','Cockpit','Recorded']) {
     camera.cycle();
     assert.equal(camera.name,name);

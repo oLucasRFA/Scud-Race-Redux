@@ -193,12 +193,27 @@
   // and wheels of a closer instance of the same arcade model. Only work on
   // the display copy, never the running cabinet or the portable input tape.
   function detail(h,u,vp,targets,types,bank) {
+
     if(!targets || !u[29] || !u[32])return;
     if(bank.generation!==u[38]) {bank.clear();bank.generation=u[38];}
     const words=new Uint32Array(h.buffer,u[33],u[32]*20);
     const poses=new Float32Array(h.buffer,u[33],words.length);
     const refs=new Uint32Array(h.buffer,u[31],u[30]*2);
     const colours=new Uint32Array(h.buffer,u[35],u[34]);
+    // A linked race puts its arrows and numbers in a separate world
+    // viewport. Only suppress a complete list of 21 + 6 vertex pairs.
+    // Replace them on screen so switching cameras also works while paused.
+    const total=vp[53], start=vp[52];
+    if(vp[5] && !vp[7] && !vp[55] && total>0 && total%27===0 &&
+       total<=27*(targets.length-1) && start+total<=u[30]){
+      let markers=true;
+      for(let i=start;i<start+total;i+=27){
+        const arrow=refs[2*i+1];
+        if(arrow+1>=u[32]){markers=false;break;}
+        for(let j=0;j<27;j++)if(refs[2*(i+j)+1]!==arrow+Number(j>=21))markers=false;
+      }
+      if(markers)vp[53]=0;
+    }
     const cars=[];
     for(let id=0;id<targets.length;id++){
       if(!targets[id])continue;
