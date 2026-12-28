@@ -282,6 +282,15 @@ assert.deepEqual(Array.from(h.slice(0,7)),[0,0,16,0,1,255,0]);
     assert.equal(workers[1].fetch(0,nodes[0].layout.ring)[0],9);
     nodes[0].disconnect();
     assert.equal(workers[1].wait(0,200,8000),1);
+    const {attachReplayLink}=require('../src/replay-link');
+    const events=new SharedArrayBuffer(4096);
+    for(const playback of [false,true]){
+      const cabinet=build(nodes[1]);
+      attachReplayLink(cabinet,events,playback);
+      assert.equal(cabinet.wait(0,0,0),0);
+      assert.equal(cabinet.wait(0,200,0),1);
+      assert.equal(cabinet.fetch(1,0)[0],2);
+    }
   }
   console.log('Split controller and 2–4 cabinet local link passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

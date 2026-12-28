@@ -5,6 +5,7 @@
 function attachSplitLink(link,shared,L) {
   const node=L.splitNode;
   const head=new Int32Array(shared,0,L.headWords);
+  const joined=new Int32Array(shared,L.joined,L.nodes);
   const published=new Int32Array(shared,L.pub,L.nodes);
   const tags=new Int32Array(shared,L.tags,L.nodes*L.ring);
   const records=new Uint8Array(shared,L.blocks,L.nodes*L.ring*L.slot);
@@ -27,9 +28,11 @@ function attachSplitLink(link,shared,L) {
     const end=performance.now()+timeout;
     for(;;) {
       const seen=Atomics.load(head,L.NOTIFY);
-      if(link.published(j)>seq) return 0;
+      // A replay records wait as one event. Internal polls must not
+      // invoke the public methods decorated by the recording adapter.
+      if(Atomics.load(published,j)>seq) return 0;
       const left=end-performance.now();
-      if(link.joined(j)===2||left<=0) return 1;
+      if(Atomics.load(joined,j)===2||left<=0) return 1;
       Atomics.wait(head,L.NOTIFY,seen,Math.min(left,50));
     }
   };
