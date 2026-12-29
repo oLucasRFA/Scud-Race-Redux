@@ -67,6 +67,7 @@ A local Archipelago 0.6.8 server with two disposable slots confirmed automatic r
 | Implemented | Branding | Both README logos use the menu lettering and its blue highlight. Refresh both captures when the menu logo changes. |
 | Under review | Multiplayer | Repeat the three-driver spectator test and validate four physical controllers. Test Online and LAN between two machines. |
 | Pending | Android | Test the ROM, touch controls, audio and replays on a physical device. |
+| Planned | Custom vehicles | Four-car roster and driving-style concepts approved. Engine feasibility, original assets, balancing and integration remain to be implemented. |
 | Planned | Grand Prix | Define the course list, rules, scoring and saved progress. New courses require collision and AI support. |
 
 ## Startup and main menu
@@ -155,7 +156,245 @@ Mark features under development and keep all setup paths within Redux.
 | 5. Ghost Battle | Circuit and independent GT/gearbox selection, filtered Time Lap library, 3D ghost, configurable HUD, finish verdict and rematch. | Repeat the Super Beginner comparison on the other four courses. Verify that it cannot affect position, physics or checks. |
 | 6a. Split Screen | Layouts for 2–4 drivers, multiple monitors, individual GT Studio, shared pause and per-profile results. Two physical controllers and two monitors verified on Windows. | Run an extended session with four physical controllers and measure audio and frame stability on Windows and Android. |
 | 6b. Online and LAN | Private lobby and desktop LAN implemented. | Complete a race between two devices. Phone testing was postponed. |
+| 6c. Custom vehicle expansion | Planned: four new cars, original low-poly assets, distinct driving styles, selection and GT Studio integration. | Verify eight independent selectable vehicles, balance, stable IDs, regression checks and compatible replays/network play. See [vehicle design](#custom-vehicle-expansion-planned). |
 | 7. Grand Prix | Planned after the course catalog expands. Includes championships, individual schedules, scoring and standings. | Complete two schedules with separate progress and resume a round without awarding points twice. |
+
+### Custom vehicle expansion (planned)
+
+The first Redux vehicle expansion was approved on 2026-12-29. Add four
+independently selectable vehicles alongside the original four GTs, preserving
+the original roster, driving characteristics and existing save data. The goal
+is eight distinct cars from eight manufacturers, each with a short English
+driving-style subtitle on its selection card.
+
+These are design targets for arcade handling, not measured specifications of
+the real cars or verified engine parameters. The Mini is a fictional GT
+preparation based on a period production car; the other three have documented
+1990s GT competition variants. All four new meshes and liveries should be
+original work. The reference links identify real vehicles and historical
+shapes; they are not a license to redistribute photographs, sponsor artwork,
+or third-party game assets.
+
+#### Roster and driving styles
+
+| Vehicle | Selection subtitle | Target difficulty | Proposed stable vehicle key |
+| --- | --- | --- | --- |
+| Porsche 911 GT2 | Easy Driving | Beginner | Preserve existing ID |
+| Ferrari F40 GTE | Normal Driving | Intermediate | Preserve existing ID |
+| Dodge Viper GTS-R | High Torque | Intermediate | Preserve existing ID |
+| McLaren F1 GTR | High Speed | Advanced | Preserve existing ID |
+| Mini Cooper S GT | High Grip | Beginner | `mini-cooper-s-gt` |
+| Nissan Skyline GT-R LM (R33, 1995) | High Acceleration | Intermediate | `skyline-r33-gt-r-lm` |
+| Lotus Elise GT1 (1997) | Late Braking | Intermediate | `lotus-elise-gt1` |
+| BMW M3 E36 GT2 (1997) | Controlled Drift | Advanced | `bmw-m3-e36-gt2` |
+
+The string keys above are proposed catalog identifiers, not assigned ROM
+indices. Preserve the current numeric mappings and reserve new identifiers
+without colliding with secret vehicles or older data. The selection order and
+unlock policy remain open decisions.
+
+#### Mini Cooper S GT — High Grip
+
+- **Role:** an accessible alternative to the Porsche for drivers who struggle
+  with the drift mechanic. The Mini should reward a clean grip line rather
+  than requiring the player to initiate and sustain a slide.
+- **Handling:** front-wheel-drive-inspired response, high lateral grip,
+  predictable steering and a stable rear axle. Suppress unnecessary drift
+  initiation and limit sustained slip angles; release steering and regain
+  traction smoothly. Aim for mild, progressive understeer at the grip limit
+  rather than an exaggerated loss of the ability to turn. Understeer itself
+  is not the feature: the defining advantage is grip and stability.
+- **Trade-off:** lowest intended top speed of the expanded roster, moderate
+  acceleration and less benefit from drift techniques, compensated by good
+  cornering speed, consistent exits and a forgiving recovery window.
+- **Model:** original race-prepared classic Rover Mini Cooper S, using the
+  mid-to-late-1990s body as inspiration. Compact square cabin, round lights,
+  rectangular grille, flared arches, lowered stance, front splitter and a
+  small rear wing. The existing green/white low-poly concept is the visual
+  starting point; refine proportions and separate the four wheels.
+- **Historical basis:** Rover reintroduced the Mini Cooper in 1990; the
+  official timeline records a limited-edition Cooper S in 1995 and Cooper S
+  Works in 1999. Do not present the fictional Redux GT as an official
+  period GT homologation.
+
+Default Redux livery: British Racing Green body, ivory-white roof and twin
+hood stripes, gold wheels and dark trim. Keep the compact silhouette
+recognizable in the chase camera.
+
+| Material/channel | HEX | Application |
+| --- | --- | --- |
+| Primary | `#165B33` | British Racing Green body and arches |
+| Secondary | `#F3EFE2` | Ivory roof and hood stripes |
+| Wheels/accent | `#E7BD37` | Gold rims and optional thin accent |
+| Trim | `#252525` | Splitter, wing, bumpers/trim |
+
+References: [BMW Group — Classic Mini timeline, 1959–2000](https://www.press.bmwgroup.com/united-kingdom/article/detail/T0330170EN_GB/classic-mini-timeline%3A-1959-2000);
+[BMW Group — Mini Cooper history and front-wheel-drive layout](https://www.press.bmwgroup.com/portugal/article/detail/T0358814PT/the-mini-cooper-the-synonym-for-driving-fun-for-over-60-years);
+[Michelin — handling and understeer](https://thetiredigest.michelin.com/performance-handling).
+
+#### Nissan Skyline GT-R LM R33 — High Acceleration
+
+- **Role:** strongest intended launch and short-to-medium-speed recovery.
+  Reward gear choice and exits from slower corners.
+- **Handling:** short effective gearing and strong acceleration in the
+  lower and middle speed range. Use a progressive throttle response, moderate
+  lateral grip and a controllable drift. The selected Le Mans GT-R LM is
+  rear-wheel drive, not the AWD road-going Skyline GT-R. Do not assume an
+  AWD handling model or claim that the existing engine supports drivetrain
+  simulation until investigated.
+- **Trade-off:** top speed below the McLaren, diminishing acceleration near
+  its speed ceiling, and average braking/cornering. Differentiate it from
+  the Viper's High Torque identity by favoring short-ratio launches and
+  low/mid-speed recovery, rather than broadly available pulling power.
+- **Model:** distinctive R33 nose and headlamps, broad rear quarters,
+  circular tail lamps, extended race bumper and GT wing. Use the 1995
+  NISMO GT-R LM competition car as the shape reference.
+
+Default Redux livery: red body, white secondary graphics/number plate and
+charcoal trim. This is an original Redux color scheme, not a claim about
+the historical NISMO livery.
+
+| Material/channel | HEX | Application |
+| --- | --- | --- |
+| Primary | `#C51C30` | Racing red body |
+| Secondary | `#F4F4F4` | White stripes and contrasting panels |
+| Trim | `#262626` | Dark splitter, wing and wheel finish |
+
+References: [Nissan Heritage — 1995 NISMO GT-R LM, specifications and imagery](https://www.nissan-global.com/EN/HERITAGE_COLLECTION/skyline_gt-r_1995.html);
+[Nissan Heritage — NISMO at Le Mans](https://www.nissan-global.com/EN/HERITAGE_COLLECTION/short_story/en_p41-01.html);
+[Nissan Heritage — GT-R LM road homologation car](https://www.nissan-global.com/EN/HERITAGE_COLLECTION/skyline_gt-r_1996.html).
+
+#### Lotus Elise GT1 — Late Braking
+
+- **Role:** gain time before and during corner entry through strong braking,
+  precise turn-in and stability while decelerating. Intended for players who
+  plan their braking points and driving lines.
+- **Handling:** strongest intended controllable deceleration, a short
+  stopping-distance target, progressive brake response and predictable
+  weight-transfer-inspired turn-in. Allow the player to brake later and
+  transition into a turn without excessive rear instability. Grip and
+  drift should remain useful but should not equal the Mini's grip specialty
+  or the BMW's sustained drift specialty.
+- **Trade-off:** moderate acceleration and top speed relative to the
+  specialist Skyline and McLaren. Late braking must still require timing;
+  excessive entry speed should cost the driver time rather than guarantee
+  an effortless corner.
+- **Model:** 1997 Elise GT1 race body, low closed cockpit, sculpted nose,
+  wide arches, side intakes and GT rear wing. Preserve the characteristic
+  compact mid-engined profile.
+
+Default Redux livery: bright yellow body, black lower sections and wing,
+white details and number plate.
+
+| Material/channel | HEX | Application |
+| --- | --- | --- |
+| Primary | `#F6D027` | Racing yellow body |
+| Secondary | `#222222` | Black contrasting panels and wing |
+| Detail | `#EEEEEE` | White accents/number plate |
+
+References: [FIA Historic Database — Lotus GT1 homologation form (1997)](https://historicdb.fia.com/sites/default/files/car_attachment/1601035801/homologation_form_number_6_group_g.pdf);
+[Racing Sports Cars — 1997 Elise GT1 chassis and race history](https://www.racingsportscars.com/chassis/archive/115-06.html);
+[Racing Sports Cars — 1997 yellow Elise GT1 reference](https://www.racingsportscars.com/chassis/archive/Elise-97__13%23.html).
+
+#### BMW M3 E36 GT2 — Controlled Drift
+
+- **Role:** advanced car for drivers who have mastered arcade drifting.
+  Reward smooth countersteer, sustained slip and transitions between
+  consecutive corners.
+- **Handling:** rear-wheel-drive-inspired behavior, predictable drift
+  initiation and a wider controllable slip-angle window. Maintain more
+  speed during a well-executed drift, allow smooth corner-to-corner
+  transitions and give the driver a meaningful countersteering response.
+  Excessive slip, poor throttle control or late recovery should still
+  scrub speed and risk a spin or time loss.
+- **Trade-off:** reduced grip-line advantage versus the Mini and less
+  forgiving behavior for inexperienced drivers. Moderate acceleration,
+  top speed and braking rather than another straight-line specialist.
+- **Model:** 1997 PTG-era E36 M3 GT2 competition silhouette, boxy two-door
+  body, kidney grille, rectangular headlamps, widened arches, racing
+  bumper and rear wing. BMW documents the PTG E36 M3's 1997–98 GT2
+  championship success.
+
+Default Redux livery: white body, light blue, dark blue and red accents in
+an original geometric racing layout. The palette evokes period motorsport
+colors; use original stripe placement and no copied team/sponsor graphics.
+
+| Material/channel | HEX | Application |
+| --- | --- | --- |
+| Primary | `#F4F4F4` | White body |
+| Secondary | `#3399DD` | Light blue graphics |
+| Accent | `#253887` | Dark blue graphics |
+| Accent | `#DC2539` | Red graphics |
+
+References: [BMW Group Classic — E36 M3 GT homologation model](https://www.bmwgroup-classic.com/en/models/bmw-classics/product-description-page.ad-463-8.bmw-m3-gt-coupe-e36.html);
+[BMW Group — PTG E36 GT2 competition and championship history](https://newsroom.bmwgroup.com/americas/bmw-of-north-america-and-the-petersen-automotive-museum-celebrate-50-years-of-the-3-series-in-a-new-exhibit);
+[PTG Racing — BMW M3 race program](https://www.ptgracinginc.com/bmw-m3.html).
+
+#### Asset direction and integration
+
+- Build original low-poly meshes in Blender with the visual vocabulary of
+  late-1990s arcade racers: clean silhouettes, economical geometry,
+  saturated colors, sharp highlights and restrained surface detail. Start
+  with solid material colors and refine the look in the real renderer.
+- Retain editable `.blend` sources and export interchange models such as
+  `.glb`; determine whether a separate native asset converter or renderer
+  import path is needed. Use documented asset ownership/provenance and do
+  not bundle ROM contents.
+- Separate body primary/secondary materials, additional accent masks,
+  glass, lamps, trim, decals/number plates, rims and tires. Keep four
+  independent wheel pivots, consistent units, coordinate system, scale
+  and origin. Match the axis and camera conventions used by GT Studio.
+  Define per-car collision bounds, wheelbase and track width.
+- Provide original selection thumbnails and showroom previews. Extend
+  GT Studio to cover finishes, paint channels, glass, rims, race number,
+  decals, five saved designs per car and versioned share codes. Preserve
+  legacy SRP1 imports and original GT presets. Turning custom colors off
+  must restore the new vehicle's own default livery.
+- First investigate where the pinned engine resolves the vehicle catalog,
+  geometry, physics, gear ratios, collision parameters, AI and selections.
+  A visual-only prototype with a legacy vehicle's physics may be used to
+  validate asset rendering, but it must be labeled as such and is not an
+  independently playable vehicle. Full delivery requires all four cars to
+  coexist with the stock roster and have distinct handling in simulation.
+- Evaluate whether a versioned vehicle manifest or optional custom-car pack
+  can safely describe geometry, materials, default paint, physics and
+  compatibility. Determine the feasible route from evidence in the current
+  engine rather than committing to unsupported ROM indices or parameters.
+  Keep the ROM requirement unchanged; no ROM data should be packaged.
+- Version vehicle and physics mappings across profiles, records, Grand Prix,
+  replay metadata and linked cabinets. Check content availability/revision
+  before a session; never silently map a missing car to an existing GT.
+  Keep old recordings readable and ensure deterministic synchronized
+  simulation. Review Archipelago unlock/check compatibility separately;
+  existing seeds and APWorld IDs must remain valid.
+
+#### Balance and acceptance
+
+The design intent is competitive parity across the course catalog, not
+identical lap times or authentic horsepower values. Start by measuring
+original vehicles and repeat comparable tests with both gearboxes on every
+available track and supported direction. Do not assign final numerical
+physics values before locating verified engine parameters.
+
+- Compare launch and rolling acceleration, sustained top speed, braking
+  distance from common entry speeds, corner entry/midpoint/exit speed,
+  drift angle and speed loss, grip recovery, collision recovery and
+  complete lap times. Use reproducible input scripts and human playtests.
+- Verify that the Mini can win through consistent cornering without learning
+  drift, the Skyline wins time in launch and recovery, the Lotus rewards
+  later braking, and the BMW rewards skilled sustained drifts. Ensure
+  no specialization is a universal advantage or an automatic handicap.
+- Verify selection, thumbnails, physics, wheels, cameras, collision and
+  paint in every mode: local Standard, Endurance, Time Lap, split screen,
+  Online/LAN, Replays, Ghost Battle and future Grand Prix. Test AI
+  participation where supported. Validate Archipelago separately without
+  changing legacy unlocks/checks.
+- Confirm saved garage designs, legacy paint codes, profiles, records and
+  replays survive adding the four cars. Validate mixed stock/custom grids
+  and multiplayer content/version mismatch handling; test on Windows and
+  physical Android devices, including four-seat performance.
+- Mark implementation and balance verified only after actual in-game
+  testing with the applicable local ROM and compatible engine revision.
 
 ### Racing, profiles and paint
 
