@@ -20,7 +20,8 @@ module.exports=async function compareHandling(page,file,suite='selection') {
         selection:[4,4,6,4,4,4],
         baseline:[4,6,5,7,4,6,5,7,4,6,5,7],
         impulse:[4,4,4,4,4],
-        grip:[4,4,4,4,4,4]
+        grip:[4,4,4,4,4,4],
+        recovery:Array(10).fill(4)
       };
       if(!Object.hasOwn(cases,suite))throw Error('Unknown handling suite');
       const order=cases[suite];
@@ -41,7 +42,7 @@ module.exports=async function compareHandling(page,file,suite='selection') {
           });
           if(!(await Promise.race([host.importROM(new Uint8Array(zip.slice(0))),limit])).ok)throw Error('ROM import failed');
           await Promise.race([host.writeFile('/save/qa.bin',makeBackup(null,{link:0,car:1})),limit]);
-          const points=[];let field=0,age=0,grid=0;
+          const points=[];let blockUntil=0;let field=0,age=0,grid=0;
           const capture=new Promise((resolve,reject)=>{
             host.onError=(_,why)=>reject(Error(why));
             host.present=packet=>{
@@ -87,6 +88,27 @@ module.exports=async function compareHandling(page,file,suite='selection') {
                 if(suite==='impulse'&&grid===20&&player>1){
                   const off=[0x181234,0x181278,0x181280,0x181498][player-2];
                   view.setFloat32(off,view.getFloat32(off)+(player===3 ? .03 : -.08));
+                }
+                if(suite==='recovery'){
+                  // Pairs: right, left, brake, right + brake, left wall.
+                  const scenario=Math.floor((player-1)/2);
+                  const hold=[18,18,18,22,30][scenario];
+                  const steering=scenario!==2&&grid>=12&&grid<hold;
+                  h[p+4]=steering?(scenario===1||scenario===4?98:158):128;
+                  if((scenario===2||scenario===3)&&grid>=18&&grid<46){
+                    h[p+5]=0;
+                    h[p+6]=255;
+                  }
+                  const prev=points[grid-1];
+                  const err=prev?Math.hypot(sample[0]-prev[0]-sample[13],sample[2]-prev[2]-sample[15]):0;
+                  // A contact can displace the chassis independently of velocity.
+                  // This heuristic is specific to the flat test straight.
+                  if(err>.04)blockUntil=grid+15;
+                  const side=sample[3]*sample[13]+sample[4]*sample[14]+sample[5]*sample[15];
+                  const apply=player%2===0&&grid>=12&&grid>=blockUntil&&Math.abs(side)>.002;
+                  sample.push(err,Number(apply));
+                  if(apply)for(let i=0;i<3;i++)
+                    view.setFloat32(0x181278+4*i,sample[13+i]-.05*side*sample[3+i]);
                 }
                 if(suite==='grip'&&grid>=12){
                   // Project velocity onto the local right axis. Keep the other

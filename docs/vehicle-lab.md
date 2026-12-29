@@ -93,3 +93,36 @@ left trial the absolute angle exceeds 10 degrees even without correction.
 Contact was not instrumented. The 10% right trial also exceeds 5 degrees
 later. Check stability during recovery, road contact, banking, collisions,
 low speeds and replay determinism before tuning a playable profile.
+
+## Recovery and wall contact
+
+Run the recovery suite in the same isolated harness. Pass its JSON result
+to node client/tools/report-recovery.js traces.json. Trials are paired
+stock Porsche then 5% lateral damping, without any GLB or vehicle swap.
+Fields 12–17 use steering 158 or 98 for the short turns. Braking lasts
+from 18 through 45. The combined case steers right through 21 and the
+wall case steers left through 29. Samples append horizontal displacement
+error and a flag indicating a velocity write.
+
+| Super Beginner | Peak slip proxy, stock / damped | Settled field, stock / damped |
+| --- | --- | --- |
+| Short right | 2.393° / 2.227° | 34 / 32 |
+| Short left | 2.399° / 2.250° | 34 / 33 |
+| Straight braking | 0.028° / 0.028° | All 71 samples identical |
+| Right with braking | 3.923° / 3.474° | 45 / 38 |
+
+Settled means remaining below 0.5° from that field through field 70,
+with at least five samples. The first ten-field steering attempt hit
+the left boundary, so both short turns were rerun with six fields.
+Neither shorter trial triggered the contact heuristic.
+
+A separate stock camera capture showed sparks at the left barrier at
+field 55 in the longer wall case. Horizontal displacement disagreed with
+the sampled X/Z velocity by over 0.04 units at field 49 stock and 46
+with damping. The experiment suspends correction for 15 fields starting
+at each such event. No further writes occurred through field 70 in either
+wall trial. Earlier contact is a trade-off: the same steering input causes
+more lateral travel. The pause cannot prevent contact or undo a changed
+approach. This is a flat-straight heuristic, not a verified collision flag.
+Do not enable it in the game without testing slopes, jumps, traffic and
+longer recovery windows.
