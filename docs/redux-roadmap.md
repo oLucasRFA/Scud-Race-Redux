@@ -46,6 +46,14 @@ Run `client/tools/test-ghost-trajectory-rom.js` as a Playwright helper with a fr
 
 ## Latest review
 
+**Linked GT Studio colors** (`890f805`, `ec116d5`, `f09f209`). Two local
+LAN clients running the ROM showed distinct green and pink Porsches with
+custom colors on. The same test showed the original yellow and white cars
+with the rule off and no paint messages. A simulated 2+2 Online grid
+covered all four GTs. Replay tests covered code validation and switching
+to a painted opponent in a guest recording with an injected test design.
+Cross-network play and physical Android performance still need verification.
+
 Audit 01 covers goal delivery after reconnect, team isolation, paint rollback,
 profile transfer and validation, backup folder errors and Android asset naming.
 A local Archipelago 0.6.8 server with two disposable slots confirmed automatic reconnection, queued check delivery and goal status after a forced drop. The original goal condition was simulated. The subsequent local ROM run above confirmed a real Trophy Hunt goal.
@@ -159,6 +167,12 @@ Mark features under development and keep all setup paths within Redux.
 - **Archipelago** reuses race setup controls with its own connection and unlocks. Separate progress by room, team and slot. Local and Grand Prix races must never generate checks. Archipelago races must leave local campaigns, points and records unchanged. Locks and unlocks must stay within their mode. Test switching modes under one profile and returning after disconnection.
 
 ### Online multiplayer
+
+**GT Studio.** Online and LAN hosts can switch [Allow custom colors](playing.md#online-and-lan-colors)
+off for a factory grid. When enabled, each driver shares only the selected
+GT's active paint code. New multiplayer recordings can preserve rival
+designs. Check long races, wheel motion and appearance at different
+distances on separate devices, including a mixed local and remote grid.
 
 **Connectivity update.** Online uses WebRTC with direct P2P by default. The
 invitation service still handles room discovery. Share the five-character code

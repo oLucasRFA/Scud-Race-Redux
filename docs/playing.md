@@ -9,6 +9,22 @@ the app, it loads that verified local copy and the current driver's saved
 cabinet data. Use **Change ROM** in the main menu to select a replacement.
 The credits can be skipped. Press Start during the arcade demonstration.
 
+### Online and LAN colors
+
+The host can change **Race settings → Allow custom colors** before starting.
+Changing the rule clears everyone's Ready status. **On (GT Studio)** is the
+default. Choose **Off (arcade)** for original colors on every cabinet. This
+leaves the saved garage intact. Use the same updated client on every device.
+
+P1 uses the active profile. Under **Local drivers**, extra online players can
+cycle **GT Studio** through unused profiles before marking themselves Ready.
+They start with the stock design. Each player can use a different design
+even if everyone selects the same GT.
+
+With custom colors on, a driver shares the selected GT's active paint code
+with the room. New linked replays can include those designs. Secret vehicles
+retain their arcade appearance. See the [GT Studio guide](paint-customization.md).
+
 ### Online with local drivers
 
 Open **Multi Player → Online**. Create a private room or join one and wait

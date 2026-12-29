@@ -1,5 +1,9 @@
 # GT Studio
 
+In Online and LAN rooms, the host controls [Allow custom colors](playing.md#online-and-lan-colors).
+Set your active design before joining. A host can switch the room to arcade
+colors without changing anyone's saved designs.
+
 Open **Main Menu → GT Studio** after importing your ROM. All four GT cars
 are available before your first race. Highlighting GT Studio starts preparing
 the showroom. A blue and orange ring appears if the selected car is still
