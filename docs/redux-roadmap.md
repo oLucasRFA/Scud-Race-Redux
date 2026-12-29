@@ -332,6 +332,9 @@ References: [BMW Group Classic — E36 M3 GT homologation model](https://www.bmw
 
 #### Asset direction and integration
 
+Use the [vehicle art guide](vehicle-art-guide.md) for proportions, shading,
+material separation and camera checks before submitting a new model.
+
 - Build original low-poly meshes in Blender with the visual vocabulary of
   late-1990s arcade racers: clean silhouettes, economical geometry,
   saturated colors, sharp highlights and restrained surface detail. Start
