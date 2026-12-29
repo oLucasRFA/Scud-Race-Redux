@@ -391,6 +391,15 @@ async function transport() {
   assert.deepEqual(linked.labels(identity).map(t=>[t.id,t.you]),[[2,true],[0,false]]);
   linked.toggle();
   assert.deepEqual(linked.labels(identity).map(t=>t.id),[2,0,3]);
+  // The box stays visible until its replacement is ready. Two boxes in
+  // the same draw must leave the intervening world triangles untouched.
+  const drawCalls=[],pass={draw:(count,instances,first)=>drawCalls.push([first,count])};
+  const draw={kind:'opaque',first:60,count:300};
+  assert.equal(linked.skipBoxes(pass,draw),false);
+  linked.replacements=[{box:-1},{box:66},{box:246}];
+  assert.equal(linked.skipBoxes(pass,draw),true);
+  assert.deepEqual(drawCalls,[[60,6],[162,84],[342,18]]);
+  assert.equal(linked.skipBoxes(pass,{...draw,kind:'depth'}),false);
   const behind=identity.slice();behind[15]=-1;
   assert.deepEqual(linked.labels(behind),[]);
   for (const name of ['Close','Far','Bumper','Cockpit','Recorded']) {

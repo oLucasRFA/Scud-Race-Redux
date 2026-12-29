@@ -579,8 +579,11 @@ async function launchRedux(options) {
     replace("module: r3d, entryPoint: 'fs'", "module: r3d, entryPoint: colorWrite ? 'fs' : 'fs_depth'");
     replace('uniform.set(vps.subarray(o + 24, o + 28), 16);', `if (v.full) this.replayCamera?.project(uniform,v.framedSky);
       uniform.set(vps.subarray(o + 24, o + 28), 16);`);
+    replace('const draws = [];', 'this.replayCamera?.prepareModels(this);\n    const draws = [];');
+    replace('pass.draw(d.count, 1, d.first, 0);',
+      'if (!this.replayCamera?.skipBoxes(pass,d)) pass.draw(d.count, 1, d.first, 0);');
     replace('      pass.end();\n      while (i < draws.length', `      this.ghost?.draw(pass,draws,priority,t);
-      this.replayCamera?.draw(this,pass,draws,priority,overX,overY,lay,cw,ch);
+      this.replayCamera?.draw(pass,draws,priority,overX,overY,lay,cw,ch);
       pass.end();
       while (i < draws.length`);
     // Background model growth can replace a buffer while the displayed

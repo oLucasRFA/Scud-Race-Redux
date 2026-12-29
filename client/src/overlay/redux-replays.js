@@ -204,6 +204,7 @@
       if (v.cached) {
         stop(v);
         cancelBuild(v);
+        v.camera.studio?.destroy();
         await disk.remove(v.hash);
         return shell.arcade.playReplay(v.ref);
       }
@@ -400,8 +401,14 @@
     });
   }
   function createViewer(record,ref,hash) {
-    return {record,ref,hash,field:0,head:-1,check:0,death:0,paused:false,
-      goal:null,held:false,request:0,target:record.fields-1,camera:new window.ScudReplayCamera(record.network)};
+    const camera=new window.ScudReplayCamera(record.network);
+    const v={record,ref,hash,field:0,head:-1,check:0,death:0,paused:false,
+      goal:null,held:false,request:0,target:record.fields-1,camera};
+    camera.paint=record.paint?window.ScudAPPaint.parsePaintCode(record.paint):null;
+    camera.redraw=()=>{
+      if(viewer===v && (v.paused || v.held) && shell.phase==='watch')v.host?.draw?.(1);
+    };
+    return v;
   }
   // Both full and partial hits can use the probed renderer immediately.
   // Only a partial hit needs a background cabinet.
@@ -506,7 +513,7 @@
     get watching() { return !!viewer; },
     get viewer() { return viewer; },
     signature,pause,seek,step,hold,watch,open,
-    close() { if (viewer) { stop(viewer); cancelBuild(viewer); } return write; },
+    close() { if (viewer) { stop(viewer); cancelBuild(viewer); viewer.camera.studio?.destroy(); } return write; },
     failed() { if (viewer) { cancelBuild(viewer); end('Replay interrupted'); } },
     death() { if (active && deaths.length<256) deaths.push(tape.fields); },
     flush() {

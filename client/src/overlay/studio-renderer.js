@@ -474,5 +474,88 @@
       expiry=setTimeout(clearCache,45000);
     },300);
   };
+  // A linked replay can start with an opponent outside the cabinet frustum.
+  // Use the imported ROM's showroom geometry in the race depth pass. The
+  // model owns its texture and palette: neither overwrites the track atlas.
+  window.ScudStudioRenderer.replay = (renderer,redraw) => {
+    const rom=window.ScudRedux.studioROM;
+    if(!rom)return null;
+    clearTimeout(warm); clearTimeout(expiry);
+    const job=acquire(rom), assets=new Map(), resources=[];
+    const {device}=renderer, q=device.queue;
+    const uniform=device.createBuffer({size:8*3*256,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+    resources.push(uniform);
+    function group(layout,items){
+      return device.createBindGroup({layout,entries:items.map((resource,binding)=>({binding,resource}))});
+    }
+    const uniformGroup=group(renderer.r3dLayout1,[{buffer:uniform,size:192}]);
+    function store(data){
+      const buffer=device.createBuffer({size:Math.max(4,data.byteLength),usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+      resources.push(buffer);
+      q.writeBuffer(buffer,0,data);
+      return {buffer};
+    }
+    function build(id,model,design){
+      const pose=model.poses[0];
+      const texture=device.createTexture({size:[2048,2048],format:'r16uint',
+        usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
+      resources.push(texture);
+      q.writeTexture({texture},model.texture,{bytesPerRow:4096},[2048,2048]);
+      const instances=store(design?garage.style(pose.instances,0,design,id):pose.instances);
+      const targets={frost:Number(design?.frost)||0};
+      for(const key of ['primary','secondary','glass'])
+        targets[key]=design?.[key]?paint.encodeTarget(0,design[key]):null;
+      const cpu=design && garage.tint(pose.cpu,id,true,targets,design.finish,pose.instances);
+      const scene=group(renderer.r3dLayout2,[store(pose.refs),store(model.statics),instances,
+        store(cpu||pose.cpu),store(pose.colours),instances]);
+      const tex=group(renderer.r3dLayout0,[texture.createView()]);
+      const track=window.ScudGhostTrack;
+      const origin=new Float32Array(pose.instances.buffer,pose.instances.byteOffset+80,12);
+      const inverse=track.transform(origin,[1,0,0,0,1,0,0,0,1,0,0,0],[],true);
+      const params=new Float32Array(3*64);
+      params.set(model.viewport.subarray(8,36));
+      params.set(model.viewport.subarray(36,52),32);
+      params[27]=0; params[28]=1; params[29]=-1; params[31]=1;
+      return (pass,world,driver,target)=>{
+        // Project the entire showroom pose (including CPU body panels) as
+        // one rigid object. Keep a separate dynamic offset for each driver.
+        const poseMatrix=track.transform([...target.slice(4,13),...target.slice(0,3)],inverse,[]);
+        const p=world.u;
+        for(let j=0;j<4;j++)for(let i=0;i<4;i++){
+          params[j*4+i]=p[i]*poseMatrix[3*j]+p[4+i]*poseMatrix[3*j+1]+
+            p[8+i]*poseMatrix[3*j+2]+(j===3?p[12+i]:0);
+        }
+        params.copyWithin(64,0,48); params[64+28]=-1000;
+        params.copyWithin(128,0,48); params[128+28]=-1;
+        const offset=driver*768;
+        q.writeBuffer(uniform,offset,params);
+        pass.setViewport(...world.view,0,1);
+        pass.setScissorRect(...world.scissor);
+        pass.setBindGroup(0,tex);
+        pass.setBindGroup(2,scene);
+        for(const [i,kind] of ['opaque','depth','trans'].entries()){
+          pass.setPipeline(renderer.pullPipelines[kind]);
+          pass.setBindGroup(1,uniformGroup,[offset+i*256]);
+          if(i===0)pass.draw(pose.opaque);
+          else pass.draw(pose.refs.length/2-pose.opaque,1,pose.opaque);
+        }
+      };
+    }
+    job.reports.add(redraw);
+    return {
+      get(id,design){
+        const model=job.models[id];
+        if(model?.count!==STEPS || !model.poses[0])return null;
+        const key=design?id+4:id;
+        if(!assets.has(key))assets.set(key,build(id,model,design));
+        return assets.get(key);
+      },
+      destroy(){
+        job.reports.delete(redraw);
+        for(const resource of resources)resource.destroy();
+        if(job===pending && !job.reports.size)clearCache();
+      }
+    };
+  };
   window.ScudStudioRenderer.clearCache = clearCache;
 })();

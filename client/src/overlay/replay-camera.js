@@ -49,13 +49,47 @@
       }
       return targets;
     }
-    draw(renderer,pass,draws,priority,overX,overY,lay,cw,ch) {
+    prepareModels(renderer) {
+      this.replacements=null;
+      if(!this.rescue || !renderer.gpuMode || this.failed)return;
+      try{
+        for(const {id,model,box} of this.rescue){
+          if(this.targets?.[id]?.length!==13)continue;
+          if(id===this.owner && !this.free && !this.following && !this.index)continue;
+          this.studio??=root.ScudStudioRenderer?.replay?.(renderer,this.redraw);
+          const render=this.studio?.get(model,id===this.owner?this.paint:null);
+          if(render)(this.replacements??=[]).push({id,box,render});
+        }
+        this.replacements?.sort((a,b)=>a.box-b.box);
+      }catch(error){
+        this.failed=true;
+        this.replacements=null;
+        console.warn('[Replay] Showroom model unavailable',error);
+      }
+    }
+    skipBoxes(pass,d) {
+      if(!this.replacements || d.kind!=='opaque')return false;
+      let first=d.first;
+      const end=first+d.count;
+      for(const {box} of this.replacements){
+        if(!(box>=first && box+96<=end))continue;
+        if(box>first)pass.draw(box-first,1,first);
+        first=box+96;
+      }
+      if(first===d.first)return false;
+      if(end>first)pass.draw(end-first,1,first);
+      return true;
+    }
+    draw(pass,draws,priority,overX,overY,lay,cw,ch) {
       if(!this.targets)return;
       let world;
       for(const d of draws){
         if(d.kind==='opaque' && d.v.full && !d.v.framedSky && (!world || d.count>world.count))world=d;
       }
       if(!world || world.v.priority!==priority)return;
+      if(this.replacements){
+        for(const {id,render} of this.replacements)render(pass,world,id,this.targets[id]);
+      }
       const tags=this.markers?this.labels(world.u,overX,overY):[];
       for(const tag of tags){
         tag.x=(lay.ox+tag.x*lay.viewW*lay.scale)/cw;
