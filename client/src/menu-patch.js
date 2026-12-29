@@ -540,11 +540,16 @@ async function launchRedux(options) {
     replace('this.members.length + this.pending.length + this.waiters.length >= SEATS + 4',
       'this.members.length + this.pending.length + this.waiters.length + this.reserved.filter(r=>r.until>Date.now()).length >= SEATS');
   } else if (file === 'room-ui.js') {
+    source=require('./redux-ice').toString()+'\n'+require('./redux-relay-ui').toString()+'\n'+source;
+    replace("const panel = $('roomPanel');","const panel = $('roomPanel'); setupRelay(room);");
+    replace("Paste a complete invitation link or room code.","Enter the five-character room code.");
+    replace("They found the room, but their network and yours could not establish a connection, even with relay support. They can try another network or turn off a VPN.",
+      "Room found. WebRTC could not connect. Try another network or check P2P / Relay in the Online lobby.");
     replace("initialFocus: $('copyRoom')", "initialFocus: $('copyCode')");
     replace("$('inviteLink').value = state.code ? url.href : '';",
       `const lan = window.ScudRedux?.lan?.active;
-      $('inviteLink').value = state.code ? (lan ? state.code : url.href) : '';
-      $('inviteLink').setAttribute('aria-label',lan ? 'Local room code' : 'Private invitation link');
+      $('inviteLink').value = state.code || '';
+      $('inviteLink').setAttribute('aria-label','Room code');
       if (lan) {
         $('roomVisibilityLabel').textContent = 'LOCAL NETWORK';
         $('inviteHint').textContent = 'Share the code with drivers on the same local network.';

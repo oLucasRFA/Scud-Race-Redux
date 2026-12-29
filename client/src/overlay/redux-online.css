@@ -196,3 +196,15 @@
   #lanRooms{padding:.5em}
   #menuDialog.mp-view #multiplayerEntry #lanRooms h3{font-size:15px}
 }
+
+#menuDialog #copyRoom,#menuDialog.local-network :is(#reduxRoute,#reduxRelay){display:none}
+#menuDialog #reduxRoute{display:block;color:#85e4ff;font-weight:700;margin-top:4px}
+#menuDialog #reduxRelay{margin-top:6px;min-height:30px;padding:6px 16px}
+#reduxRelaySettings{width:min(90vw,470px);max-height:88dvh;overflow:auto;box-sizing:border-box;background:linear-gradient(125deg,#103977,#04132a);color:white;border:1px solid #60bdff;border-top:5px solid orange;padding:22px;font:600 15px/1.4 Arial,sans-serif}
+#reduxRelaySettings::backdrop{background:#010b20bf}
+#reduxRelaySettings h2{margin:0;font-style:italic;text-transform:uppercase}
+#reduxRelaySettings label,#reduxRelaySettings output{display:block;margin:10px 0;color:#99e3ff}
+#reduxRelaySettings input{display:block;width:100%;box-sizing:border-box;background:#061633;color:white;border:1px solid #5789bf;padding:9px}
+#reduxRelaySettings form div{display:flex;gap:6px;flex-wrap:wrap}
+#reduxRelaySettings button{cursor:pointer;flex:auto;background:#164488;color:white;border:1px solid #69bcff;padding:10px;font-weight:800}
+#reduxRelaySettings button:is(:hover,:focus-visible,[type=submit]){background:linear-gradient(#ffe283,#ff8416);color:#081633}

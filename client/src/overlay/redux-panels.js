@@ -170,7 +170,7 @@
         byId('entryTitle').textContent=local?'Local Network':'Online lobby';
         byId('createRoomLabel').textContent=local?'Create LAN room':'Create private room';
         byId('createVisibilityHint').textContent=local?'Visible to nearby drivers. You approve each request.':'Invite friends, approve drivers and set the race rules.';
-        byId('joinCode').placeholder=local?'Room code':'Paste link or room code';
+        byId('joinCode').placeholder='Room code';
         if (board.hidden) return;
         const status=board.querySelector('span'), refresh=board.querySelector('button'), list=board.querySelector('div');
         list.replaceChildren();
