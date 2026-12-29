@@ -13,6 +13,11 @@
     constructor(network) {
       this.nodes=network?.nodes||1;
       this.owner=this.driver=network?.node??0;
+      if(network?.paints?.some(Boolean)){
+        root.ScudStudioRenderer?.preloadLinked?.();
+        const designs=network.paints.map(code=>code && root.ScudAPPaint.parsePaintCode(code));
+        this.rivals=new root.ScudLinkPaint.RivalView({nodes:this.nodes,owner:this.owner,designs});
+      }
       this.markers=true;
       this.index=0;
       this.free=false;
@@ -59,8 +64,10 @@
         for(const {id,model,box} of this.rescue){
           if(this.targets?.[id]?.length!==13)continue;
           if(id===this.owner && !this.free && !this.following && !this.index)continue;
-          this.studio??=root.ScudStudioRenderer?.replay?.(renderer,this.redraw);
-          const render=this.studio?.get(model,id===this.owner?this.paint:null);
+          const source=this.rivals||this;
+          source.studio??=root.ScudStudioRenderer?.replay?.(renderer,this.redraw);
+          const design=this.rivals?.session.designs[id];
+          const render=source.studio?.get(model,id===this.owner?this.paint:design?.id===model?design:null);
           if(render)(this.replacements??=[]).push({id,box,render});
         }
         this.replacements?.sort((a,b)=>a.box-b.box);
@@ -69,6 +76,10 @@
         this.replacements=null;
         console.warn('[Replay] Showroom model unavailable',error);
       }
+    }
+    destroy(){
+      this.studio?.destroy();
+      this.rivals?.destroy();
     }
     skipBoxes(pass,d) {
       if(!this.replacements || d.kind!=='opaque')return false;

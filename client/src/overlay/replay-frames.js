@@ -192,7 +192,7 @@
   // Linked opponents switch to a box at distance. Borrow the rigid body
   // and wheels of a closer instance of the same arcade model. Only work on
   // the display copy, never the running cabinet or the portable input tape.
-  function detail(h,u,vp,targets,types,bank,rescue=[]) {
+  function detail(h,u,vp,targets,types,bank,rescue=[],paints) {
     if(!targets || !u[29] || !u[32])return;
     if(bank.generation!==u[38]) {bank.clear();bank.generation=u[38];}
     const words=new Uint32Array(h.buffer,u[33],u[32]*20);
@@ -318,7 +318,9 @@
     }
     const changes=[],extra=[],paint=[];
     for(const {body,type,view,id,pose} of edits){
-      const model=bank.get(type*16+id)||bank.get(type);
+      // A painted rival needs its own GT Studio atlas even when culled.
+      // Borrowing a stock shell here would undo its design on a LOD change.
+      const model=paints?.[id]?null:bank.get(type*16+id)||bank.get(type);
       if(!model){
         if(targets[id].length>=13)rescue.push({id,model:[2,0,3,1][type-12],box:body<0?-1:first[body]});
         continue;
@@ -676,7 +678,7 @@
           r.pull.statics=null;
         }
         const rescue=[];
-        const enhanced=targets&&detail(h,u,vp,targets,types,this.details??=new Map(),rescue);
+        const enhanced=targets&&detail(h,u,vp,targets,types,this.details??=new Map(),rescue,network?.paints);
         this.rescue=rescue.length?rescue:undefined;
         this.geometry=scene(h,u,models,enhanced);
         this.linkViews=targets?vp:undefined;

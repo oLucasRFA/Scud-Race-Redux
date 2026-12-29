@@ -82,6 +82,11 @@
     if (r.mode==='link') {
       const c=r.network;
       verify(c && integer(c.nodes,2,8) && integer(c.node,0,c.nodes-1) && integer(c.delay,0,255));
+      if(c.paints!==undefined){
+        verify(r.rules?.customPaint===1 && Array.isArray(c.paints) && c.paints.length===c.nodes);
+        verify(c.paints.every((code,id)=>code===null || (id!==c.node && typeof code==='string' &&
+          code.length<=paint().codeLimit && !!paint().parsePaintCode(code))));
+      }
       verify([c.async,c.predict,c.smooth].every(v=>integer(v,0,1)));
       verify(typeof c.blocks==='string' && c.blocks.length>0 && c.blocks.length%4===0);
       verify(integer(c.size,1,32*1024*1024));

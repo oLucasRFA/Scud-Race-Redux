@@ -104,7 +104,7 @@ async function finishAndIsolation() {
   // A compatible file must still stop playback if the cabinet drifts.
   const replayShell={phase:'library',loading(){},dismissLoader(){},checkVisibility(){},
     arcade:{startReplay(){},finishWarmup(){}}};
-  const replayContext={...globals,ScudReplayCamera:class {},ScudRedux:replayShell,ScudReplayStorage:{read:()=>saved[0]}};
+  const replayContext={...globals,ScudReplayCamera:class {destroy(){}},ScudRedux:replayShell,ScudReplayStorage:{read:()=>saved[0]}};
   const warnings=[];
   vm.runInNewContext(source,{window:replayContext,DataView,Uint8Array,clearTimeout,
     console:{warn:(...args)=>warnings.push(args[0])}});
@@ -121,11 +121,14 @@ async function finishAndIsolation() {
   globals.ScudReduxRace=race;
   globals.ScudReduxProfiles.list=()=>[{id:'p',name:'Pilot'}];
   shell.phase='split';
-  for(const [nodes,node] of [[2,0],[8,3]]){
+  for(const [nodes,node,enabled] of [[2,0,false],[2,0,true],[8,3,true]]){
     let buffer;
-    const first={studio:true,split:true,renderer:{},worker:{postMessage:m=>{buffer=m.buffer;}}};
+    const codes=Array(nodes).fill(null),rival=(node+1)%nodes;
+    const first={studio:true,split:true,renderer:{},link:{liveries:{enabled,codes}},
+      worker:{postMessage:m=>{buffer=m.buffer;}}};
     shell.replays.beginSplit(first,{DAYTO_CENTRAL_NODES:String(nodes),DAYTO_CENTRAL_NODE:String(node),
-      DAYTO_CENTRAL_DELAY:'2',DAYTO_CENTRAL_ASYNC:'0'},{profile:'p',paint:false,ram:b},node+1);
+      DAYTO_CENTRAL_DELAY:'2',DAYTO_CENTRAL_ASYNC:'0'},{profile:'p',paint:enabled,ram:b},node+1);
+    codes[rival]='SRP1-2-00FF00-112244-N25';
     Atomics.store(new Int32Array(buffer),0,8);
     for(const phase of [5,17,19,21,26]){
       h[b+0x104004]=phase;
@@ -135,6 +138,14 @@ async function finishAndIsolation() {
     const {record:r}=await format.unpack(saved.at(-1));
     assert.equal(r.network.node,node);
     assert.equal(r.network.nodes,nodes);
+    assert.deepEqual(r.network.paints,enabled?codes:undefined);
+    const colored={...r,network:{...r.network,paints:codes}};
+    if(!enabled)await assert.rejects(format.unpack(await format.pack(colored)));
+    codes[node]=codes[rival];
+    await assert.rejects(format.unpack(await format.pack(colored)));
+    codes[node]=null;
+    codes[rival]='unsupported';
+    await assert.rejects(format.unpack(await format.pack(colored)));
     assert.equal(r.fields,5);
     assert.equal(r.driver,'Pilot');
     assert.equal(r.result,'timeout');
@@ -194,7 +205,7 @@ async function progressivePlayback(saved) {
   const shell={loading(){},dismissLoader(){},checkVisibility(){},studioROM:{arrayBuffer(){}},
     arcade:{studioRenderer(){},cachedReplay:()=>({renderer:{},fieldMs:17,draw(){}}),
       replaySetup:()=>({}),finishWarmup(){}}};
-  const window={ScudRedux:shell,ScudReplayStorage:{read:()=>''},ScudReplayCamera:class {},
+  const window={ScudRedux:shell,ScudReplayStorage:{read:()=>''},ScudReplayCamera:class {destroy(){}},
     ScudReplayFormat:{Tape:class {},unpack:()=>({record,next(){}})},ScudReplayFrames:Frames,
     ScudReplayCache:{Models:class {observe(){}},load:()=>saved?{end:record.start+saved,ms:17}:null}};
   const source=await fs.readFile(path.join(__dirname,'../src/overlay/redux-replays.js'),'utf8');
@@ -241,7 +252,7 @@ async function playbackCadence() {
         const host={renderer:{},draw(){},setPaused(){}};
         const shell={loading(){},dismissLoader(){},checkVisibility(){},
           arcade:{studioRenderer(){},cachedReplay:()=>host,finishWarmup(){}}};
-        const window={ScudRedux:shell,ScudReplayStorage:{read:()=>''},ScudReplayCamera:class {},
+        const window={ScudRedux:shell,ScudReplayStorage:{read:()=>''},ScudReplayCamera:class {destroy(){}},
           ScudReplayFormat:{Tape:class {},unpack:()=>({record})},ScudReplayFrames:Frames,
           ScudReplayCache:{load:()=>({end:record.fields,ms:fieldMs})}};
         require('node:vm').runInNewContext(source,{window,console,performance:{now:()=>now},

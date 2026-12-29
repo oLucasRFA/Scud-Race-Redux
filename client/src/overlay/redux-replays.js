@@ -204,7 +204,7 @@
       if (v.cached) {
         stop(v);
         cancelBuild(v);
-        v.camera.studio?.destroy();
+        v.camera.destroy();
         await disk.remove(v.hash);
         return shell.arcade.playReplay(v.ref);
       }
@@ -408,6 +408,7 @@
     camera.redraw=()=>{
       if(viewer===v && (v.paused || v.held) && shell.phase==='watch')v.host?.draw?.(1);
     };
+    if(camera.rivals)camera.rivals.redraw=camera.redraw;
     return v;
   }
   // Both full and partial hits can use the probed renderer immediately.
@@ -501,6 +502,7 @@
         if (!session || (host.studio&&!host.recordSplit)) return;
         const opt=k=>Number(env['DAYTO_CENTRAL_'+k]??1);
         network={nodes:opt('NODES'),node:opt('NODE'),delay:opt('DELAY'),async:opt('ASYNC'),predict:opt('PREDICT'),smooth:opt('SMOOTH')};
+        if(host.link?.liveries?.enabled && session.customPaint)network.paints=host.link.liveries.codes;
         try { linkBuffer=new SharedArrayBuffer(format.LINK_LIMIT+4); }
         catch {
           stopped=true;
@@ -513,7 +515,7 @@
     get watching() { return !!viewer; },
     get viewer() { return viewer; },
     signature,pause,seek,step,hold,watch,open,
-    close() { if (viewer) { stop(viewer); cancelBuild(viewer); viewer.camera.studio?.destroy(); } return write; },
+    close() { if (viewer) { stop(viewer); cancelBuild(viewer); viewer.camera.destroy(); } return write; },
     failed() { if (viewer) { cancelBuild(viewer); end('Replay interrupted'); } },
     death() { if (active && deaths.length<256) deaths.push(tape.fields); },
     flush() {
