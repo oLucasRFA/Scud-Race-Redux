@@ -332,6 +332,10 @@ References: [BMW Group Classic — E36 M3 GT homologation model](https://www.bmw
 
 #### Asset direction and integration
 
+[Vehicle Lab](vehicle-lab.md) now provides offline GLB inspection and a
+repeatable handling experiment. The test fixture is separate from the game.
+The Mini still needs its final mesh and independently verified handling.
+
 Use the [vehicle art guide](vehicle-art-guide.md) for proportions, shading,
 material separation and camera checks before submitting a new model.
 
