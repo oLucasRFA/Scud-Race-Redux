@@ -436,7 +436,7 @@
           throw Error('Cache incomplete or too large');
         if (this.failed) return;
         const entry={hash,engine:window.ScudReplayFormat?.ENGINE,size,models,pcm,secret,length:sound.length,chunks:this.chunks,
-          start:this.start,fields:record.fields,tile:this.tile,ms:this.ms,driverViews:record.network?5:0};
+          start:this.start,fields:record.fields,tile:this.tile,ms:this.ms,driverViews:record.network?6:0};
         publish(entry);
         await persist(entry,fileBytes).catch(e=>console.warn('[Replay cache] Session only',e));
       } catch (error) { await this.fail(error); }
@@ -464,7 +464,9 @@
     await ready;
     const entry=entries.get(hash)||await fromDisk(hash);
     if (!entry) return null;
-    if(record.network&&entry.driverViews!==5)return null;
+    // Older guest indexes can point P1 at the recording cabinet.
+    if(record.network && entry.driverViews!==6 &&
+       !(entry.driverViews===5 && record.network.node===0))return null;
     const {start,fields,end=fields,tile,chunks,models,pcm,length,secret}=entry;
     if (start!==record.start || fields!==record.fields ||
         tile!==renderer.gpuTilegen || chunks.length!==Math.ceil((end-start)/BATCH)) throw Error('Incompatible cache');

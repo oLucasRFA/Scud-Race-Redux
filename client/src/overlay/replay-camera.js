@@ -26,15 +26,18 @@
       this.free=false;
       this.reset();
     }
-    static drivers(h,ram,nodes,types) {
+    static drivers(h,ram,nodes,types,owner) {
       if(!ram || !nodes || !root.ScudGhostTrack)return;
       const view=new DataView(h.buffer,ram),camera=root.ScudGhostTrack.camera(view);
       const targets=[];
-      // The local car is always first in RAM. Offset +4 identifies the
-      // link node even when the cabinet swaps its slot with node zero.
+      // Slot zero always belongs to the recording cabinet. Some guest
+      // recordings keep local slot IDs at +4 instead of link node IDs.
+      // Swap once, before assigning poses, model types and marker IDs.
+      const local=view.getUint8(0x181204);
       for(let i=0;i<nodes;i++){
-        const base=0x181200+i*0x300,id=view.getUint8(base+4);
-        if(id>=nodes)continue;
+        const base=0x181200+i*0x300,slot=view.getUint8(base+4);
+        if(slot>=nodes)continue;
+        const id=owner==null?slot:slot===local?owner:slot===owner?local:slot;
         if(types)types[id]=view.getUint8(base+5);
         const pose=Array.from({length:12},(_,j)=>view.getFloat32(base+(j<9?0x50+j*4:0x1c+(j-9)*4)));
         const m=root.ScudGhostTrack.transform(camera,pose,[]);

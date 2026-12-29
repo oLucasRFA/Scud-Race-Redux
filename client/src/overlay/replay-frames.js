@@ -641,7 +641,7 @@
       Object.assign(r.pull,{generation:-1,statics:null,uploaded:0,group:null});
       this.generations.clear();
     }
-    capture(n,h,packet,phase,car,start,models,ram,nodes) {
+    capture(n,h,packet,phase,car,start,models,ram,network) {
       const u=new Uint32Array(h.buffer,packet,WORDS), r=this.host.renderer;
       this.sound.capture(h,n>=start,this.live,models?.previous);
       if (n===start && models) {
@@ -668,7 +668,7 @@
       const first=this.streaming?n===start:this.at===undefined;
       const vp=new Float32Array(h.buffer,u[4],u[3]*56).slice();
       const types=[];
-      const targets=nodes?window.ScudReplayCamera.drivers(h,ram,nodes,types):undefined;
+      const targets=network?window.ScudReplayCamera.drivers(h,ram,network.nodes,types,network.node):undefined;
       if (u[24]) {
         if (!this.streaming && !this.live && u[29] && r.pull.generation!==u[38] && !first) {
           this.rememberModels();

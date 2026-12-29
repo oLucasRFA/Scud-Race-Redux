@@ -374,6 +374,31 @@ async function transport() {
     view.setFloat32(base+0x1c,10+id);
     view.setFloat32(base+0x50+6*4,1);
   }
+  // Guest replays can leave the local chassis labelled zero in RAM.
+  // Test every seat with local IDs and with already swapped node IDs.
+  for(const nodes of [2,3,4,8])for(let owner=0;owner<nodes;owner++){
+    for(const swapped of [false,true]){
+      const mem=new Uint8Array(heap.length),v=new DataView(mem.buffer,ram);
+      for(const i of [0,4,8])v.setFloat32(0x104900+i*4,1);
+      for(let slot=0;slot<nodes;slot++){
+        const base=0x181200+slot*0x300;
+        const node=slot===0?owner:slot===owner?0:slot;
+        v.setUint8(base+4,swapped?node:slot);
+        v.setUint8(base+5,slot===0?5:13);
+        v.setFloat32(base+0x1c,100+node);
+      }
+      const c=new ScudReplayCamera({node:owner,nodes}),types=[];
+      c.targets=ScudReplayCamera.drivers(mem,ram,nodes,types,owner);
+      assert.equal(types[owner],5);
+      for(let i=1;i<=nodes;i++){
+        c.follow();
+        const id=(owner+i)%nodes;
+        assert.equal(c.targets[c.driver][0],100+id);
+        assert.equal(types[id],id===owner?5:13);
+        assert.equal(c.following,id!==owner);
+      }
+    }
+  }
   const linked=new ScudReplayCamera({node:2,nodes:4});
   linked.targets=ScudReplayCamera.drivers(heap,ram,4);
   assert.deepEqual(linked.targets.map(t=>t[0]),[10,11,12,13]);

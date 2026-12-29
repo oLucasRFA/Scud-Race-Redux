@@ -80,7 +80,7 @@
     if (models && !live?.writer?.failed && (active || rolling!=null)) {
       try {
         live??=new window.ScudReplayFrames(host,true);
-        live.capture(n,h,packet,phase,active?.car,active?.start??rolling,models,b,network?.nodes);
+        live.capture(n,h,packet,phase,active?.car,active?.start??rolling,models,b,network);
       } catch (error) { cacheFailure(error); }
     }
     if (!active) return;
@@ -351,7 +351,7 @@
           if (!(++n%60)) guard();
           input(v,n,h,host.inputPtr,ram);
           models.observe(host,h,packet);
-          cache.capture(n,h,packet,phaseOf(h,ram),r.car,r.start,models,ram,r.network?.nodes);
+          cache.capture(n,h,packet,phaseOf(h,ram),r.car,r.start,models,ram,r.network);
           if (n>=r.start && u[24] && u[29]) {
             cache.uploadModels(h,u);
             Atomics.store(host.ctl,CTL.staticUploaded,u[36]);
@@ -382,7 +382,7 @@
     if (host.renderer && packet!=null) {
       host.renderer.replayCamera=v.camera;
       v.cache??=new window.ScudReplayFrames(host);
-      v.cache.capture(n,h,packet,phaseOf(h,b),r.car,r.start,models,b,r.network?.nodes);
+      v.cache.capture(n,h,packet,phaseOf(h,b),r.car,r.start,models,b,r.network);
     }
     v.field=n+1;
     if (n!==v.target) {
