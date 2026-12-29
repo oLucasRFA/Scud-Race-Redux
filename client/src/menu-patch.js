@@ -614,6 +614,7 @@ async function launchRedux(options) {
     replace('pass.draw(d.count, 1, d.first, 0);',
       'if (!this.replayCamera?.skipBoxes(pass,d)) pass.draw(d.count, 1, d.first, 0);');
     replace('      pass.end();\n      while (i < draws.length', `      this.ghost?.draw(pass,draws,priority,t);
+      if(this.gpuMode)(this.linkPaint?.view || this.replayCamera?.rivals)?.draw(pass,draws,priority);
       this.replayCamera?.draw(pass,draws,priority,overX,overY,lay,cw,ch);
       pass.end();
       while (i < draws.length`);
@@ -667,7 +668,9 @@ async function launchRedux(options) {
       this.ensurePull('cpu', painted.byteLength);
       queue.writeBuffer(P.cpu, 0, painted);
     } else put('cpu', u32[2], u32[1] * VERTEX_BYTES);
-    (this.splitGarage || window.ScudAP?.garage)?.styleInstances?.(heap, u32, queue, P.instances);`);
+    (this.splitGarage || window.ScudAP?.garage)?.styleInstances?.(heap, u32, queue, P.instances);
+    if(heap.replay)this.replayCamera?.rivals?.upload(this,heap,u32);
+    else this.linkPaint?.upload(this,heap,u32);`);
   }
   return source;
 }

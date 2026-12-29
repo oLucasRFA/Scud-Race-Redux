@@ -161,6 +161,12 @@ function testCar(instances, car, selection, race) {
   checkCards([]);
   choose('secondary','#FF2277');
   checkCards([[slot + 1,0xFF2277]]);
+  const savedCode=studio.currentCode();
+  studio.linkedPaint=false;
+  assert.equal(cardPaint(uniforms,36),false);
+  assert.equal(draw(),undefined);
+  assert.equal(studio.currentCode(),savedCode);
+  delete studio.linkedPaint;
   g.ScudReduxRace={paintEnabled:()=>false};
   assert.equal(cardPaint(uniforms,36),false);
   delete g.ScudReduxRace;

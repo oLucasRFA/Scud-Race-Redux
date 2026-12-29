@@ -23,7 +23,7 @@
     "test:themes": "node tools/test-themes.js",
     "test:ui-performance": "node tools/test-ui-performance.js && node tools/test-benchmark.js && node tools/test-obs.js",
     "test:hud": "node tools/test-hud.js",
-    "test:paint": "node tools/test-paint.js",
+    "test:paint": "node tools/test-paint.js && node tools/test-link-paint.js",
     "postinstall": "install-electron --no",
     "test:profiles": "node tools/test-redux-profiles.js && node tools/test-storage-manager.js",
     "test:replays": "node tools/test-replays.js && node tools/test-ghost.js",

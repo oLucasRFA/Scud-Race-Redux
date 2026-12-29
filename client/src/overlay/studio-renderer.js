@@ -474,6 +474,19 @@
       expiry=setTimeout(clearCache,45000);
     },300);
   };
+  // Prepare one shared ROM capture while the linked cabinets boot. Starting
+  // a new worker on the grid would stall the first visible racing frames.
+  window.ScudStudioRenderer.preloadLinked=()=>{
+    const rom=window.ScudRedux.studioROM;
+    if(!rom)return;
+    clearTimeout(warm);clearTimeout(expiry);
+    const job=acquire(rom);
+    // If everyone stays stock there is no rival renderer to release the
+    // warm cache. Active renderers take ownership and cancel this timeout.
+    expiry=setTimeout(()=>{
+      if(pending===job&&!job.reports.size)clearCache();
+    },45000);
+  };
   // A linked replay can start with an opponent outside the cabinet frustum.
   // Use the imported ROM's showroom geometry in the race depth pass. The
   // model owns its texture and palette: neither overwrites the track atlas.
@@ -481,7 +494,7 @@
     const rom=window.ScudRedux.studioROM;
     if(!rom)return null;
     clearTimeout(warm); clearTimeout(expiry);
-    const job=acquire(rom), assets=new Map(), resources=[];
+    const job=acquire(rom), assets=new Map(), shared=[], resources=[];
     const {device}=renderer, q=device.queue;
     const uniform=device.createBuffer({size:8*3*256,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
     resources.push(uniform);
@@ -495,20 +508,26 @@
       q.writeBuffer(buffer,0,data);
       return {buffer};
     }
-    function build(id,model,design){
+    function baseModel(model){
       const pose=model.poses[0];
       const texture=device.createTexture({size:[2048,2048],format:'r16uint',
         usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
       resources.push(texture);
       q.writeTexture({texture},model.texture,{bytesPerRow:4096},[2048,2048]);
+      return {tex:group(renderer.r3dLayout0,[texture.createView()]),refs:store(pose.refs),
+        statics:store(model.statics),colours:store(pose.colours)};
+    }
+    function build(id,model,design){
+      const pose=model.poses[0];
+      // Duplicate GTs share their atlas and geometry on this device, but
+      // never their driver-specific paint, number or wheel overrides.
+      const {tex,refs,statics,colours}=shared[id]??=baseModel(model);
       const instances=store(design?garage.style(pose.instances,0,design,id):pose.instances);
       const targets={frost:Number(design?.frost)||0};
       for(const key of ['primary','secondary','glass'])
         targets[key]=design?.[key]?paint.encodeTarget(0,design[key]):null;
       const cpu=design && garage.tint(pose.cpu,id,true,targets,design.finish,pose.instances);
-      const scene=group(renderer.r3dLayout2,[store(pose.refs),store(model.statics),instances,
-        store(cpu||pose.cpu),store(pose.colours),instances]);
-      const tex=group(renderer.r3dLayout0,[texture.createView()]);
+      const scene=group(renderer.r3dLayout2,[refs,statics,instances,store(cpu||pose.cpu),colours,instances]);
       const track=window.ScudGhostTrack;
       const origin=new Float32Array(pose.instances.buffer,pose.instances.byteOffset+80,12);
       const inverse=track.transform(origin,[1,0,0,0,1,0,0,0,1,0,0,0],[],true);
@@ -546,7 +565,7 @@
       get(id,design){
         const model=job.models[id];
         if(model?.count!==STEPS || !model.poses[0])return null;
-        const key=design?id+4:id;
+        const key=design||id;
         if(!assets.has(key))assets.set(key,build(id,model,design));
         return assets.get(key);
       },
