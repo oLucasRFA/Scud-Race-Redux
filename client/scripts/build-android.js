@@ -81,7 +81,7 @@ function main() {
   if (!worker.source.includes(NEEDLE)) fail('engine-worker.js no longer has the expected RAM probe point.');
   writePatched('engine-worker.js', patchEngineWorker, 'shared RAM probe');
 
-  for (const name of ['main.js', 'nvram.js', 'input.js', 'webgpu-renderer.js', 'room.js', 'audio.js', 'audio-worklet.js']) {
+  for (const name of ['main.js', 'nvram.js', 'input.js', 'webgpu-renderer.js', 'central-link-net.js', 'room.js', 'audio.js', 'audio-worklet.js']) {
     writePatched(name, source => patch(name, source), 'desktop integration patch', name !== 'main.js');
   }
   for (const name of ['d1/controller-tilt.js', 'd1/touch-tilt.js', 'room-ui.js', 'ffb-helper.js']) {

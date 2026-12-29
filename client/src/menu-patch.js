@@ -550,6 +550,15 @@ async function launchRedux(options) {
         $('inviteHint').textContent = 'Share the code with drivers on the same local network.';
       }`);
   } else if (file === 'central-link-net.js') {
+    source=require('./redux-ice').toString()+'\n'+source;
+    replace("import {turnClient, maintainIceConfiguration} from './turn-client.js';", '');
+    for(let i=0;i<2;i++){
+      replace('await turnClient.configuration()', 'reduxIce(this)');
+      replace('maintainIceConfiguration(this.peer, ice)', 'ice.stop');
+    }
+    replace('this.attach(c); this.watchOpening', 'ice.observe(c); this.attach(c); this.watchOpening');
+    replace('this.hostConn = c; this.attach(c);','this.hostConn = c; ice.observe(c); this.attach(c);');
+    replace(source.split("\n").find(line=>line.includes("if (why === 'ice' || why === 'negotiation-failed') return")), "if (why === 'ice' || why === 'negotiation-failed') return 'Room found, but WebRTC could not connect. Try a different network or configure a TURN relay on the Online screen.';");
     source=require('./lan-link').toString()+'\n'+source;
     replace('async host(reuse) {', `async host(reuse) {
     if(window.ScudRedux?.lan?.active) return connectLan(this,reuse||code(),true);`);
