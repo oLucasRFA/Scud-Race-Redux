@@ -48,3 +48,48 @@ at 0x181205. A selection override is not a physics profile. The next test
 should isolate steering, acceleration and braking on separate runs, monitor
 heading and lateral velocity, and exclude collisions. No independent grip
 parameter, fifth engine slot or custom collision shape is confirmed.
+
+## Isolated inputs and lateral damping
+
+Use the same disposable harness with a third argument to test-handling-rom.js.
+The default remains the selection test. Additional suites return 71 samples
+per trial, each containing XYZ, nine basis components, then big-endian
+floats at 0x181234, 0x181278, 0x18127c, 0x181280, 0x181498 and 0x1814b0.
+
+- **baseline** runs Porsche, Ferrari, Viper, McLaren in each group. First
+  full throttle, then braking alone at fields 12–39, then steering alone
+  at 12–29. Speed is distance per simulation field. The rolling start
+  cannot measure acceleration from rest or top speed.
+- **impulse** runs a Porsche control and four one-field changes at field 20.
+  Adding 0.03 at 0x181278 changed world X by +0.916 at field 54. Subtracting
+  0.08 at 0x181280 changed world Z by -2.471. The same subtraction at
+  0x181234 or 0x181498 produced no measured X/Z difference at fields 21,
+  30 or 54. The vertical component has not been independently verified.
+- **grip** subtracts a fraction of the velocity projected onto the local
+  right axis from field 12 onwards, above a 0.002 deadband. Use
+  node client/tools/report-grip.js traces.json on the JSON return value.
+  This is an experimental velocity correction on the Porsche, not a tire
+  coefficient or a native fifth vehicle. It must stay outside live sessions.
+
+| GT | Step at 12 | Full throttle at 40 | Braking at 40 |
+| --- | ---: | ---: | ---: |
+| Porsche | 1.38984 | 1.40677 | 1.15047 |
+| Ferrari | 1.39058 | 1.40853 | 1.17209 |
+| Viper | 1.39189 | 1.41291 | 1.13377 |
+| McLaren | 1.38796 | 1.40734 | 1.12368 |
+
+| Steering | Correction per field | Peak absolute slip proxy | X travel | Step at 40 |
+| --- | ---: | ---: | ---: | ---: |
+| 158 | 0% | 5.245° | 4.514 | 1.40623 |
+| 158 | 2% | 4.811° | 4.788 | 1.40414 |
+| 158 | 5% | 4.224° | 5.141 | 1.40223 |
+| 158 | 10% | 3.539° | 5.634 | 1.40064 |
+| 98 | 0% | 5.233° | -4.574 | 1.40618 |
+| 98 | 5% | 4.214° | -5.224 | 1.40220 |
+
+The slip proxy is the angle between displacement and chassis forward in
+the local lateral/forward plane. Compare fields 12–40 only. Later in the
+left trial the absolute angle exceeds 10 degrees even without correction.
+Contact was not instrumented. The 10% right trial also exceeds 5 degrees
+later. Check stability during recovery, road contact, banking, collisions,
+low speeds and replay determinism before tuning a playable profile.
