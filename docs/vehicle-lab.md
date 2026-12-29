@@ -126,3 +126,69 @@ more lateral travel. The pause cannot prevent contact or undo a changed
 approach. This is a flat-straight heuristic, not a verified collision flag.
 Do not enable it in the game without testing slopes, jumps, traffic and
 longer recovery windows.
+
+## Longitudinal and terrain tests
+
+Use the suite name as the third argument of test-handling-rom.js. Run
+`node client/tools/report-dynamics.js SUITE traces.json` on each returned
+JSON array. All trials start with the Porsche and automatic transmission.
+These are local experiments only. No Mini asset or live gameplay hook is needed.
+
+### longitudinal
+
+Eight straight runs start with the same field-12 pose. Input changes last
+from field 12 through 63. Step is the magnitude of position change in
+simulation units. A forward velocity increment of 0.0005 per field moved
+step 64 from 1.42133 to 1.44554. Clamping the forward component to 1.40
+yielded 1.40072 at field 64 and 1.40484 after release at 70. This transient
+clamp does not establish a native maximum speed. Under braking, an extra
+decrement of 0.002 moved step 64 from 0.95431 to 0.85889. These interventions
+do not identify engine torque, tire friction or a brake force constant.
+Trials 6–8 probe automatic shift thresholds under continuous throttle.
+
+### terrain and guarded
+
+Each run samples 1,600 consecutive race fields at full throttle with centered
+steering and normal traffic. The terrain suite pairs stock and 5% damping
+on Super Beginner and Expert. The initial Expert correction ran on 29 fields
+with absolute chassis right-axis Y above 0.08. Lateral correction in the
+vehicle frame can change world vertical speed on a bank.
+
+The guarded suite inhibits edits at speed <= 0.3 or absolute right-axis Y
+or absolute vertical velocity >= 0.08. Both suites pause for 15 fields on
+3D displacement error above 0.04. The reporter checks finite samples,
+edit eligibility and pauses. Excluded counts below cover only the speed
+and orientation gates, with overlapping reasons counted once.
+
+| Course | Height range | Excluded fields | Damped fields |
+| --- | ---: | ---: | ---: |
+| Super Beginner | 0.00 | 0 | 695 |
+| Expert | 39.93 | 455 | 231 |
+| Beginner Day | 35.25 | 1024 | 83 |
+| Beginner Night | 13.57 | 438 | 229 |
+| Medium | 11.01 | 226 | 40 |
+
+Do not infer faster laps from these runs. Centered steering can lead to
+wall contact and different paths. Discontinuities do not distinguish
+traffic collisions, jumps or wall contact. The gates need a wheel-contact
+signal and directed tests before any production use.
+
+### shifts
+
+Four Super Beginner trials brake from fields 12 through 46, then accelerate.
+Two independent runs matched all 940 common samples. The second run also
+tracked the gear byte at 0x18133F. The reporter checks transitions through
+field 180 against the pinned build, before later path divergence.
+
+| Single write at field 12 | Fourth to third | Third to fourth |
+| --- | ---: | ---: |
+| Stock | 39 | — |
+| 0x105240 = 0.98 | — | — |
+| 0x10521C = 1.21 | 39 | 153 |
+| 0x105240 = 1.28 | 26 | — |
+
+The original floats are approximately 1.17787 and 1.27286 respectively.
+The gear change at 153 coincides with the RPM candidate at 0x181344
+dropping to 5,141. Evidence supports automatic shift thresholds for this
+gear pair. Gear ratios, torque curves, other vehicles and manual mode
+remain unverified. No ROM data is included in the test tools.

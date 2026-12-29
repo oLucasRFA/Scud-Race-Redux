@@ -21,11 +21,17 @@ module.exports=async function compareHandling(page,file,suite='selection') {
         baseline:[4,6,5,7,4,6,5,7,4,6,5,7],
         impulse:[4,4,4,4,4],
         grip:[4,4,4,4,4,4],
-        recovery:Array(10).fill(4)
+        recovery:Array(10).fill(4),
+        longitudinal:Array(8).fill(4),
+        terrain:[4,4,4,4],
+        shifts:[4,4,4,4],
+        guarded:Array(5).fill(4)
       };
       if(!Object.hasOwn(cases,suite))throw Error('Unknown handling suite');
       const order=cases[suite];
       for(let player=1;player<=order.length;player++){
+        const guarded=suite==='guarded',terrain=suite==='terrain'||guarded;
+        const course=guarded?[4,3,0,2,1][player-1]:terrain&&player>2?3:4;
         const host=new EngineHost({});
         host.studio=host.unpaced=true;
         host.vsyncPresent=false;
@@ -58,17 +64,17 @@ module.exports=async function compareHandling(page,file,suite='selection') {
                 if(h[ram+0x104f47]!==order[player-1])h[p+4]=field%16>=6?255:128;
                 else h[p+5]=field%75<34?255:0;
               }else if(phase===17){
-                const left=h[ram+0x180337]<=2&&h[ram+0x1804db]!==4;
-                h[p+4]=left&&field%16>5?1:128;
+                const left=h[ram+0x180337]<=2&&h[ram+0x1804db]!==course;
+                h[p+4]=left&&field%16>5?(course===4?1:255):128;
                 h[p+5]=!left&&field%75<34?255:0;
               }
-              if(++field>3800)return reject(Error('No starting grid'));
+              if(++field>(terrain?6200:3800))return reject(Error('No starting grid'));
 
               if(phase>=19 && phase<=21)h[p+5]=255;
               if(phase!==21)return;
               if(!grid && h[ram+0x104f47]!==order[player-1])return reject(Error('Unexpected starting car'));
               const view=new DataView(h.buffer,ram);
-              if(h[ram+0x10faa4]!==4||h[ram+0x104f46]!==0)return reject(Error('Unexpected track or gearbox'));
+              if(h[ram+0x10faa4]!==course||h[ram+0x104f46]!==0)return reject(Error('Unexpected track or gearbox'));
               const sample=[0,4,8].map(k=>view.getFloat32(0x18121c+k));
               points.push(sample);
               const turn=grid>=12&&grid<30;
@@ -81,13 +87,55 @@ module.exports=async function compareHandling(page,file,suite='selection') {
                 for(let i=0;i<9;i++)sample.push(view.getFloat32(0x181250+i*4));
                 for(const off of [0x181234,0x181278,0x18127c,0x181280,0x181498,0x1814b0])
                   sample.push(view.getFloat32(off));
-                if(turn&&(suite!=='baseline'||player>8))h[p+4]=suite==='grip'&&player>=5?98:158;
+                if(turn&&((suite==='baseline'&&player>8)||suite==='grip'||suite==='impulse'))h[p+4]=suite==='grip'&&player>=5?98:158;
                 if(suite==='baseline'&&player>4&&player<=8&&grid>=12&&grid<40){
                   h[p+5]=0;h[p+6]=255;
                 }
                 if(suite==='impulse'&&grid===20&&player>1){
                   const off=[0x181234,0x181278,0x181280,0x181498][player-2];
                   view.setFloat32(off,view.getFloat32(off)+(player===3 ? .03 : -.08));
+                }
+                if(suite==='shifts'){
+                  h[p+4]=128;
+                  if(grid>=12&&grid<47){h[p+5]=0;h[p+6]=255;}
+                  if(grid===12){
+                    if(player===2)view.setFloat32(0x105240,.98);
+                    if(player===3)view.setFloat32(0x10521c,1.21);
+                    if(player===4)view.setFloat32(0x105240,1.28);
+                  }
+                  sample.push(view.getUint32(0x181344),view.getUint32(0x181348),
+                    view.getFloat32(0x105240),view.getFloat32(0x10521c),view.getUint8(0x18133f));
+                }
+                if(suite==='longitudinal'){
+                  h[p+4]=128;
+                  const braking=(player===4||player===5)&&grid>=12&&grid<64;
+                  if(braking){h[p+5]=0;h[p+6]=255;}
+                  const speed=-(sample[9]*sample[13]+sample[10]*sample[14]+sample[11]*sample[15]);
+                  let delta=0;
+                  if(grid>=12&&grid<64){
+                    if(player===2)delta=.0005;
+                    if(player===3)delta=-Math.max(0,speed-1.40);
+                    if(player===5)delta=-.002;
+                    if(player===6||player===7)view.setFloat32(player===6?0x10521c:0x105240,1.45);
+                    if(player===8)view.setFloat32(0x105244,1.40);
+                  }
+                  if(delta)for(let i=0;i<3;i++)
+                    view.setFloat32(0x181278+i*4,sample[13+i]-sample[9+i]*delta);
+                  sample.push(delta,view.getUint8(0x181233),view.getUint32(0x181344),view.getUint32(0x181348));
+                }
+                if(terrain){
+                  h[p+4]=128;
+                  const prev=points[grid-1];
+                  const err=prev?Math.hypot(...sample.slice(0,3).map((x,i)=>x-prev[i]-sample[13+i])):0;
+                  if(err>.04)blockUntil=grid+15;
+                  const side=sample[3]*sample[13]+sample[4]*sample[14]+sample[5]*sample[15];
+                  const eligible=guarded
+                    ? sample[12]>.3&&Math.abs(sample[4])<.08&&Math.abs(sample[14])<.08
+                    : player%2===0;
+                  const apply=eligible&&grid>=12&&grid>=blockUntil&&Math.abs(side)>.002;
+                  sample.push(err,Number(apply),view.getUint8(0x181233),view.getUint32(0x181344));
+                  if(apply)for(let i=0;i<3;i++)
+                    view.setFloat32(0x181278+4*i,sample[13+i]-.05*side*sample[3+i]);
                 }
                 if(suite==='recovery'){
                   // Pairs: right, left, brake, right + brake, left wall.
@@ -119,7 +167,7 @@ module.exports=async function compareHandling(page,file,suite='selection') {
                     for(let i=0;i<3;i++)view.setFloat32(0x181278+4*i,sample[13+i]-gain*side*sample[3+i]);
                 }
               }
-              if(++grid===71)resolve(points);
+              if(++grid===(terrain?1600:suite==='shifts'?235:71))resolve(points);
             };
             host.start({M3_BACKUP:'/save/qa.bin',DAYTO_GPU_XFORM:'1',DAYTO_WEB_INTERP:'1'});
           });
