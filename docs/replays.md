@@ -44,12 +44,13 @@ For a partial index, you can pause, use Freecam and step through the saved field
 | Cycle views | C | X / Square | Camera name |
 | Toggle free camera | F | Y / Triangle | Freecam |
 | Follow next multiplayer driver | V | R3 (right stick click) | P1 › / P2 › etc. |
+| Toggle driver markers | M | L3 (left stick click) | Tags |
 | Hide or show controls | H | Back / Share | Hide UI / tap the picture |
 | Return | Esc | B / Circle | Library or Android Back |
 
 Hold a step control to take over the playhead. Release it to continue playing if the replay was running, or stay on the selected frame if it was paused. Each frame on the counter represents one simulation field, including any repeated arcade pictures. The centre button shows two bars during playback and a triangle while paused. At the finish you can step back or press Play to watch again. Hiding the viewer leaves the game's own graphics intact.
 
-**Camera** cycles through Recorded, Close, Far, Bumper and Cockpit. Freecam starts from the selected view. Drag to look, use WASD to move, Q / E for height, the mouse wheel to move forward or back and R to reset. On a gamepad, move with the left stick and look with the right. On touchscreens drag the left half to move and the right half to look. Hold a second finger down and drag the first for height. The camera works while paused. Freecam draws both sides of the submitted models and ignores the original camera’s clipping planes. Objects omitted entirely by the arcade can still be missing.
+**Camera** cycles through Recorded, Close, Far, Bumper and Cockpit. Freecam starts from the selected view. Drag to look, use WASD to move, Q / E for height, the mouse wheel to move forward or back and R to reset. On a gamepad, move with the left stick and look with the right. On touchscreens drag the left half to move and the right half to look. Hold a second finger down and drag the first for height. The camera works while paused. Freecam draws both sides of the submitted models and ignores the original camera’s clipping planes. The recording cabinet can still omit scenery and traffic outside its own view.
 
 **Seeking** is immediate within the indexed part of the recording. Sound stops while you scrub or hold a step control and resumes from the selected position. Replay preparation leaves the `.srr` file, garage, cabinet scores, race history and Archipelago checks unchanged.
 
@@ -79,7 +80,9 @@ New Time Laps include a world-space pose per racing field up to 40,000 fields. T
 
 Split screen, LAN and private online races use one recording per device. Cycle through the linked drivers during playback or while paused. Switching drivers preserves the timeline and exits freecam. Return to the recording driver for the original viewpoint. Driver numbers refer to link slots. Audio, arcade HUD and recorded controls belong to the recording driver throughout.
 
-Existing linked files rebuild older camera caches on first playback. When the arcade substitutes a distant car with a box, the indexer can reuse a detailed body, lights, interior and wheels seen for the same model in the current geometry generation. It preserves the distant car's pose. Wheel angles and paint can differ from the original. If no matching model has appeared, the recorded geometry remains. Scenery and cars omitted entirely by the recording cabinet may still be missing.
+**Tags** shows arcade-style numbers above the other drivers. The followed car has no marker. In Freecam or while following another driver, **YOU** identifies the recording driver's car whenever it is in view. The control works independently of the playback controls and input display.
+
+Older linked recordings rebuild their camera index on first playback. The indexer uses each driver's position and orientation to restore distant or omitted cars, preferring a detailed model from the same driver and then a matching GT from the race. If neither is available, the viewer can load a factory model from the imported ROM through GT Studio. This runs in the background, so a car can briefly be missing or simplified on a cold cache. This fallback covers the four standard GTs. It requires a valid driver pose. Paint, wheel rotation, reflections and shadows may differ from the original view.
 
 ## Format and limits
 

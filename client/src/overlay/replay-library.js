@@ -272,18 +272,70 @@
     inputHUD.style.visibility='hidden';
   }
   const tags=$('driverTags');
+  // Arcade-style block letters. Build the vector badges just once per race.
+  const glyphs={
+    1:'M2 3 6 0H10V20H5V6L2 8Z',
+    2:'M0 3 3 0H10L12 2V10L4 15V16H12V20H0V13L8 8V4H4V7H0Z',
+    3:'M0 0H10L12 2V8L10 10 12 12V18L10 20H0V16H8V12H3V8H8V4H0Z',
+    4:'M5 0H9L4 10V11H7V6H11V11H13V15H11V20H7V15H0V10Z',
+    5:'M0 0H12V4H4V8H10L12 10V18L10 20H0V16H8V12H0Z',
+    6:'M0 4 4 0H12V4H5L4 5V8H10L12 10V18L10 20H2L0 18ZM4 12V16H8V12Z',
+    7:'M0 0H12V5L6 20H1L8 4H4V7H0Z',
+    8:'M0 2 2 0H10L12 2V8L10 10 12 12V18L10 20H2L0 18V12L2 10 0 8ZM4 4V8H8V4ZM4 12V16H8V12Z',
+    P:'M0 0H10L12 2V11L10 13H4V20H0ZM4 4V9H8V4Z',
+    Y:'M0 0H4V6L6 9 8 6V0H12V8L8 13V20H4V13L0 8Z',
+    O:'M0 2 2 0H10L12 2V18L10 20H2L0 18ZM4 4V16H8V4Z',
+    U:'M0 0H4V16H8V0H12V18L10 20H2L0 18Z'
+  };
+  function driverBadge(id,you) {
+    const colors=['#ff343a','#1762ff','#ffe423','#32e840','#f953ed','#17def5','#ff822c','#aa77ff'];
+    const color=you?'#ffad16':colors[id];
+    const label=you?'YOU':(id+1)+'P';
+    const tag=document.createElement('b');
+    tag.hidden=true;
+    tag.setAttribute('data-label',label);
+    tag.innerHTML=`<svg viewBox="0 0 46 40">
+      <defs><linearGradient id="ink${id}" x2="0" y2="1">
+        <stop stop-color="#fff"/><stop offset=".22" stop-color="${color}"/>
+        <stop offset=".74" stop-color="${color}"/><stop offset="1" stop-color="${you?'#ff6710':color}"/>
+      </linearGradient></defs>
+      <g stroke="#070b17" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke">
+        <g fill="url(#ink${id})" fill-rule="evenodd">
+          ${[...label].map((c,i)=>'<path transform="translate('+((you?3:10)+14*i)+' 2)" d="'+glyphs[c]+'"/>').join('')}
+        </g>
+        <path fill="#ffe921" d="M19 25H27V31H31L23 38 15 31H19Z"/>
+        <path stroke="none" fill="#fff992" d="M19 25H22V34L18 31H19Z"/>
+      </g></svg>`;
+    return tag;
+  }
   function positionTags(list) {
     // Stack close drivers above one another, giving YOU first choice.
     const used=[];
+    const size=Math.max(26,Math.min(76,innerHeight*.078));
     for(const tag of list){
       const el=tags.children[tag.id];
       if(!el)continue;
-      let y=tag.y;
-      const gap=Math.max(.043,30/innerHeight);
-      while(used.some(t=>Math.abs(t.x-tag.x)<Math.max(.047,48/innerWidth) && Math.abs(t.y-y)<gap))y-=gap*1.05;
-      used.push({id:tag.id,x:tag.x,y});
-      el.style.left=(100*tag.x)+'%';
-      el.style.top=(100*y)+'%';
+      const scale=tag.you?1:Math.min(1,Math.max(.64,1.08-tag.depth*.009));
+      const width=size*scale,half=width*(tag.you ? .49 : .34),height=width*40/46;
+      const anchor=Math.min(innerWidth-half,Math.max(half,tag.x*innerWidth));
+      const bottom=tag.y*innerHeight;
+      let best;
+      // Try compact columns on either side before covering the speedometer.
+      for(const offset of [0,-1,1,-2,2,-3,3,-4,4]){
+        const x=anchor+offset*size*.85;
+        if(x<half || x>innerWidth-half)continue;
+        let y=bottom,hit;
+        while((hit=used.find(t=>Math.abs(t.x-x)<t.half+half+2 && y>t.top-2 && y-height<t.y+2)))y=hit.top-2;
+        if(y<height)continue;
+        const hud=Math.abs(x/innerWidth-.5)<.1 && y-height<innerHeight*.216;
+        const cost=bottom-y+Math.abs(offset)*size*2.7+(hud?size*3:0);
+        if(!best || cost<best.cost)best={id:tag.id,x,y,half,top:y-height,cost};
+      }
+      if(!best)continue;
+      used.push(best);
+      el.style.width=width+'px';
+      el.style.left=(100*best.x/innerWidth)+'%';
+      el.style.top=(100*best.y/innerHeight)+'%';
     }
     for(let i=0;i<tags.children.length;i++)tags.children[i].hidden=!used.some(t=>t.id===i);
   }
@@ -303,11 +355,7 @@
     if(v.record.network){
       $('showTags').setAttribute('aria-pressed',String(v.camera.markers));
       for(let i=0;i<v.camera.nodes;i++){
-        const tag=document.createElement('b');
-        tag.hidden=true;
-        tag.textContent=i===v.camera.owner?'YOU':'P'+(i+1);
-        tag.classList.toggle('you',i===v.camera.owner);
-        tags.append(tag);
+        tags.append(driverBadge(i,i===v.camera.owner));
       }
       v.camera.onLabels=positionTags;
     }
