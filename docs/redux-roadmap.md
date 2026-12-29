@@ -160,6 +160,20 @@ Mark features under development and keep all setup paths within Redux.
 
 ### Online multiplayer
 
+**Connectivity update.** Online uses WebRTC with direct P2P by default. The
+invitation service still handles room discovery. Share the five-character code
+instead of a local web address. The lobby reports the selected route and
+initial round-trip time when available. **Online > P2P / Relay > Test** checks
+candidate gathering. A successful check cannot guarantee a connection to
+another network. If direct negotiation fails, try a different network or
+configure an [optional private TURN server](../server/turn/README.md) before
+creating or joining the room. The previous third-party credential endpoint
+has been removed. No hosted relay or permanent credentials are bundled.
+
+Two local Edge peers exchanged data and reported P2P with default address
+privacy. The lobby test used simulated signaling. Still pending are a
+cross-network race, a verified TURN route and a physical Android test.
+
 Private hosts and guests can each field up to four local drivers within the
 eight-seat grid. Browser tests covered removal, rejection of a ninth request
 and a two-plus-two race start with the ROM over a simulated transport.
