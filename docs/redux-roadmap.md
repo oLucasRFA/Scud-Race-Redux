@@ -193,7 +193,13 @@ indices. Preserve the current numeric mappings and reserve new identifiers
 without colliding with secret vehicles or older data. The selection order and
 unlock policy remain open decisions.
 
+All new vehicle profiles must have a lower automatic speed ceiling than their
+manual equivalent. Preserve the original cabinet cars.
+
 #### Mini Cooper S GT — High Grip
+
+[Experimental handling tests](vehicle-lab.md#mini-cooper-s-gt) cover rolling
+acceleration, lateral slip and separate AT/MT speed limits on the Porsche chassis.
 
 - **Role:** an accessible alternative to the Porsche for drivers who struggle
   with the drift mechanic. The Mini should reward a clean grip line rather
@@ -204,7 +210,7 @@ unlock policy remain open decisions.
   traction smoothly. Aim for mild, progressive understeer at the grip limit
   rather than an exaggerated loss of the ability to turn. Understeer itself
   is not the feature: the defining advantage is grip and stability.
-- **Trade-off:** lowest intended top speed of the expanded roster, moderate
+- **Trade-off:** top speed below the Porsche in both transmissions, high
   acceleration and less benefit from drift techniques, compensated by good
   cornering speed, consistent exits and a forgiving recovery window.
 - **Model:** original race-prepared classic Rover Mini Cooper S, using the

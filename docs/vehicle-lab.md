@@ -192,3 +192,38 @@ The gear change at 153 coincides with the RPM candidate at 0x181344
 dropping to 5,141. Evidence supports automatic shift thresholds for this
 gear pair. Gear ratios, torque curves, other vehicles and manual mode
 remain unverified. No ROM data is included in the test tools.
+
+## Mini Cooper S GT
+
+The Vehicle Lab profile is a disposable single-cabinet experiment, using
+the Porsche slot, collision shape and drivetrain. It does not register
+a fifth car or include a GLB. Run node client/tools/test-mini.js for the
+offline checks. Pass mini or miniStraight to the handling harness and
+pass each resulting JSON file to node client/tools/report-mini.js.
+
+Each four-run group uses Porsche AT, Mini AT, Porsche MT, Mini MT. MT
+holds fourth. The mini suite compares a straight, a 34-field brake and
+recovery, and steering 158 on fields 12–29 with no brake or drift input.
+The miniStraight suite holds Start at transmission selection for Time Lap.
+All distances are in world units per simulation field.
+
+| Metric | Porsche AT | Mini AT | Porsche MT | Mini MT |
+| --- | ---: | ---: | ---: | ---: |
+| Mean step, Time Lap 120–169 | 1.45067 | 1.34064 | 1.45542 | 1.38059 |
+| Step increase, recovery 34–90 | 0.06725 | 0.15032 | 0.05176 | 0.13902 |
+| Peak slip proxy, turn 12–40 | 5.245° | 3.557° | 5.359° | 3.814° |
+| X travel, turn 12–40 | 4.514 | 5.322 | 4.587 | 5.500 |
+
+Use the earlier 50–79 window on the traffic straight. Porsche speed drops
+abruptly around field 95 in traffic and 175 in Time Lap. Straight windows
+show the Mini reaching a plateau below measured Porsche speed, not the
+Porsche's absolute top speed. The two gearboxes start recovery at different
+speeds, so compare only within each pair.
+
+Provisional settings: 1.34 AT and 1.38 MT forward limits, 0.00165 extra
+forward speed per field tapering over the final 0.12, and 8.5% lateral
+damping above 0.3 speed. Full throttle settles an overspeed rolling start
+gradually. Coasting and braking disable longitudinal assistance. Contact
+heuristics, bank and vertical motion can suspend the entire correction.
+The limits are targets, not absolute clamps. Full laps without drift,
+replays, traffic and human control still need validation.

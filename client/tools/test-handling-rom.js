@@ -4,6 +4,7 @@
 // selection byte held throughout, on field zero, or during steering only.
 // Measure trajectory, not tire friction. See docs/vehicle-lab.md.
 module.exports=async function compareHandling(page,file,suite='selection') {
+  if(suite.startsWith('mini'))await page.addScriptTag({path:require('node:path').join(__dirname,'vehicle-lab/handling.js')});
   const input=await page.evaluateHandle(()=>{
     const el=document.createElement('input');
     el.type='file';
@@ -25,13 +26,17 @@ module.exports=async function compareHandling(page,file,suite='selection') {
         longitudinal:Array(8).fill(4),
         terrain:[4,4,4,4],
         shifts:[4,4,4,4],
-        guarded:Array(5).fill(4)
+        guarded:Array(5).fill(4),mini:Array(12).fill(4),miniStraight:Array(4).fill(4)
       };
       if(!Object.hasOwn(cases,suite))throw Error('Unknown handling suite');
       const order=cases[suite];
       for(let player=1;player<=order.length;player++){
         const guarded=suite==='guarded',terrain=suite==='terrain'||guarded;
         const course=guarded?[4,3,0,2,1][player-1]:terrain&&player>2?3:4;
+        const mini=suite.startsWith('mini'),scenario=Math.floor((player-1)/4);
+        const length=suite==='miniStraight'?180:mini?125:terrain?1600:suite==='shifts'?235:71;
+        const manual=mini&&(player-1)%4>=2;
+        const tune=mini&&player%2===0?window.ReduxHandlingLab.create(Number(manual)):null;
         const host=new EngineHost({});
         host.studio=host.unpaced=true;
         host.vsyncPresent=false;
@@ -64,9 +69,14 @@ module.exports=async function compareHandling(page,file,suite='selection') {
                 if(h[ram+0x104f47]!==order[player-1])h[p+4]=field%16>=6?255:128;
                 else h[p+5]=field%75<34?255:0;
               }else if(phase===17){
-                const left=h[ram+0x180337]<=2&&h[ram+0x1804db]!==course;
-                h[p+4]=left&&field%16>5?(course===4?1:255):128;
-                h[p+5]=!left&&field%75<34?255:0;
+                if(suite==='miniStraight'&&h[ram+0x180337]>=5)h[p]=16;
+                if(manual&&h[ram+0x180337]>=5&&h[ram+0x104f46]!==1){
+                  h[p+4]=field%16>=6?255:128;
+                }else{
+                  const left=h[ram+0x180337]<=2&&h[ram+0x1804db]!==course;
+                  h[p+4]=left&&field%16>5?(course===4?1:255):128;
+                  h[p+5]=!left&&field%75<34?255:0;
+                }
               }
               if(++field>(terrain?6200:3800))return reject(Error('No starting grid'));
 
@@ -74,7 +84,7 @@ module.exports=async function compareHandling(page,file,suite='selection') {
               if(phase!==21)return;
               if(!grid && h[ram+0x104f47]!==order[player-1])return reject(Error('Unexpected starting car'));
               const view=new DataView(h.buffer,ram);
-              if(h[ram+0x10faa4]!==course||h[ram+0x104f46]!==0)return reject(Error('Unexpected track or gearbox'));
+              if(h[ram+0x10faa4]!==course||h[ram+0x104f46]!==Number(manual))return reject(Error('Unexpected track or gearbox'));
               const sample=[0,4,8].map(k=>view.getFloat32(0x18121c+k));
               points.push(sample);
               const turn=grid>=12&&grid<30;
@@ -94,6 +104,14 @@ module.exports=async function compareHandling(page,file,suite='selection') {
                 if(suite==='impulse'&&grid===20&&player>1){
                   const off=[0x181234,0x181278,0x181280,0x181498][player-2];
                   view.setFloat32(off,view.getFloat32(off)+(player===3 ? .03 : -.08));
+                }
+                if(mini){
+                  if(manual)h[p+2]=128; // Hold fourth gear.
+                  if(scenario===1&&grid<34){h[p+5]=0;h[p+6]=255;}
+                  if(scenario===2&&turn)h[p+4]=158;
+                  const velocity=tune&&tune(sample,h[p+5],h[p+6]);
+                  if(velocity)velocity.forEach((v,i)=>view.setFloat32(0x181278+4*i,v));
+                  sample.push(view.getUint8(0x18133f),Number(!!velocity));
                 }
                 if(suite==='shifts'){
                   h[p+4]=128;
@@ -167,7 +185,7 @@ module.exports=async function compareHandling(page,file,suite='selection') {
                     for(let i=0;i<3;i++)view.setFloat32(0x181278+4*i,sample[13+i]-gain*side*sample[3+i]);
                 }
               }
-              if(++grid===(terrain?1600:suite==='shifts'?235:71))resolve(points);
+              if(++grid===length)resolve(points);
             };
             host.start({M3_BACKUP:'/save/qa.bin',DAYTO_GPU_XFORM:'1',DAYTO_WEB_INTERP:'1'});
           });
