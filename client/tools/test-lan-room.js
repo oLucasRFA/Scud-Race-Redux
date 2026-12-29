@@ -64,6 +64,14 @@ async function run(){
     await b.locator('#chatInput').fill('Test');
     await b.locator('#chatSend').click();
     await a.waitForFunction(()=>__d2room.chat.some(m=>m.text==='Test'));
+    assert.equal(await a.locator('#roomCustomPaint').inputValue(),'1');
+    assert(await b.locator('#roomCustomPaint').isDisabled());
+    await b.locator('#readyRoom').click();
+    await a.waitForFunction(()=>__d2room.members.some(m=>m.ready));
+    await a.locator('#roomCustomPaint').selectOption('0');
+    await b.waitForFunction(()=>__d2room.settings.customPaint===0 && __d2room.members.every(m=>!m.ready));
+    await a.locator('#roomCustomPaint').selectOption('1');
+    await b.waitForFunction(()=>__d2room.settings.customPaint===1);
     for(const p of [a,b]) await p.locator('#readyRoom').click();
     await a.waitForFunction(()=>__d2room.canStart());
     if(rom){
@@ -82,6 +90,20 @@ async function run(){
     });
     await a.locator('#startRoom').click();
     await b.waitForFunction(()=>__d2room.link.session && __d2room.link.node===1);
+    for(const p of [a,b]) await p.evaluate(()=>{
+      const link=__d2room.link;
+      const heap=new Uint8Array(0x110000);
+      link.liveries.attach({ramAddress:()=>1,design:()=>({primary:link.node?'#123456':'#abcdef'})});
+      heap[1+0x104f47]=4;
+      for(const phase of [17,19]){
+        heap[1+0x104004]=phase;
+        link.liveries.field(heap);
+      }
+    });
+    for(const p of [a,b])await p.waitForFunction(()=>{
+      const link=__d2room.link;
+      return link.liveries.designs[1-link.node]?.primary===(link.node?'#abcdef':'#123456');
+    });
     for(const p of [a,b]) await p.evaluate(()=>{
       const link=__d2room.link;
       link.publish(7,new Uint8Array(1024).fill(link.node+1));

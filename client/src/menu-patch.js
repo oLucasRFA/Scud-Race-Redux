@@ -532,6 +532,8 @@ async function launchRedux(options) {
       replace("getPad: navigationGamepad, isOpen:", "", false);
     }
   } else if (file === 'room.js') {
+    replace('secretCars: 0, reverse: 0','secretCars: 0, reverse: 0, customPaint: 1');
+    replace('reverse: [0, 1]','reverse: [0, 1], customPaint: [0, 1]');
     // Extra cabinets are recreated from the device picker. Only the
     // primary page has a resume token after a room restart.
     replace('info.name = cleanName(d.name);','info.name = cleanName(d.name); info.localDriver = d.localDriver === true;');
@@ -540,6 +542,13 @@ async function launchRedux(options) {
     replace('this.members.length + this.pending.length + this.waiters.length >= SEATS + 4',
       'this.members.length + this.pending.length + this.waiters.length + this.reserved.filter(r=>r.until>Date.now()).length >= SEATS');
   } else if (file === 'room-ui.js') {
+    replace("reverse: 'roomReverse'", "reverse: 'roomReverse', customPaint: 'roomCustomPaint'");
+    replace('const change = () => { const s = {};', `const colors=document.createElement('label');
+  colors.className='livery-setting';
+  colors.htmlFor='roomCustomPaint';
+  colors.innerHTML='Allow custom colors<select id="roomCustomPaint"><option value="1">On (GT Studio)</option><option value="0">Off (arcade)</option></select>';
+  $('roomReverse').closest('label').after(colors);
+  const change = () => { const s = {};`);
     source=require('./redux-ice').toString()+'\n'+require('./redux-relay-ui').toString()+'\n'+source;
     replace("const panel = $('roomPanel');","const panel = $('roomPanel'); setupRelay(room);");
     replace("Paste a complete invitation link or room code.","Enter the five-character room code.");
@@ -555,6 +564,14 @@ async function launchRedux(options) {
         $('inviteHint').textContent = 'Share the code with drivers on the same local network.';
       }`);
   } else if (file === 'central-link-net.js') {
+    replace('this.conns = conns; this.session = true;', `this.conns = conns; this.session = true;
+    this.liveries = window.ScudLinkPaint?.session(this,nodes,0,shared.race);`);
+    replace("if (d.t === 'start') { this.delay", `if (d.t === 'livery') return this.liveries?.receive(d,from);
+    if (d.t === 'start') {
+      if(this.isHost || from!==this.hostConn)return;
+      this.liveries = window.ScudLinkPaint?.session(this,d.nodes,d.node,d.race);
+      this.delay`);
+    replace('disconnect() { this.stopIce', 'disconnect() { this.liveries?.destroy(); this.liveries=null; this.stopIce');
     source=require('./redux-ice').toString()+'\n'+source;
     replace("import {turnClient, maintainIceConfiguration} from './turn-client.js';", '');
     for(let i=0;i<2;i++){

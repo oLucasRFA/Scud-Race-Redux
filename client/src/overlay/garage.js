@@ -15,7 +15,7 @@
     return;
   }
   const ramAddress = () => cabinet ? cabinet.ram : ScudAP.engine?.ram;
-  const paintEnabled = () => cabinet ? cabinet.paint : window.ScudReduxRace?.paintEnabled() !== false;
+  const paintEnabled = () => garage.linkedPaint ?? (cabinet ? cabinet.paint : window.ScudReduxRace?.paintEnabled() !== false);
   const key = (id, channel) => 'scudap.paint.' + id + '.' + channel;
   const legacyKey = id => 'scudap.paint.' + id;
   const valid = Paint.validHex;
@@ -285,7 +285,7 @@
     cars.forEach((_,id)=>{paintColors[id]=replay?.id===id?replay:{finish:'standard'};});
     updatePaint();
   }
-  const garage = {previewReplay, panels, styleInstances, carSelect, cardPaint, applyCode, currentCode,
+  const garage = {ramAddress, previewReplay, panels, styleInstances, carSelect, cardPaint, applyCode, currentCode,
     cars, design, select, commit, preset, style, tint, get current() { return current; }};
   if (cabinet) return garage;
   ScudAP.createSplitGarage = (storage, seat) => createGarage(storage, seat);

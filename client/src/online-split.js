@@ -43,7 +43,7 @@ module.exports=function onlineDrivers(room,Net,build,limit,launch) {
     if(first===null||(!extras.length&&!devices().includes(first)))first=devices()[0];
     // Health and ping snapshots must not steal focus while choosing a pad.
     const view=JSON.stringify([first,devices(),message,available(),room.members.length,
-      extras.map(s=>[s.device,member(s)?.ready])]);
+      room.settings.customPaint,extras.map(s=>[s.device,s.profile,member(s)?.ready])]);
     if(view===lastView)return;
     lastView=view;
     dialog.replaceChildren();
@@ -61,6 +61,16 @@ module.exports=function onlineDrivers(room,Net,build,limit,launch) {
     action(row,'Switch input',()=>{first=free()[0];render();},!free().length||extras.length>0);
     for(const [i,s] of extras.entries()){
       const m=member(s),r=line('P'+(i+2)+' · '+label(s.device));
+      if(room.settings.customPaint){
+        const profiles=window.ScudReduxProfiles;
+        const choices=[{id:null,name:'Stock'},...profiles.list().filter(p=>
+          p.id!==profiles.id && !extras.some(other=>other!==s && other.profile===p.id))];
+        const at=Math.max(0,choices.findIndex(p=>p.id===s.profile));
+        action(r,'GT Studio: '+choices[at].name,()=>{
+          s.profile=choices[(at+1)%choices.length].id;
+          render();
+        },!!m?.ready||choices.length===1);
+      }
       action(r,!m?'Waiting for host':m.ready?'Ready ✓':'Ready',()=>s.link.hostConn.send({t:'ready',value:!m.ready}),!m);
       action(r,'Remove',()=>remove(s));
     }

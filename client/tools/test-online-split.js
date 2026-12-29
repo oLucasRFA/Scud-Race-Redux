@@ -37,6 +37,19 @@ module.exports=async page=>{
     await room.start();
     assert(group.length===4&&group.every(s=>s.session.nodes===8),'remote grid size');
     assert(new Set(group.map(s=>s.session.node)).size===4,'unique nodes');
+    for(const {link,session} of group){
+      assert(link.liveries.enabled,'paint enabled');
+      const heap=new Uint8Array(0x110000);
+      link.liveries.attach({ramAddress:()=>1,design:()=>({number:'1'+session.node})});
+      heap[1+0x104f47]=4;
+      for(const phase of [17,19]){
+        heap[1+0x104004]=phase;
+        link.liveries.field(heap);
+      }
+    }
+    for(const {link,session} of group)for(const {session:other} of group){
+      if(session.node!==other.node)assert(link.liveries.designs[other.node]?.number==='1'+other.node,'driver paint');
+    }
     return 'Four local drivers, removal, full grid, overflow rejection and start passed';
   }));
 };

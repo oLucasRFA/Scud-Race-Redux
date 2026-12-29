@@ -441,7 +441,8 @@
     for(const {device} of group)game.join(device,device==='keys'?'keyboard':'pad');
     confirm();
     for(const [i,s] of game.seats.entries()){
-      if(i)s.profile=null;
+      if(i)s.profile=group[i].profile??null;
+      s.paint=group[0].session.race.customPaint!==0;
       s.view='options';
       s.controls=split.controls(s,profiles);
       split.loadGarage(s);
