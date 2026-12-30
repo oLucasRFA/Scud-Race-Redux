@@ -99,6 +99,7 @@
     if(!renderer.gpuTilegen){
       if(!u[9])return;
       const front=new Uint32Array(h.buffer,u[9],496*384).slice();
+      if(state==='summary' && !front.subarray(36*496+304,36*496+416).some(c=>c>>>24))state='';
       layout(state,(s,x,y)=>{
         for(let j=0;j<s.h;j++)for(let i=0;i<s.w;i++){
           const c=colors[s.data[j*s.w+i]];
@@ -110,6 +111,9 @@
       if(!u[26]||!u[28])return;
       const tile=renderer.tileMemory, origin=u[26];
       const map=new Uint32Array(h.buffer,origin+names,32*26).slice();
+      // Summary art appears a field after the state change and clears
+      // before the grid. Only cover a real card in layer zero.
+      if(state==='summary' && map[4*32+19]!==0x31003101)state='';
       if(state){
         const flash=state==='confirmed' && (map[10*32+5]&0x20000000)===0;
         layout(state,(s,x,y)=>{

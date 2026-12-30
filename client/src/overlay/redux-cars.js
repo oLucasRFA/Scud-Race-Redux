@@ -66,6 +66,8 @@
       return;
     }
     if(phase<18 || phase>27)return reset();
+    // The cabinet holds the final selection card into the loading phase.
+    if(active && phase===18 && step===9)screen='summary';
     if(!active || phase>23)return;
     // Integrate the arcade speed once per emulated field. Keep the
     // wheels turning through the rolling start and the finish sequence.
