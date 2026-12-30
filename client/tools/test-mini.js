@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-const {create,profile,mini}=require('./vehicle-lab/handling');
+const {create,profile,mini}=require('./../src/overlay/handling');
 assert.throws(()=>profile('bad',1,1,0,0));
 assert.throws(()=>profile('bad',1.5,1.4,0,0));
 assert.throws(()=>create(2));

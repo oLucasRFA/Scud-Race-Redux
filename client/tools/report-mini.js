@@ -17,7 +17,7 @@ function report(rows){
     return {trial,car:mini?'Mini':'Porsche',gear:manual?'MT':'AT',gearAt90:r[90][18],
       speed:straight?mean(120,170):mean(50,80),gain:step(90)-step(34),peak:Math.max(...slip),travel:r[40][0]-r[12][0]};
   });
-  const {mini}=require('./vehicle-lab/handling');
+  const {mini}=require('./../src/overlay/handling');
   assert(results[1].speed<results[3].speed);
   for(const k of [0,2]){
     assert(results[k+1].speed<results[k].speed);

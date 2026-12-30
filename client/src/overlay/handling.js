@@ -1,5 +1,5 @@
 'use strict';
-// Vehicle Lab only. One step per parked arcade field, never per displayed frame.
+// One step per parked arcade field, never per displayed frame.
 (function(root){
   function profile(id,automatic,manual,boost,damping){
     if(!(Number.isFinite(automatic)&&Number.isFinite(manual)&&manual>automatic&&automatic>0))throw Error('Expected AT < MT');

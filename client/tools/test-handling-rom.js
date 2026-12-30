@@ -4,7 +4,7 @@
 // selection byte held throughout, on field zero, or during steering only.
 // Measure trajectory, not tire friction. See docs/vehicle-lab.md.
 module.exports=async function compareHandling(page,file,suite='selection') {
-  if(suite.startsWith('mini'))await page.addScriptTag({path:require('node:path').join(__dirname,'vehicle-lab/handling.js')});
+  if(suite.startsWith('mini'))await page.addScriptTag({path:require('node:path').join(__dirname,'../src/overlay/handling.js')});
   const input=await page.evaluateHandle(()=>{
     const el=document.createElement('input');
     el.type='file';
