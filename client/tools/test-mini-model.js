@@ -25,7 +25,7 @@ for(let i=0;i<vertices.length;i+=14){
 }
 assert.equal(wheels.size,4);
 for(const y of wheels.values())assert.ok(Math.abs(y)<.001);
-assert.deepEqual(joints,new Set([0,1,2,3,4]));
+assert.deepEqual(joints,new Set([0,1,2,3,4,5]));
 const gltf=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)));
 assert.ok(!gltf.nodes.some(n=>/Helmet|Sleeves|Race suit/.test(n.name)));
 const mount=gltf.nodes.find(n=>n.name==='Controls').translation;
@@ -79,6 +79,36 @@ function checkDriver(count){
 }
 checkDriver(4);
 checkDriver(5);
+function checkCockpit(panels){
+  const body=100, wheel=body+panels*20;
+  const words=new Uint32Array(wheel+20), f=new Float32Array(words.buffer);
+  const pose=[1,0,0,0,1,0,0,0,1,.349,-1.014,.115];
+  const find=()=>read.miniCockpit(words,pose,transform);
+  for(let i=0;i<panels;i++){
+    f.set(pose,body+i*20);
+    words[body+i*20+16]=[0,8,22,30][i];
+  }
+  const hand=[...pose.slice(0,9),-.36,.765,-.195];
+  for(const k of [20,40,60,80,wheel]){
+    f.set(transform(pose,hand,[]),k);
+    f[k+12]=f[k+13]=1;
+  }
+  const original=words.slice();
+  assert.deepEqual(find(),{body,wheel,end:wheel});
+  const rig=read.fitMiniDriver(words,body,undefined,pose,transform,find());
+  assert.equal(rig.driver.length,80,'Cockpit has four arm parts and no shadow');
+  assert.deepEqual(words,original);
+  words[body+36]=7;
+  assert.equal(find(),null);
+  words[body+36]=8;
+  f[wheel+9]+=1;
+  assert.equal(find(),null,'Unrelated steering hub');
+  for(let i=body;i<wheel;i+=20)f[i+11]=.9;
+  assert.deepEqual(find(),{body,end:wheel},'Culled wheel during bumper transition');
+  assert.equal(read.miniCockpit(words,[...pose.slice(0,11),-4],transform),null);
+}
+checkCockpit(2);
+checkCockpit(4);
 for(let i=0;i<indices.length;i++){
   const k=indices[i]*14;
   assert.equal((vertices[k+13]&7)===4,i>=opaque);

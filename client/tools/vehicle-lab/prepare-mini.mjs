@@ -33,6 +33,7 @@ for(const ax of ['FL','FR','RL','RR']){
   joint('Wheel_'+ax,0,0,0,knuckle);
 }
 joint('Controls',.31,.89+lift,.245);
+joint('Speedometer',.31,.895+lift,.312);
 car.updateMatrixWorld();
 const colors=new Map(), groups=new Map();
 function material(name,color,surface='solid'){
@@ -210,7 +211,11 @@ for(const s of [-1,1]){
   box(slate,s*.31,.605,-.085,.34,.055,.29);
   rod(black,[s*.542,.762,-.87],[s*.542,.76,-.28],.043);
 }
-box(slate,0,.822,.405,1.14,.107,.127);
+const dash=material('Padded dash',0x363948,'dash');
+const bezel=material('Graphite bezel',0x242632,'dash');
+box(dash,0,.822,.405,1.14,.107,.127);
+box(bezel,0,.87,.346,1.14,.017,.022);
+box(black,0,.787,.341,1.14,.007,.008);
 for(const x of [-.28,-.14,0,.14,.28]){
   box(black,x,.827,.339,.102,.053,.01);
   for(let i=-2;i<=2;i++)box(silver,x+i*.016,.827,.33,.005,.043,.006);
@@ -219,9 +224,14 @@ for(const x of [.18,.31,.44]){
   const r=x===.31?.067:.047;
   for(const [size,z,m] of [[r,.34,silver],[r-.006,.33,black]])
     put(new T.CylinderGeometry(size,size,.018,24).rotateX(Math.PI/2),m,x,.895,z);
-  for(let i=-4;i<=4;i++)
-    box(white,x+Math.sin(i*.48)*r*.78,.895+Math.cos(i*.48)*r*.78,.318,.006,.008,.005);
-  rod(red,[x,.895,.316],[x-.02,.895+r*.5,.316],.004);
+  for(let i=-12;i<=12;i++){
+    const a=i*.19,major=i%3===0;
+    const mark=new T.BoxGeometry(major?.003:.0014,r*(major?.14:.066),.002).rotateZ(-a);
+    put(mark,i< -8?red:white,x+Math.sin(a)*r*.75,.895+Math.cos(a)*r*.75,.318);
+  }
+  if(x===.31)rod(red,[x,.887,.312],[x,.946,.312],.0025,'Speedometer');
+  else rod(red,[x,.895,.312],[x+(x>.31?.021:-.014),.916,.312],.002);
+  put(new T.CylinderGeometry(.007,.007,.01,12).rotateX(Math.PI/2),bezel,x,.895,.31);
 }
 for(const s of [-1,1]){
   box(slate,s*.625,.70,.03,.039,.206,.96);

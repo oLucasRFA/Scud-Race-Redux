@@ -27,6 +27,7 @@ function readCompactGT(buffer){
     if(/^Wheel_R[LR]$/.test(name))joint=2;
     if(/^Hub_F[LR]$/.test(name))joint=3;
     if(name==='Controls')joint=4;
+    if(name==='Speedometer')joint=5;
     for(const j of node.children||[])visit(j,origin,joint);
     if(node.mesh===undefined)return;
     for(const primitive of gltf.meshes[node.mesh].primitives){
@@ -34,7 +35,7 @@ function readCompactGT(buffer){
       const n=read(primitive.attributes.NORMAL,'VEC3');
       const faces=read(primitive.indices,'SCALAR');
       const mat=gltf.materials[primitive.material];
-      const surface=['solid','paint','metal','lens','glass'].indexOf(mat.extras.surface);
+      const surface=['solid','paint','metal','lens','glass','dash'].indexOf(mat.extras.surface);
       const linear=mat.pbrMetallicRoughness.baseColorFactor||[1,1,1,1];
       const color=linear.map((x,k)=>k===3?x:x<.0031308?12.92*x:1.055*x**(1/2.4)-.055);
       if(surface<0 || p.length!==n.length || faces.length%3)throw Error('Invalid Mini primitive');
@@ -46,7 +47,7 @@ function readCompactGT(buffer){
   for(const i of gltf.scenes[gltf.scene].nodes)visit(i);
   const vertices=new Float32Array(count*14), indices=new Uint32Array(indexCount);
   let base=0,idx=0,opaque=indexCount;
-  for(const part of parts.sort((a,b)=>a.surface-b.surface)){
+  for(const part of parts.sort((a,b)=>Number(a.surface===4)-Number(b.surface===4))){
     const {p,n,faces,color,surface,joint,origin}=part;
     if(surface===4)opaque=Math.min(opaque,idx);
     for(const f of faces){
@@ -64,18 +65,48 @@ function readCompactGT(buffer){
   }
   return {vertices,indices,opaque};
 }
+// The cockpit packet omits the axles and shadow. Verify the paired Porsche
+// panel matrices and steering hub against the local car before replacing it.
+function miniCockpit(words,pose,transform){
+  const f=new Float32Array(words.buffer,words.byteOffset,words.length);
+  if(pose[11]<-2.6 || pose[11]>.6)return null;
+  for(let b=0;b<=Math.min(words.length-60,128*20);b+=20){
+    if(words[b+16]!==0 || words[b+36]!==8 ||
+       ![9,10,11].every(i=>words[b+i]===words[b+20+i] && Math.abs(f[b+i]-pose[i])<(i===11?1.9:.24)))continue;
+    const base=f.subarray(b,b+12);
+    for(let wheel=b+40;wheel<=Math.min(b+80,words.length-20);wheel+=20){
+      const hub=transform(base,f.subarray(wheel,wheel+12),[],true);
+      if(isMiniHub(hub))return {body:b,wheel,end:wheel};
+      if(![9,10,11].every(i=>words[b+i]===words[wheel+i]))break;
+    }
+    // Moving to the bumper camera pushes the car behind the eye. The
+    // wheel can be culled before the bonnet and the paired panels.
+    if(base[11]>.15 && base[11]<2 && base[10]<-.75 && base[10]>-1.3 &&
+       base[0]>.96 && base[4]>.96 && base[8]>.96){
+      let end=b+40;
+      for(const table of [22,30]){
+        if(words[end+16]!==table || ![9,10,11].every(i=>words[b+i]===words[end+i]))break;
+        end+=20;
+      }
+      return {body:b,end};
+    }
+  }
+  return null;
+}
+function isMiniHub(hub){
+  return hub.every(Number.isFinite) && Math.abs(hub[9]+.36)<.06 &&
+    Math.abs(hub[10]-.765)<.06 && Math.abs(hub[11]+.195)<.06;
+}
 // A race packet places 14 articulated parts immediately before the shadow
 // and the steering wheel after the road wheels. Some cameras cull joints.
-function fitMiniDriver(words,body,bodyCount,pose,transform){
-  const wheel=body+(bodyCount+4)*20;
+function fitMiniDriver(words,body,bodyCount,pose,transform,cockpit){
+  const wheel=cockpit?.wheel??body+(bodyCount+4)*20;
   if(wheel+20>words.length)return null;
   const src=new Float32Array(words.buffer,words.byteOffset,words.length);
   const base=src.subarray(body,body+12);
   const local=i=>transform(base,src.subarray(i,i+12),[],true);
   const hub=local(wheel);
-  if(!(hub.every(Number.isFinite) && src[wheel+13]>0 &&
-       Math.abs(hub[9]+.36)<.06 && Math.abs(hub[10]-.765)<.06 &&
-       Math.abs(hub[11]+.195)<.06))return null;
+  if(!isMiniHub(hub) || !(src[wheel+13]>0))return null;
   // Mini GLB +X and +Z are negated in the cabinet coordinate system.
   const mount=[-.31,.906,-.245],scale=.8;
   function fit(m,out,f,k){
@@ -92,22 +123,26 @@ function fitMiniDriver(words,body,bodyCount,pose,transform){
   fit(hub.slice(),steering,new Float32Array(steering.buffer),0);
   // Walk backwards from the shadow until the first non-cabin instance.
   // The driver's right hand can cross the centerline to reach the shifter.
-  let first=body-20;
+  const end=cockpit?body:body-20;
+  let first=end;
   const joints=[];
-  while(first>=20 && joints.length<14){
+  // Only the two forearms and gloves precede an interior packet.
+  while(first>=20 && joints.length<(cockpit?4:14)){
+    if(!(src[first-20+12]>0))break;
     const m=local(first-20);
     if(!(m[9]>-.82 && m[9]<.3 && m[10]>.22 && m[10]<1.2 &&
          Math.abs(m[11])<.68 && m.every(Number.isFinite)))break;
     joints.push(m);
     first-=20;
   }
-  const driver=words.slice(first,body-20), f=new Float32Array(driver.buffer);
+  const driver=words.slice(first,end), f=new Float32Array(driver.buffer);
   for(let k=0;k<driver.length;k+=20)fit(joints.pop(),driver,f,k);
   return {first,wheel,steering,driver};
 }
 if(typeof module==='object'){
   module.exports=readCompactGT;
   module.exports.fitMiniDriver=fitMiniDriver;
+  module.exports.miniCockpit=miniCockpit;
 }
 else {
 window.readCompactGT=readCompactGT;
@@ -120,11 +155,11 @@ window.createCompactGT=function(r,{vertices,indices,opaque}){
    return buffer;
  }
  const vb=gpu(vertices,GPUBufferUsage.VERTEX),ib=gpu(indices,GPUBufferUsage.INDEX);
- const uniform=new Float32Array(48);
+ const uniform=new Float32Array(52);
  const ub=d.createBuffer({size:uniform.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
  const module=d.createShaderModule({code:`
 struct Data {
-  proj:mat4x4f, model:mat4x4f, sun:vec4f, fog:vec4f, params:vec4f, anim:vec4f
+  proj:mat4x4f, model:mat4x4f, sun:vec4f, fog:vec4f, params:vec4f, anim:vec4f, cabin:vec4f
 }
 @group(0) @binding(0) var<uniform> u:Data;
 @group(0) @binding(1) var sheet:texture_2d<u32>;
@@ -153,8 +188,13 @@ fn turn(a:f32)->mat2x2f{
   if(joint==4u){
     // Collapse the preview wheel when the arcade rig supplies one.
     let steering=turn(1.18*u.anim.y);
-    v=vec3f(steering*v.xy,v.z)*(1.-u.params.w);
+    v=vec3f(steering*v.xy,v.z)*(1.-u.cabin.x);
     n=vec3f(steering*n.xy,n.z);
+  }
+  if(joint==5u){
+    let needle=turn(mix(-2.28,2.28,u.cabin.z));
+    v=vec3f(needle*v.xy,v.z);
+    n=vec3f(needle*n.xy,n.z);
   }
   let view=u.model*vec4f(v+pivot,1);
   var clip=u.proj*view;
@@ -178,6 +218,14 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
              mix(tap(p+vec2i(0,1)),tap(p+vec2i(1,1)),t.x),t.y);
 }
 @fragment fn fs(i:Out)->@location(0) vec4f{
+  if(u.cabin.y>0.){
+    let local=i.view-u.model[3].xyz;
+    let x=dot(local,u.model[0].xyz);
+    let y=dot(local,u.model[1].xyz);
+    let z=dot(local,u.model[2].xyz);
+    // The stock views leave the upper windscreen clear for the HUD.
+    if(z<0. || y>.997 || (abs(x)>.49 && z<.8 && y>.846)){discard;}
+  }
   let n=normalize(i.n);
   let eye=normalize(-i.view);
   let glass=i.surface==4u;
@@ -187,6 +235,13 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
   let diffuse=max(dot(u.sun.xyz,n),0.);
   let light=clamp(u.params.x+diffuse*u.sun.w,.24,1.55);
   var shine=0.;
+  if(i.surface==5u){
+    let p=i.view-u.model[3].xyz;
+    let uv=vec2f(dot(p,u.model[0].xyz),dot(p,u.model[1].xyz));
+    let grain=fract(52.982*fract(dot(floor(uv*430.),vec2f(.06711,.005837))));
+    col*=.56+.42*smoothstep(.80,.89,uv.y)+.09*grain;
+    shine=.07*pow(1.-abs(dot(n,eye)),2.);
+  }
   if(i.surface==1u || i.surface==2u || glass){
     let env=sphere(n,eye,glass);
     let peak=max(env.r,max(env.g,env.b));
@@ -235,9 +290,9 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
      depthStencil:{format:'depth32float',depthCompare:'greater-equal',depthWriteEnabled:!glass}});
  }
  const solid=pipeline(false),panes=pipeline(true);
- let bind,sheet,target,spin,steer,baseY,brake,nativeDriver;
+ let bind,sheet,target,spin,steer,baseY,brake,nativeDriver,insideCabin,speed;
  return {
- clear(){target=null;nativeDriver=false;},
+ clear(){target=null;nativeDriver=insideCabin=false;speed=0;},
  // The selection scene has one rotating car, optionally preceded by
  // the flashing red corner mesh. Reuse its original pose and viewport.
  preview(h,u){
@@ -263,12 +318,19 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
  const pose=Array.from({length:12},(_,i)=>view.getFloat32(i<9?0x181250+i*4:0x18121c+(i-9)*4));
  const m=ScudGhostTrack.transform(ScudGhostTrack.camera(view),pose,[]);
  if(!m.every(Number.isFinite)||![0,3,6].every(i=>Math.abs(Math.hypot(...m.slice(i,i+3))-1)<.02))return;
- target=[...m.slice(9),0,...m.slice(0,9)];
+ const distance=view.getFloat32(0x181234);
+ speed=Number.isFinite(distance)?Math.min(1,Math.abs(distance)/1.6):0;
  spin=angle;steer=turn;brake=pedal;baseY=1024;
  const layout={};
  const words=new Uint32Array(h.buffer,u[33],20*u[32]);
- const b=ScudAPPaint.vehicleBase(words,0,layout);
+ const exterior=ScudAPPaint.vehicleBase(words,0,layout);
+ const cockpit=exterior<0?miniCockpit(words,m,ScudGhostTrack.transform):null;
+ const b=cockpit?.body??exterior;
  if(b<0){target=null;return;}
+ insideCabin=!!cockpit || (view.getUint8(0x104004)===21 && m[11]>-2.2 &&
+   m[8]>.95 && Math.abs(m[9])<.5 && m[10]<-.8);
+ if(cockpit)m.splice(0,12,...new Float32Array(words.buffer,words.byteOffset+b*4,12));
+ target=[...m.slice(9),0,...m.slice(0,9)];
  {
   const cpu=new Float32Array(h.buffer,u[2],u[1]*20).slice();
  for(let j=0;j<cpu.length;j+=60){
@@ -282,14 +344,29 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
  if(inside&&top>.045)cpu.fill(0,j,j+60);
  }
  if(cpu.length)d.queue.writeBuffer(r.pull.cpu,0,cpu);
- const rig=fitMiniDriver(words,b,layout.bodyCount,m,ScudGhostTrack.transform);
+ if(insideCabin){
+   // Hold the viewpoint inside the seat while the arcade camera passes
+   // through the roof. Retain the cabinet's motion towards bumper view.
+   const entry=Math.max(0,Math.min(1,(.115-m[11])/.25));
+   for(let i=0;i<3;i++)m[9+i]-=.04*m[i]+.093*m[3+i]+.071*m[6+i];
+   m[9]+=(.31-m[9])*entry;
+   m[10]+=(-1.135-m[10])*entry;
+   m[11]=Math.max(m[11],-.062);
+   target=[...m.slice(9),0,...m.slice(0,9)];
+ }
+ const rig=(!cockpit||cockpit.wheel)&&fitMiniDriver(words,b,layout.bodyCount,m,ScudGhostTrack.transform,cockpit);
  if(rig){
    nativeDriver=true;
+   // The full exterior rig can survive the first frames of a camera cut.
+   // Only the six arm joints belong in a first-person view.
+   if(insideCabin && rig.driver.length===280){
+     for(const j of [0,1,2,9,10,11,12,13])rig.driver[j*20+13]=0;
+   }
    // Leave the shadow, car panels, other drivers and guest RAM untouched.
    if(rig.driver.length)d.queue.writeBuffer(r.pull.instances,4*rig.first,rig.driver);
    d.queue.writeBuffer(r.pull.instances,4*rig.wheel,rig.steering);
  }
- const tmp=words.slice(b,b+20*(layout.bodyCount+4));
+ const tmp=words.slice(b,cockpit?.end??b+20*(layout.bodyCount+4));
  for(let j=13;j<tmp.length;j+=20)tmp[j]=0;
  d.queue.writeBuffer(r.pull.instances,4*b,tmp);
  }
@@ -301,7 +378,8 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
  const a=uniform;
  a.set(world.u.subarray(0,16));
  a.set(world.u.subarray(16,28),32);
- a[43]=nativeDriver?1:0;
+ a[48]=nativeDriver?1:0;a[49]=insideCabin?1:0;a[50]=speed;
+
  if(sheet!==r.textureRam){
    sheet=r.textureRam;
    bind=d.createBindGroup({layout,entries:[
@@ -321,6 +399,7 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
  pass.setIndexBuffer(ib,'uint32');
  pass.setBindGroup(0,bind);
  pass.drawIndexed(opaque);
+ if(insideCabin)return;
  pass.setPipeline(panes);
  pass.drawIndexed(indices.length-opaque,1,opaque);
 
