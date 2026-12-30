@@ -156,7 +156,7 @@ Mark features under development and keep all setup paths within Redux.
 | 5. Ghost Battle | Circuit and independent GT/gearbox selection, filtered Time Lap library, 3D ghost, configurable HUD, finish verdict and rematch. | Repeat the Super Beginner comparison on the other four courses. Verify that it cannot affect position, physics or checks. |
 | 6a. Split Screen | Layouts for 2–4 drivers, multiple monitors, individual GT Studio, shared pause and per-profile results. Two physical controllers and two monitors verified on Windows. | Run an extended session with four physical controllers and measure audio and frame stability on Windows and Android. |
 | 6b. Online and LAN | Private lobby and desktop LAN implemented. | Complete a race between two devices. Phone testing was postponed. |
-| 6c. Custom vehicle expansion | Single Player prototype: Mini Cooper S GT with High Grip handling, arcade selection and a temporary rotating model. Three slots reserved. | Replace the donor chassis, complete original models, integrate GT Studio and verify balance, stable IDs, replays and networking. See [vehicle design](#custom-vehicle-expansion-prototype). |
+| 6c. Custom vehicle expansion | Single Player prototype: Mini Cooper S GT with High Grip handling, arcade selection and the articulated #96 model. Three slots reserved. | Replace the donor chassis, complete original models, integrate GT Studio and verify balance, stable IDs, replays and networking. See [vehicle design](#custom-vehicle-expansion-prototype). |
 | 7. Grand Prix | Planned after the course catalog expands. Includes championships, individual schedules, scoring and standings. | Complete two schedules with separate progress and resume a round without awarding points twice. |
 
 ### Custom vehicle expansion (prototype)
@@ -341,7 +341,9 @@ References: [BMW Group Classic — E36 M3 GT homologation model](https://www.bmw
 
 [Vehicle Lab](vehicle-lab.md) now provides offline GLB inspection and a
 repeatable handling experiment. The test fixture is separate from the game.
-The Mini still needs its final mesh and independently verified handling.
+The Mini uses its [revised #96 GLB](vehicle-lab.md#mini-96-model) for
+selection and racing. Its thumbnail remains provisional. Verify physical
+Android performance, full laps and the independent chassis before release.
 
 Use the [vehicle art guide](vehicle-art-guide.md) for proportions, shading,
 material separation and camera checks before submitting a new model.

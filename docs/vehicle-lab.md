@@ -197,7 +197,7 @@ remain unverified. No ROM data is included in the test tools.
 
 The lab and Single Player share a prototype handling profile using
 the Porsche slot, collision shape and drivetrain. It does not register
-an independent fifth chassis or include a GLB. Run node client/tools/test-mini.js for the
+an independent fifth chassis. Run node client/tools/test-mini.js for the
 offline checks. Pass mini or miniStraight to the handling harness and
 pass each resulting JSON file to node client/tools/report-mini.js.
 
@@ -247,7 +247,7 @@ ROM untouched. The working cursor is distinct from the vehicle ID. Holding
 START on the original page keeps the hidden bank available. The Mini holds
 the first cursor position on page two while the game resolves ID 4. The
 normal accelerator path still advances the cabinet to transmission select.
-The temporary body comes from the project's generated compact fixture.
+The original compact fixture has been replaced in the game by the Mini 96 model.
 
 Run the single-player checks with npm run test:single in client. For a
 local ROM check, pass a disposable Playwright page at the patched client
@@ -265,3 +265,41 @@ Visual checks covered the arrow, second page, rotating preview, summary
 and start. Full races, physical Android input, standalone handling tables
 and replay support remain open. Recheck cursor offsets, instance layout and
 unused tile banks when changing the pinned engine.
+
+## Mini 96 model
+
+### 2026-12-29 - Body, driver and materials
+
+The [runtime GLB](../client/src/overlay/mini-cooper-s-gt.glb) is an edited
+version of the project owner's Mini-Cooper-S-GT-96.glb. The Blender source
+export is an authoring input and is not needed to play. Run this command
+from client with Three.js r180 and the original input to reproduce the edit.
+
+~~~sh
+node tools/vehicle-lab/prepare-mini.mjs /path/to/three /path/to/Mini-Cooper-S-GT-96.glb src/overlay/mini-cooper-s-gt.glb
+~~~
+
+The GLB has 67,706 triangles, 87 meshes and 38 materials. It uses meters,
++Y up and +Z forward. The 16 mm lift changes the shell and interior height
+relative to the axles. The suspension and collision physics remain those
+of the donor. The model keeps the original racing graphics, removes the
+driver lettering and replaces the rear plate text with fictional APEX GT
+branding. The deck under the seats is open for the new cabin.
+
+The client reads a fixed subset of GLB with translation-only pivots and
+indexed geometry. Hub nodes steer the front calipers with the wheels.
+Wheel nodes roll about local X using a radius of 263 mm. The steering
+wheel, gloves, sleeves and helmet respond to the filtered steering input.
+These motions run in the game shader. The GLB has no baked motion clips.
+
+The stock GTs use RGB555 reflection maps for bodywork and glass. The Mini
+samples those maps from the player's running cabinet with its own normals,
+paint and separate glass pass. The renderer uses the active viewport's
+sun, ambient light and fog. No extracted textures are included.
+
+The Windows Edge check used simulated inputs for 102 racing fields each
+on Super Beginner and Beginner Day. Verified changing wheel angle, steering
+in both directions and brake input. Inspected front, rear, side, cockpit
+and race views. Run node tools/test-mini-model.js from client to check
+the bundled asset and motion without a ROM. Physical mobile performance,
+finish cameras and full-lap testing remain open.
