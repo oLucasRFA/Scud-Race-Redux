@@ -33,8 +33,17 @@ during a race. The bundled map now uses the car cursor directly.
 The rank byte was checked against all 40 car records (stride `0x300`).
 Use `npm run test:game` in `client/` to replay selected values through the
 memory reader and the Archipelago packet builder without a ROM or server.
-Revalidate these offsets when updating the game. Linked play and the full
-set of secret vehicle choices need separate verification.
+Revalidate these offsets when updating the game. Linked play needs separate verification.
+
+### Single Player extension outside the Archipelago map
+
+On the pinned revision, byte 0x180343 is the animated car cursor during
+phase 17, stage 3. Settled positions 0, 5, 10 and 15 select GT IDs
+4, 6, 5 and 7. With START held on Super Beginner, they select IDs
+0, 2, 1 and 3. Confirmed in local ROM tests. The outputs at 0x1804DA and
+0x104F47 are refreshed by the game. Writing only an output does not move
+the cursor. The Mini page holds position 0 and returns to position 15.
+Do not extend these values past the original four positions.
 
 Addresses are stored **relative to the arcade RAM** the engine reports
 (`{"base": "ram", "offset": …}`), so they survive restarts even if the engine

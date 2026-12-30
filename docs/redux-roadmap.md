@@ -156,10 +156,10 @@ Mark features under development and keep all setup paths within Redux.
 | 5. Ghost Battle | Circuit and independent GT/gearbox selection, filtered Time Lap library, 3D ghost, configurable HUD, finish verdict and rematch. | Repeat the Super Beginner comparison on the other four courses. Verify that it cannot affect position, physics or checks. |
 | 6a. Split Screen | Layouts for 2–4 drivers, multiple monitors, individual GT Studio, shared pause and per-profile results. Two physical controllers and two monitors verified on Windows. | Run an extended session with four physical controllers and measure audio and frame stability on Windows and Android. |
 | 6b. Online and LAN | Private lobby and desktop LAN implemented. | Complete a race between two devices. Phone testing was postponed. |
-| 6c. Custom vehicle expansion | Planned: four new cars, original low-poly assets, distinct driving styles, selection and GT Studio integration. | Verify eight independent selectable vehicles, balance, stable IDs, regression checks and compatible replays/network play. See [vehicle design](#custom-vehicle-expansion-planned). |
+| 6c. Custom vehicle expansion | Single Player prototype: Mini Cooper S GT with High Grip handling, arcade selection and a temporary rotating model. Three slots reserved. | Replace the donor chassis, complete original models, integrate GT Studio and verify balance, stable IDs, replays and networking. See [vehicle design](#custom-vehicle-expansion-prototype). |
 | 7. Grand Prix | Planned after the course catalog expands. Includes championships, individual schedules, scoring and standings. | Complete two schedules with separate progress and resume a round without awarding points twice. |
 
-### Custom vehicle expansion (planned)
+### Custom vehicle expansion (prototype)
 
 The first Redux vehicle expansion was approved on 2026-12-29. Add four
 independently selectable vehicles alongside the original four GTs, preserving
@@ -190,13 +190,14 @@ or third-party game assets.
 
 The string keys above are proposed catalog identifiers, not assigned ROM
 indices. Preserve the current numeric mappings and reserve new identifiers
-without colliding with secret vehicles or older data. The selection order and
-unlock policy remain open decisions.
+without colliding with secret vehicles or older data. The current second page follows the table order. The final unlock policy remains open.
 
 All new vehicle profiles must have a lower automatic speed ceiling than their
 manual equivalent. Preserve the original cabinet cars.
 
 #### Mini Cooper S GT — High Grip
+
+The [selection prototype](vehicle-lab.md#arcade-selection) reached the track in both gearboxes. The Mini still shares the Porsche drivetrain and collision shape. Single Player only. Replay recording remains disabled for this vehicle.
 
 [Experimental handling tests](vehicle-lab.md#mini-cooper-s-gt) cover rolling
 acceleration, lateral slip and separate AT/MT speed limits on the Porsche chassis.

@@ -195,9 +195,9 @@ remain unverified. No ROM data is included in the test tools.
 
 ## Mini Cooper S GT
 
-The Vehicle Lab profile is a disposable single-cabinet experiment, using
+The lab and Single Player share a prototype handling profile using
 the Porsche slot, collision shape and drivetrain. It does not register
-a fifth car or include a GLB. Run node client/tools/test-mini.js for the
+an independent fifth chassis or include a GLB. Run node client/tools/test-mini.js for the
 offline checks. Pass mini or miniStraight to the handling harness and
 pass each resulting JSON file to node client/tools/report-mini.js.
 
@@ -227,3 +227,41 @@ gradually. Coasting and braking disable longitudinal assistance. Contact
 heuristics, bank and vertical motion can suspend the entire correction.
 The limits are targets, not absolute clamps. Full laps without drift,
 replays, traffic and human control still need validation.
+
+## Arcade selection
+
+### 2026-12-29 - Single Player prototype
+
+The second page uses the existing 496 x 384 foreground layer. In GPU TileGen
+mode the client supplies 8-bit patterns and palettes in banks 0x28 through
+0x2b and edits the layer 0 name table on the renderer side. Leaving the page
+restores the original banks from the cabinet, including on a clean frame.
+CPU TileGen uses the equivalent pixels in a temporary front buffer. The
+preview reads the rotating vehicle instance in the original 3D scene and
+keeps the cabinet's flashing corner mesh. The confirmation summary reuses
+the same generated card. No separate HTML menu is involved.
+
+The pinned client ships compiled game code. Redux runs this extension at
+the field and render boundaries. It leaves the original game checkout and
+ROM untouched. The working cursor is distinct from the vehicle ID. Holding
+START on the original page keeps the hidden bank available. The Mini holds
+the first cursor position on page two while the game resolves ID 4. The
+normal accelerator path still advances the cabinet to transmission select.
+The temporary body comes from the project's generated compact fixture.
+
+Run the single-player checks with npm run test:single in client. For a
+local ROM check, pass a disposable Playwright page at the patched client
+origin and a local ZIP path to the function exported by
+client/tools/test-selector-rom.js. It uses synthetic controls and temporary
+cabinets. Close the page after testing.
+
+| Edge test on Windows | Result at phase 21 |
+| --- | --- |
+| Hold START on Super Beginner | Observed 0, 2, 1, 3 in order and started with 3 |
+| Mini after returning to McLaren | Super Beginner AT and Beginner Day MT, donor ID 4 |
+| Return from Mini and confirm McLaren | Super Beginner AT, stock ID 7 |
+
+Visual checks covered the arrow, second page, rotating preview, summary
+and start. Full races, physical Android input, standalone handling tables
+and replay support remain open. Recheck cursor offsets, instance layout and
+unused tile banks when changing the pinned engine.

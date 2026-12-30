@@ -177,6 +177,13 @@ selection for secret cars on Super Beginner or on every track with **All tracks*
 Super Beginner always runs forward. Time Lap supplies the Start modifier
 during transmission selection. New rules can restart the local cabinet.
 
+To try the **Mini Cooper S GT** prototype in Single Player, highlight
+the McLaren, center the steering and steer right again at the red arrow.
+Steer left to return or press the accelerator to confirm the Mini. The
+other three new cards are locked. The Mini uses a temporary green model
+and High Grip handling on the Porsche chassis. Replay recording is
+unavailable for Mini runs, including Time Lap.
+
 Press Esc, use the touch menu, or press Android Back to pause. Controller
 Start pauses on the track. **Continue** resumes the same race. **Options**
 keeps the game paused, including during touch layout editing. Switching

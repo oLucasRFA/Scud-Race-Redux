@@ -1,7 +1,7 @@
 # Vehicle art guide for Scud Race Redux
 
 Use this when starting a car or resuming a session without the conversation.
-The [vehicle roadmap](redux-roadmap.md#custom-vehicle-expansion-planned) owns the
+The [vehicle roadmap](redux-roadmap.md#custom-vehicle-expansion-prototype) owns the
 roster, handling goals, reference links and default colors. This guide covers
 how to build and review original art. Lucas approves changes to the design.
 
@@ -92,7 +92,7 @@ expects linear RGB. If this table drifts, follow the roadmap and update it.
 
 Use the 1990s classic Rover Mini as the reference. The GT preparation is
 fictional. See the [BMW Group timeline](https://www.press.bmwgroup.com/united-kingdom/article/detail/T0330170EN_GB/classic-mini-timeline%3A-1959-2000)
-and the [roadmap](redux-roadmap.md#custom-vehicle-expansion-planned).
+and the [roadmap](redux-roadmap.md#custom-vehicle-expansion-prototype).
 
 - **Front.** Keep the headlights proud of the fenders, with smaller indicators
   below. Frame a horizontally slatted grille. Follow the hood crown with
