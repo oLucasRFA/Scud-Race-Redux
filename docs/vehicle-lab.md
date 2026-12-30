@@ -46,8 +46,8 @@ Two local Edge runs reproduced all reported samples. Changing 0x104f47
 during steering affected trajectory without changing the sampled slot type
 at 0x181205. A selection override is not a physics profile. The next test
 should isolate steering, acceleration and braking on separate runs, monitor
-heading and lateral velocity, and exclude collisions. No independent grip
-parameter, fifth engine slot or custom collision shape is confirmed.
+heading and lateral velocity, and exclude collisions. Those initial tests
+did not identify an independent grip parameter or fifth engine slot.
 
 ## Isolated inputs and lateral damping
 
@@ -196,7 +196,8 @@ remain unverified. No ROM data is included in the test tools.
 ## Mini Cooper S GT
 
 The lab and Single Player share a prototype handling profile using
-the Porsche slot, collision shape and drivetrain. It does not register
+the Porsche slot and drivetrain. Single Player fits a separate Mini hull
+to the local car during racing. It does not register
 an independent fifth chassis. Run node client/tools/test-mini.js for the
 offline checks. Pass mini or miniStraight to the handling harness and
 pass each resulting JSON file to node client/tools/report-mini.js.
@@ -281,8 +282,8 @@ node tools/vehicle-lab/prepare-mini.mjs /path/to/three /path/to/Mini-Cooper-S-GT
 
 The current GLB has 61,958 triangles, 81 meshes and 37 materials. It uses meters,
 +Y up and +Z forward. The 16 mm lift changes the shell and interior height
-relative to the axles. The suspension and collision physics remain those
-of the donor. The model keeps the original racing graphics, removes the
+relative to the axles. The donor supplies the suspension simulation.
+The model keeps the original racing graphics, removes the
 driver lettering and replaces the rear plate text with fictional APEX GT
 branding. The deck under the seats is open for the new cabin.
 
@@ -334,3 +335,37 @@ wheel below the driving line. The cockpit omits the overhead sun strip.
 Windows Edge with simulated controls covered the cockpit, bumper, return
 to cockpit, near chase and far chase in a 395-field run. Physical Android,
 finish cameras and complete races remain unverified.
+
+## Mini collision and body motion
+
+### 2026-12-30 - Single Player fixes
+
+- Keep the Mini selection card while the cabinet still draws the final
+  summary. On Super Beginner the card persisted for another 69 fields
+  after phase 17. Use the tile signature to stop drawing it on the grid.
+- With both local IDs at 4, replace the runtime bounds at `0x10d650`
+  and the eight cached contact corners. The Mini shell measures 1.68 m
+  across and 3.27 m long. Account for the longitudinal offset at
+  `0x10d0e0` and the cabinet's negative Z forward axis. Check the donor
+  signature before installing and restore only an unchanged installation.
+  The shared vehicle tables, drivetrain and suspension stay intact.
+- Use the rendered body matrix for the shell, driver and removal of CPU
+  panels. Over a jump the road reference can sit 1.30 m below the shell.
+  During a cut to bumper view the axles disappear before the steering hub.
+- Advance speed vibration and cosmetic front, rear, left and right dents
+  once per race field. A rising contact timer at `0x18134f` gates the
+  local velocity and position corrections. Sustained contact keeps the
+  same dent. Starting over clears it. Damage has no performance penalty.
+
+Windows Edge, local ROM, simulated controls. In Super Beginner AT, hold
+full throttle and set steering to 98 during fields 12 through 29 of phase
+21 (center 128 otherwise). Stock bounds registered contact at field 45,
+Mini bounds at 46. At field 80 the center ran 10.4 cm closer to the wall.
+The left dent persisted without accumulating on each field. A separate
+350-field check used a controlled vertical impulse at field 30 and cycled
+through the four views. The airborne shell followed the panel matrix,
+the donor stayed hidden and landing alone caused no dent. The bumper
+view intentionally omits the car. Run the four Node checks in
+`test:single` for the selection, handling, motion and packet fixtures.
+Natural jumps over full races, traffic contact on every side, finish
+cameras and physical Android remain open.
