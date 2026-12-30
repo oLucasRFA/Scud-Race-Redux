@@ -32,9 +32,7 @@ for(const ax of ['FL','FR','RL','RR']){
   const knuckle=joint('Hub_'+ax,ax.endsWith('L')?-.731:.731,.263,ax[0]==='F'?1.018:-1.018);
   joint('Wheel_'+ax,0,0,0,knuckle);
 }
-joint('Controls',.31,.89+lift,.215);
-joint('Helmet',.31,1.065+lift,-.036);
-joint('Sleeves');
+joint('Controls',.31,.89+lift,.245);
 car.updateMatrixWorld();
 const colors=new Map(), groups=new Map();
 function material(name,color,surface='solid'){
@@ -143,6 +141,15 @@ scene.traverse(o=>{
     [10,11].includes(id)?'metal':[12,13,14,15].includes(id)?'lens':'solid';
   const mat=material(o.material.name,id===9?0x365879:id===12?0xaec1d3:id===13?0x567689:o.material.color,surface);
   const geo=o.geometry.clone().applyMatrix4(o.matrixWorld);
+  // Slide the buckets, headrests and belts back to clear the arcade driver's
+  // shoulders. Leave the cage, dash and door panels in their original places.
+  if(tag.startsWith('Cockpit') && [8,19,20].includes(id)){
+    const p=geo.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const z=p.getZ(i);
+      if(z<0 && z>-.44 && Math.abs(p.getX(i))<.54)p.setZ(i,z-.115);
+    }
+  }
   // Keep the lens ribs clear of the curved reflector.
   if(id===13)geo.translate(0,0,.003);
   add(geo,mat,part,!match,(a,b,c)=>{
@@ -165,8 +172,6 @@ if(!nameFaces||!plateFaces||!rimFaces||!cabinFaces)throw Error('Unexpected sourc
 const black=material('Rubber',0x111420),slate=material('Instrument panel',0x303949);
 const white=material('Ceramic',0xfaf8ec),red=material('Vermilion',0xe72d21);
 const yellow=material('Signal',0xffbd23,'lens'),silver=material('Machined',0xb6bfca,'metal');
-const navy=material('Race suit',0x174275),dark=material('Visor',0x11223a,'metal');
-const cyan=material('Visor highlight',0x66c4de,'metal');
 function put(g,m,x,y,z,part='Body'){
   add(g.translate(x,y+lift,z),m,part);
 }
@@ -201,8 +206,8 @@ box(black,0,.642,.577,1.21,.32,.11);
 box(slate,0,.536,-.06,.16,.121,1.21);
 for(const s of [-1,1]){
   box(black,s*.613,.64,-.131,.052,.316,1.67);
-  box(black,s*.31,.558,-.028,.45,.114,.47);
-  box(slate,s*.31,.605,.03,.34,.055,.29);
+  box(black,s*.31,.558,-.143,.45,.114,.47);
+  box(slate,s*.31,.605,-.085,.34,.055,.29);
   rod(black,[s*.542,.762,-.87],[s*.542,.76,-.28],.043);
 }
 box(slate,0,.822,.405,1.14,.107,.127);
@@ -224,35 +229,14 @@ for(const s of [-1,1]){
 }
 rod(silver,[.01,.59,.08],[.01,.83,.04],.013);
 oval(black,.01,.83,.04,.036,.042,.036);
-rod(black,[.31,.83,.38],[.31,.89,.215],.035);
+rod(black,[.31,.83,.38],[.31,.89,.245],.035);
 for(let i=-2;i<=2;i++)box(i<1?yellow:red,.31+i*.028,.968,.332,.018,.01,.02);
-put(new T.TorusGeometry(.138,.016,8,36),black,.31,.89,.215,'Controls');
+// The selector has no native steering wheel. Keep a separate preview mesh.
+put(new T.TorusGeometry(.138,.016,8,36),black,.31,.89,.245,'Controls');
 for(const [dx,dy] of [[-.136,0],[.136,0],[0,-.136]])
-  rod(silver,[.31,.89,.215],[.31+dx,.89+dy,.215],.013,'Controls');
-oval(black,.31,.89,.215,.045,.045,.026,'Controls');
-box(yellow,.31,1.028,.214,.024,.03,.035,'Controls');
-// Seated driver. Gloves pivot with the rim. Sleeve weights are based on
-// distance along the forearm so shoulders stay attached to the harness.
-oval(navy,.31,.813,-.049,.165,.224,.109);
-for(const side of [-1,1]){
-  const shoulder=.31+side*.15,elbow=.31+side*.206,hand=.31+side*.138;
-  rod(navy,[shoulder,.93,-.055],[elbow,.798,.055],.056,'Sleeves');
-  oval(navy,elbow,.798,.055,.056,.056,.056,'Sleeves');
-  rod(navy,[elbow,.798,.055],[hand,.89,.209],.044,'Sleeves');
-  oval(white,hand,.89,.206,.037,.049,.042,'Controls');
-  oval(red,hand,.89,.172,.028,.034,.012,'Controls');
-  rod(red,[.31+side*.113,.978,-.062],[.31+side*.058,.779,.055],.02);
-  rod(navy,[.31+side*.07,.67,-.04],[.31+side*.078,.69,.246],.068);
-}
-oval(white,.31,1.087,-.043,.132,.141,.141,'Helmet');
-oval(red,.31,1.101,-.041,.134,.071,.143,'Helmet');
-oval(white,.31,1.106,-.04,.135,.053,.144,'Helmet');
-oval(black,.31,1.093,.023,.134,.065,.106,'Helmet');
-oval(dark,.31,1.094,.03,.13,.055,.105,'Helmet');
-oval(cyan,.31,1.115,.069,.111,.012,.061,'Helmet');
-oval(white,.31,1.032,.034,.115,.056,.105,'Helmet');
-box(black,.31,1.027,.139,.07,.014,.005,'Helmet');
-
+  rod(silver,[.31,.89,.245],[.31+dx,.89+dy,.245],.013,'Controls');
+oval(black,.31,.89,.245,.045,.045,.026,'Controls');
+box(yellow,.31,1.028,.244,.024,.03,.035,'Controls');
 let count=0;
 for(const {part,mat,points,normals} of groups.values()){
   if(!points.length)continue;

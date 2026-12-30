@@ -27,8 +27,6 @@ function readCompactGT(buffer){
     if(/^Wheel_R[LR]$/.test(name))joint=2;
     if(/^Hub_F[LR]$/.test(name))joint=3;
     if(name==='Controls')joint=4;
-    if(name==='Sleeves')joint=5;
-    if(name==='Helmet')joint=6;
     for(const j of node.children||[])visit(j,origin,joint);
     if(node.mesh===undefined)return;
     for(const primitive of gltf.meshes[node.mesh].primitives){
@@ -66,7 +64,51 @@ function readCompactGT(buffer){
   }
   return {vertices,indices,opaque};
 }
-if(typeof module==='object')module.exports=readCompactGT;
+// A race packet places 14 articulated parts immediately before the shadow
+// and the steering wheel after the road wheels. Some cameras cull joints.
+function fitMiniDriver(words,body,bodyCount,pose,transform){
+  const wheel=body+(bodyCount+4)*20;
+  if(wheel+20>words.length)return null;
+  const src=new Float32Array(words.buffer,words.byteOffset,words.length);
+  const base=src.subarray(body,body+12);
+  const local=i=>transform(base,src.subarray(i,i+12),[],true);
+  const hub=local(wheel);
+  if(!(hub.every(Number.isFinite) && src[wheel+13]>0 &&
+       Math.abs(hub[9]+.36)<.06 && Math.abs(hub[10]-.765)<.06 &&
+       Math.abs(hub[11]+.195)<.06))return null;
+  // Mini GLB +X and +Z are negated in the cabinet coordinate system.
+  const mount=[-.31,.906,-.245],scale=.8;
+  function fit(m,out,f,k){
+    for(let j=0;j<9;j++)m[j]*=scale;
+    for(let j=9;j<12;j++)m[j]=mount[j-9]+scale*(m[j]-hub[j]);
+    f.set(transform(pose,m,[]),k);
+    f[k+12]/=scale;
+    // The Mini draws the current field. Never interpolate the driver
+    // from the unmodified donor matrices of the previous field.
+    out[k+17]=0xffffffff;
+  }
+  // A camera may supply the wheel without all 14 joints.
+  const steering=words.slice(wheel,wheel+20);
+  fit(hub.slice(),steering,new Float32Array(steering.buffer),0);
+  // Walk backwards from the shadow until the first non-cabin instance.
+  // The driver's right hand can cross the centerline to reach the shifter.
+  let first=body-20;
+  const joints=[];
+  while(first>=20 && joints.length<14){
+    const m=local(first-20);
+    if(!(m[9]>-.82 && m[9]<.3 && m[10]>.22 && m[10]<1.2 &&
+         Math.abs(m[11])<.68 && m.every(Number.isFinite)))break;
+    joints.push(m);
+    first-=20;
+  }
+  const driver=words.slice(first,body-20), f=new Float32Array(driver.buffer);
+  for(let k=0;k<driver.length;k+=20)fit(joints.pop(),driver,f,k);
+  return {first,wheel,steering,driver};
+}
+if(typeof module==='object'){
+  module.exports=readCompactGT;
+  module.exports.fitMiniDriver=fitMiniDriver;
+}
 else {
 window.readCompactGT=readCompactGT;
 
@@ -102,18 +144,16 @@ fn turn(a:f32)->mat2x2f{
     v=vec3f(v.x,roll*v.yz);
     n=vec3f(n.x,roll*n.yz);
   }
-  if(joint==1u || joint==3u || joint==6u){
+  if(joint==1u || joint==3u){
     // The brake carrier steers with the hub but does not spin with the rim.
-    let yaw=turn(u.anim.y*select(.265,.20,joint==6u));
+    let yaw=turn(u.anim.y*.265);
     let xz=yaw*v.xz; let nxz=yaw*n.xz;
     v=vec3f(xz.x,v.y,xz.y); n=vec3f(nxz.x,n.y,nxz.y);
   }
-  if(joint==4u || joint==5u){
-    let elbow=joint==5u;
-    let center=select(vec2f(0),vec2f(.31,.906),elbow);
-    let weight=select(1.,smoothstep(-.04,.185,v.z),elbow);
-    let steering=turn(1.18*u.anim.y*weight);
-    v=vec3f(center+steering*(v.xy-center),v.z);
+  if(joint==4u){
+    // Collapse the preview wheel when the arcade rig supplies one.
+    let steering=turn(1.18*u.anim.y);
+    v=vec3f(steering*v.xy,v.z)*(1.-u.params.w);
     n=vec3f(steering*n.xy,n.z);
   }
   let view=u.model*vec4f(v+pivot,1);
@@ -195,9 +235,9 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
      depthStencil:{format:'depth32float',depthCompare:'greater-equal',depthWriteEnabled:!glass}});
  }
  const solid=pipeline(false),panes=pipeline(true);
- let bind,sheet,target,spin,steer,baseY,brake;
+ let bind,sheet,target,spin,steer,baseY,brake,nativeDriver;
  return {
- clear(){target=null;},
+ clear(){target=null;nativeDriver=false;},
  // The selection scene has one rotating car, optionally preceded by
  // the flashing red corner mesh. Reuse its original pose and viewport.
  preview(h,u){
@@ -242,6 +282,13 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
  if(inside&&top>.045)cpu.fill(0,j,j+60);
  }
  if(cpu.length)d.queue.writeBuffer(r.pull.cpu,0,cpu);
+ const rig=fitMiniDriver(words,b,layout.bodyCount,m,ScudGhostTrack.transform);
+ if(rig){
+   nativeDriver=true;
+   // Leave the shadow, car panels, other drivers and guest RAM untouched.
+   if(rig.driver.length)d.queue.writeBuffer(r.pull.instances,4*rig.first,rig.driver);
+   d.queue.writeBuffer(r.pull.instances,4*rig.wheel,rig.steering);
+ }
  const tmp=words.slice(b,b+20*(layout.bodyCount+4));
  for(let j=13;j<tmp.length;j+=20)tmp[j]=0;
  d.queue.writeBuffer(r.pull.instances,4*b,tmp);
@@ -254,6 +301,7 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
  const a=uniform;
  a.set(world.u.subarray(0,16));
  a.set(world.u.subarray(16,28),32);
+ a[43]=nativeDriver?1:0;
  if(sheet!==r.textureRam){
    sheet=r.textureRam;
    bind=d.createBindGroup({layout,entries:[

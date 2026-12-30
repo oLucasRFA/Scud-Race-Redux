@@ -4,6 +4,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const read=require('../src/overlay/compact-renderer');
+const {transform}=require('../src/overlay/ghost-track');
 const dir=path.resolve(__dirname,'../src/overlay');
 const bytes=fs.readFileSync(path.join(dir,'mini-cooper-s-gt.glb'));
 const file=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
@@ -24,7 +25,60 @@ for(let i=0;i<vertices.length;i+=14){
 }
 assert.equal(wheels.size,4);
 for(const y of wheels.values())assert.ok(Math.abs(y)<.001);
-assert.deepEqual(joints,new Set([0,1,2,3,4,5,6]));
+assert.deepEqual(joints,new Set([0,1,2,3,4]));
+const gltf=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)));
+assert.ok(!gltf.nodes.some(n=>/Helmet|Sleeves|Race suit/.test(n.name)));
+const mount=gltf.nodes.find(n=>n.name==='Controls').translation;
+function checkDriver(count){
+  // A rotated donor and a different camera pose catch axis/sign mistakes.
+  const donor=[0,0,1,0,1,0,-1,0,0,1,2,-4];
+  const target=[-1,0,0,0,1,0,0,0,-1,-2,1,-5];
+  const body=20*17, wheel=body+20*(count+4);
+  const words=new Uint32Array(wheel+40);
+  const f=new Float32Array(words.buffer);
+  f.set(donor,body);
+  const part=[1,0,0,0,1,0,0,0,1,-.36,.765,-.195];
+  for(let k=40;k<body-20;k+=20){
+    f.set(transform(donor,[...part.slice(0,9),-.36,.965,.395],[]),k);
+    f[k+12]=1;
+  }
+  f.set(transform(donor,part,[]),wheel);
+  f[wheel+12]=f[wheel+13]=1;
+  const run=()=>read.fitMiniDriver(words,body,count,target,transform);
+  const before=words.slice();
+  const rig=run();
+  assert.deepEqual(words,before);
+  assert.equal(rig.first,40);
+  assert.equal(rig.wheel,wheel);
+  const out=new Float32Array(rig.driver.buffer);
+  const center=transform(target,new Float32Array(rig.steering.buffer),[],true);
+  const head=transform(target,out,[],true);
+  const near=(x,y)=>assert.ok(Math.abs(x-y)<1e-5);
+  near(center[9],-mount[0]);near(center[10],mount[1]);near(center[11],-mount[2]);
+  near(head[10]-center[10],.2*.8);
+  near(head[11]-center[11],.59*.8);
+  near(out[12],1/.8);
+  assert.equal(rig.driver[17],0xffffffff);
+  assert.equal(rig.steering[17],0xffffffff);
+  assert.equal(rig.driver.length,280);
+  assert.equal(read.fitMiniDriver(words.subarray(0,wheel),body,count,target,transform),null);
+  f[wheel+9]+=1;
+  assert.equal(run(),null);
+  f[wheel+9]-=1;
+  f[wheel+13]=0;
+  assert.equal(run(),null);
+  f[wheel+13]=1;
+  f.set(transform(donor,[...part.slice(0,9),.21,.47,-.04],[]),body-80);
+  assert.equal(run().driver.length,280,'Shifting reaches across the center');
+  f[body-100+10]=4;
+  assert.equal(run().driver.length,60);
+  assert.equal(run().first,body-80);
+  f[body-40+10]=NaN;
+  assert.equal(run().driver.length,0);
+  assert.deepEqual(run().steering,rig.steering);
+}
+checkDriver(4);
+checkDriver(5);
 for(let i=0;i<indices.length;i++){
   const k=indices[i]*14;
   assert.equal((vertices[k+13]&7)===4,i>=opaque);
