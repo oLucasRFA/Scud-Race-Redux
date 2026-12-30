@@ -58,6 +58,7 @@
     get active() { return active; },
     get launching() { return !!launch && !launch.result().done && !launch.result().failed; },
     activate(race) {
+      root.ScudReduxCars?.reset();
       active = Object.freeze(normalize(race));
       launch = root.ScudRedux?.autoLaunch ? createLaunch() : null;
     },
@@ -80,6 +81,7 @@
         }
         return;
       }
+      if (ram) root.ScudReduxCars?.field(heap,ptr,ram);
       applyTimeLap(heap, ptr, ram, active);
     }
   };

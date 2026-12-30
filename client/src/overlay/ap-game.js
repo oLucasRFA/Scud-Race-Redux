@@ -777,7 +777,7 @@
       // In the pinned game the confirmed choices survive the rolling start.
       const sel = (permissions || local && game.addresses.version === 3) && field('selecting') ? {} : game.lastSelection || {};
       const course = sel.course || resolveCourse(v);
-      const car = sel.car || resolveCar(v);
+      const car = local && window.ScudReduxCars?.active ? 'Mini Cooper S GT' : sel.car || resolveCar(v);
       const transmission = sel.transmission || resolveTransmission(v);
       const variant = course ? D.variantName(course.course, course.reverse) : null;
       const reasons = [];

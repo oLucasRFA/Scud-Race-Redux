@@ -59,6 +59,7 @@
     }
     if (!b) return;
     const phase=phaseOf(h,b);
+    if (!network && window.ScudReduxCars?.active) { armed=false; rolling=null; stopped=true; return; }
     if (!active && phase===17 && (network || shell.phase==='play')) { armed=true; rolling=null; }
     if (!armed) return;
     if (!active && phase===19 && rolling===null) rolling=n;
