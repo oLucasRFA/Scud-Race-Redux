@@ -1,54 +1,21 @@
 'use strict';
 (function(root){
-  let panel, screen='', action, ready=false, page=false, choosing=false, active=false;
-  let pulse=0, settle=0, spin=0, tune, ram, vertices, loading;
+  let screen='', action, ready=false, page=false, confirm=false, active=false;
+  let spin=0, tune, ram, vertices, loading, unavailable=false;
   function preload(){
-    if(loading || vertices || !root.document)return;
+    if(loading || vertices || unavailable || !root.document)return;
     loading=fetch('/ap/compact-gt.bin').then(async response=>{
       if(!response.ok)throw Error('Compact GT asset unavailable');
       const bytes=new Uint8Array(await response.arrayBuffer());
       if(bytes.length!==3048*144)throw Error('Incomplete Compact GT mesh');
       vertices=bytes;
-    }).catch(console.error).finally(()=>loading=null);
-  }
-  function show(name){
-    if(screen===name)return;
-    screen=name;
-    if(!root.document)return;
-    if(!panel){
-      panel=document.createElement('div');
-      panel.id='reduxGrid';
-      panel.style.cssText='position:fixed;inset:0;margin:auto;width:min(100vw,177.78vh);height:min(56.25vw,100vh);pointer-events:none;z-index:100;font:900 italic min(1.55vw,2.75vh) Arial;color:white;text-align:center';
-      panel.addEventListener('pointerdown',e=>{
-        e.preventDefault();e.stopPropagation();action=e.target.closest('article')?'pick':e.target.closest('button')?.value;
-      });
-      document.body.append(panel);
-    }
-    panel.hidden=!name;
-    if(!name)return;
-    const arrow='<button value="next" aria-label="More cars" style="left:85%">&#10095;</button>';
-    panel.innerHTML=`<style>
-      #reduxGrid button{position:absolute;top:27%;height:16%;width:7%;font:bold 3em Arial;color:white;background:linear-gradient(#ff4031,#b60918);border:.06em solid white;cursor:pointer;pointer-events:auto;box-shadow:0 .1em .25em #0016;transform:skew(-7deg)}
-      #reduxGrid section{position:absolute;inset:16% 14% 25%;background:linear-gradient(120deg,#06112a,#123563);border-block:.22em solid #ffab19;padding:1.6%;display:grid;grid-template-columns:repeat(4,1fr);gap:1%;grid-template-rows:69% auto;box-sizing:border-box}
-      #reduxGrid article{display:grid;align-content:space-evenly;background:#081831;color:#98aec9;border:1px solid #446087}
-      #reduxGrid article:first-child{color:#081831;background:linear-gradient(140deg,#ffe792,#ff9023);border:.18em solid white;cursor:pointer;pointer-events:auto}
-      #reduxGrid strong{font-size:1.6em}
-      #reduxGrid b{background:linear-gradient(90deg,#075445 42%,ivory 42% 47%,#075445 47% 53%,ivory 53% 58%,#075445 58%);height:3em;margin:0 12%;box-shadow:0 .2em .3em #0005}
-      #reduxGrid footer{grid-column:1/-1;align-self:center;line-height:1.5}
-      #reduxGrid aside{position:absolute;bottom:2%;left:32%;width:36%;background:#061530;border-bottom:.2em solid orange;padding:.5em 0}
-    </style>`+(name==='arrow'?arrow:name==='selected'?'<aside>MINI COOPER S GT &nbsp; / &nbsp; HIGH GRIP</aside>':
-    `<button value="back" aria-label="Original cars" style="left:6%">&#10094;</button>
-    <section><article><span>MINI</span><b></b>COOPER S GT<br>HIGH GRIP</article>
-    ${[2,3,4].map(i=>'<article>0'+i+'<strong>---</strong>LOCKED</article>').join('')}
-    <footer>REDUX &nbsp; / &nbsp; 02 OF 02 &nbsp; / &nbsp; ${choosing?'MINI COOPER S GT':'ACCELERATE TO SELECT'}<br>Single Player prototype &middot; Replays unavailable</footer></section>`);
-
-
+    }).catch(error=>{unavailable=true;console.error(error);}).finally(()=>loading=null);
   }
   function reset(){
-    ready=page=choosing=active=false;
-    pulse=settle=spin=0;
+    ready=page=confirm=active=false;
+    spin=0;
     tune=action=null;
-    show('');
+    screen='';
   }
   function field(h,p,base){
     const shell=root.ScudRedux;
@@ -57,39 +24,50 @@
     const phase=h[ram+0x104004], step=h[ram+0x180337], car=h[ram+0x104f47];
     const cmd=action;
     action=null;
+    screen='';
+    if(phase===17)preload();
+    else unavailable=false;
     if(phase===17 && step===3){
-      preload();
-      const steer=h[p+4], neutral=steer>=65 && steer<=190;
+      const steer=h[p+4], cursor=ram+0x180343;
       if(!page){
-        if(car!==7){ready=false;show('');return;}
-        show('arrow');
-        if(neutral)ready=true;
+        // START has priority. The four hidden cars share the stock slots.
+        if(car!==7 || (h[p]&16) || (root.document&&!vertices)){ready=false;return;}
+        screen='arrow';
+        if(steer>=65 && steer<=190)ready=true;
         if(cmd!=='next' && !(ready && steer>190))return;
         page=true;
         ready=false;
       }
-      const gas=h[p+5];
-      h[p+4]=128;h[p+5]=0;
-      if(!choosing){
-        if(steer<65 || cmd==='back'){page=ready=false;show('arrow');return;}
-        if(cmd==='pick'||gas>100)choosing=true;
+      h[p+4]=128;
+      h[p]&=~16;
+      if(steer<65 || cmd==='back'){
+        h[cursor]=15;
+        page=confirm=false;
+        h[p+5]=0;
+        return;
       }
-      show(choosing?'pending':'page');
-      // Drive the original selector to the donor without changing cabinet IDs.
-      if(choosing){
-        if(car!==4){h[p+4]=pulse++%16<6?128:1;settle=0;}
-        else if(++settle>8)h[p+5]=255;
+      // The original cursor moves in five ticks per slot. Keep the second
+      // bank on its only available slot. The cabinet still owns the vehicle
+      // lookup, accelerator confirmation, timer and transmission transition.
+      h[cursor]=0;
+      if(cmd==='pick')confirm=true;
+      if(car!==4){
+        if(h[p+5]>100)confirm=true;
+        h[p+5]=0;
+        return;
       }
+      screen='page';
+      if(confirm)h[p+5]=255;
       return;
     }
     if(phase===17 && step>=4){
-      if(choosing)active=car===4;
-      page=choosing=ready=false;
-      show(active?(step===4?'pending':'selected'):'');
+      if(page)active=car===4;
+      page=confirm=ready=false;
+      if(active && step===4)screen='confirmed';
+      if(active && (step===8 || step===9))screen='summary';
       return;
     }
     if(phase<18 || phase>27)return reset();
-    show('');
     if(!active || phase!==21)return;
     tune??=root.ReduxHandlingLab.create(h[ram+0x104f46]===1?1:0);
     const view=new DataView(h.buffer,ram);
@@ -100,16 +78,40 @@
     if(v)v.forEach((x,i)=>view.setFloat32(0x181278+i*4,x));
     spin+=a[12]/.295;
   }
+  function local(renderer,heap){
+    const s=root.ScudRedux;
+    return s?.mode==='local' && !s.ghost?.active && !s.replays?.watching &&
+      !s.demo && !heap.replay && !renderer.splitGarage && !renderer.linkPaint;
+  }
+  function tiles(renderer,heap,u){
+    const state=local(renderer,heap)?screen:'';
+    root.installCompactTiles(renderer,heap,u,state);
+    return state && state!=='arrow';
+  }
   function upload(renderer,heap,u){
     renderer.compactGT?.clear();
-    if(!active || !vertices || root.ScudRedux?.ghost?.active || root.ScudRedux?.replays?.watching || heap.replay || renderer.splitGarage || root.ScudRedux?.mode!=='local')return;
+    if(!ram || !vertices || !local(renderer,heap))return;
+    const preview=screen==='page'||screen==='confirmed';
     const phase=heap[ram+0x104004];
-    if(phase<19 || phase>27)return;
+    if(!preview && (!active || phase<19 || phase>27))return;
     renderer.compactGT??=root.createCompactGT(renderer,vertices);
-    renderer.compactGT.upload(heap,u,ram,spin);
+    if(preview)renderer.compactGT.preview(heap,u);
+    else renderer.compactGT.upload(heap,u,ram,spin);
   }
-  root.ScudReduxCars={field,reset,upload,get active(){return active;},get screen(){return screen;}};
+  root.ScudReduxCars={field,reset,upload,tiles,get active(){return active;},get screen(){return screen;}};
   root.addEventListener?.('keydown',e=>{
-    if(screen==='page' && e.code==='Enter' && !e.repeat)action='pick';
+    if(screen==='page' && root.ScudRedux.phase==='play' && e.code==='Enter' && !e.repeat)action='pick';
   });
+  // Hit test the same 496 x 384 tile layer in a widescreen viewport.
+  root.addEventListener?.('pointerdown',e=>{
+    if(!screen || root.ScudRedux.phase!=='play' || e.target.id!=='screen')return;
+    const rect=e.target.getBoundingClientRect();
+    const scale=Math.min(rect.height/384,rect.width/496);
+    const x=(e.clientX-rect.left-rect.width/2)/scale+248;
+    const y=(e.clientY-rect.top-rect.height/2)/scale+192;
+    if(y<64||y>=208)return;
+    if(screen==='arrow'&&x>=480&&x<528)action='next';
+    if(screen==='page'&&x>=-32&&x<16)action='back';
+    if(screen==='page'&&x>=16&&x<120)action='pick';
+  },true);
 })(globalThis);

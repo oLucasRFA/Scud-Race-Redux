@@ -1,40 +1,82 @@
 'use strict';
 const assert=require('node:assert/strict');
+const install=require('../src/overlay/compact-tiles');
 require('../src/overlay/redux-cars');
 const cars=global.ScudReduxCars, h=new Uint8Array(0x200100), ram=64;
 global.ScudRedux={mode:'local'};
-function tick(phase,step,id,steer=128,gas=0){
+const cursor=ram+0x180343;
+function tick(phase,step,id,steer=128,gas=0,buttons=0){
   h[ram+0x104004]=phase;
   h[ram+0x180337]=step;
   h[ram+0x104f47]=id;
-  h[4]=steer; h[5]=gas;
+  h[0]=buttons;h[4]=steer;h[5]=gas;
   cars.field(h,0,ram);
+  assert.equal(h[ram+0x104f47],id,'Cabinet owns the selected ID');
   return cars.screen;
 }
+h[cursor]=15;
 assert.equal(tick(17,3,5,255),'');
 assert.equal(tick(17,3,7,255),'arrow');
+assert.equal(h[cursor],15);
 assert.equal(tick(17,3,7),'arrow');
-assert.equal(tick(17,3,7,255),'page');
-assert.equal(h[4],128);
-assert.equal(tick(17,3,7,1),'arrow');
-assert.equal(h[4],128);
-tick(17,3,7);
 tick(17,3,7,255);
-assert.equal(tick(17,3,7,128,255),'pending');
+assert.equal(h[cursor],0);
+assert.equal(h[4],128);
+assert.equal(tick(17,3,4),'page');
+tick(17,3,4,1);
+assert.equal(h[cursor],15);
+assert.equal(h[4],128);
+assert.equal(tick(17,3,7),'arrow');
+tick(17,3,7,255,255);
 assert.equal(h[5],0);
-for(let i=0;i<9;i++)tick(17,3,4);
+assert.equal(tick(17,3,4),'page');
 assert.equal(h[5],255);
-assert.equal(tick(17,4,4),'pending');
-assert.equal(tick(17,5,4),'selected');
+assert.equal(tick(17,4,4),'confirmed');
+assert.equal(tick(17,5,4),'');
+assert.equal(tick(17,8,4),'summary');
 for(const phase of [18,19,20])tick(phase,9,4);
 assert.ok(cars.active);
 cars.reset();
 assert.equal(cars.active,false);
 tick(17,3,7);
 tick(17,3,7,255);
-tick(17,3,7,128,255);
 tick(17,4,7);
 assert.equal(cars.active,false);
+cars.reset();
+tick(17,3,7);
+for(const id of [7,0,2,1,3]){
+  assert.equal(tick(17,3,id,255,0,16),'');
+  assert.equal(h[0],16);
+  assert.equal(h[4],255);
+}
 global.ScudRedux.ghost={active:true};
 assert.equal(tick(17,3,7),'');
-console.log('Redux car selection, return, launch and timeout passed');
+// Model the pinned renderer's tile RAM. Changes must not survive a menu
+// transition even if no dirty bits were set for those banks.
+const gpu=new Uint8Array(0x190000),origin=4096;
+const source=h.subarray(origin,origin+gpu.length);
+source.fill(17);gpu.set(source);
+const renderer={gpuTilegen:true,device:{queue:{
+  writeBuffer(buffer,offset,data,from,size){
+    gpu.set(data instanceof ArrayBuffer?new Uint8Array(data,from,size):
+      new Uint8Array(data.buffer,data.byteOffset,data.byteLength),offset);
+  }
+}}};
+const u={26:origin,28:1};
+const name=(x,y)=>new DataView(gpu.buffer).getUint16(0xf8000+y*128+(x^1)*2,true);
+install(renderer,h,u,'arrow');
+assert.equal(name(60,15),0x2800+1008);
+assert.equal(name(2,8),0x1111);
+install(renderer,h,u,'page');
+assert.equal(name(2,8),0x2800);
+assert.equal(name(17,8),0x2800+252);
+assert.equal(name(0,15),0x2800+1016);
+assert.equal(name(60,15),0x2800+3*252+7*14+13);
+install(renderer,h,u,'summary');
+assert.equal(name(38,4),0x2800);
+assert.equal(name(2,8),0x1111);
+assert.equal(name(37,4),32);
+install(renderer,h,u,'');
+assert.ok(source.every(x=>x===17));
+assert.deepEqual(gpu,source);
+console.log('Native cursor, secret bank, return, launch, timeout and tile restoration passed');

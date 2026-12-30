@@ -27,6 +27,26 @@ const bind=d.createBindGroup({layout:pipe.getBindGroupLayout(0),entries:[{bindin
  let target,spin;
  return {
  clear(){target=null;},
+ // The selection scene has one rotating car, optionally preceded by
+ // the flashing red corner mesh. Reuse its original pose and viewport.
+ preview(h,u){
+   const words=new Uint32Array(h.buffer,u[33],20*u[32]);
+   const f=new Float32Array(h.buffer,u[33],words.length);
+   const layout={};
+   const b=ScudAPPaint.vehicleBase(words,0,layout);
+   if(b<0 || Math.abs(f[b+11]+6)>.01)return;
+   target=[f[b+9],f[b+10]-.04,f[b+11],0,...f.slice(b,b+9).map(x=>.91*x)];
+   spin=0;
+   const instances=words.slice();
+   if(b===20 && f[11]===-24){
+     // The held selector can be one animation tick past the first slot.
+     new Float32Array(instances.buffer)[9]=-17.2;
+   }
+   for(let j=b+13;j<b+20*(layout.bodyCount+4);j+=20)instances[j]=0;
+   d.queue.writeBuffer(r.pull.instances,0,instances);
+   // The CPU-path triangles in this scene are the donor's painted panels.
+   if(u[1])d.queue.writeBuffer(r.pull.cpu,0,new Uint8Array(u[1]*80));
+ },
  upload(h,u,ram,angle){
  const view=new DataView(h.buffer,ram);
  const pose=Array.from({length:12},(_,i)=>view.getFloat32(i<9?0x181250+i*4:0x18121c+(i-9)*4));
