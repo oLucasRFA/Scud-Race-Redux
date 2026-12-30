@@ -9,7 +9,10 @@
       geometry=root.readCompactGT(await response.arrayBuffer());
     }).catch(error=>{unavailable=true;console.error(error);}).finally(()=>loading=null);
   }
+  let collision;
   function reset(){
+    collision?.();
+    collision=null;
     ready=page=confirm=active=false;
     spin=steer=brake=0;
     tune=action=null;
@@ -17,7 +20,7 @@
   }
   function field(h,p,base){
     const shell=root.ScudRedux;
-    if(shell?.demo || shell?.ghost?.active || shell?.replays?.watching)return reset();
+    if(shell?.mode!=='local' || shell.demo || shell.ghost?.active || shell.replays?.watching)return reset();
     ram=base;
     const phase=h[ram+0x104004], step=h[ram+0x180337], car=h[ram+0x104f47];
     const cmd=action;
@@ -68,7 +71,7 @@
     if(phase<18 || phase>27)return reset();
     // The cabinet holds the final selection card into the loading phase.
     if(active && phase===18 && step===9)screen='summary';
-    if(!active || phase>23)return;
+    if(!active || phase>23){collision?.();return;}
     // Integrate the arcade speed once per emulated field. Keep the
     // wheels turning through the rolling start and the finish sequence.
     const view=new DataView(h.buffer,ram);
@@ -78,6 +81,8 @@
     steer+=((phase===21?(h[p+4]-128)/128:0)-steer)*.21;
     brake=phase===21?h[p+6]/255:0;
     if(phase!==21)return;
+    collision??=root.ReduxHandlingLab.createMiniHull();
+    collision(view);
     tune??=root.ReduxHandlingLab.create(h[ram+0x104f46]===1?1:0);
     const a=[0,4,8].map(k=>view.getFloat32(0x18121c+k));
     for(let i=0;i<9;i++)a.push(view.getFloat32(0x181250+4*i));

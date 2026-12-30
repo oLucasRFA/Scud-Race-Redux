@@ -1,6 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const install=require('../src/overlay/compact-tiles');
+global.ReduxHandlingLab=require('../src/overlay/handling');
 require('../src/overlay/redux-cars');
 const cars=global.ScudReduxCars, h=new Uint8Array(0x200100), ram=64;
 global.ScudRedux={mode:'local'};
@@ -37,7 +38,35 @@ assert.equal(tick(17,8,4),'summary');
 for(let i=0;i<70;i++)assert.equal(tick(18,9,4),'summary');
 for(const phase of [19,20])assert.equal(tick(phase,9,4),'');
 assert.ok(cars.active);
+const v=new DataView(h.buffer,ram), hull=0x10d650;
+const donor=[-.947265625,.947265625,.13037109375,1.2099609375,-1.9833984375,2.21826171875];
+donor.forEach((x,i)=>v.setFloat32(hull+i*4,x));
+v.setUint32(hull+24,8);
+v.setFloat32(0x10d0e0,-.364325);
+const bytes=h.subarray(ram+hull,ram+hull+124),original=bytes.slice();
+tick(21,9,4);
+assert.deepEqual(bytes,original,'Unknown slot must stay stock');
+v.setUint8(0x181205,4);
+tick(21,9,4);
+const mini=bytes.slice();
+const near=(at,x)=>assert.ok(Math.abs(v.getFloat32(hull+at)-x)<1e-5);
+near(0,-.84);near(4,.84);near(16,-1.64);near(20,1.63);
+for(let i=0;i<8;i++){
+  near(28+i*12,i%2?.84:-.84);
+  near(32+i*12,i<4?.95:-.30);
+  near(36+i*12,(i&2?1.63:-1.64)+.364325);
+}
+bytes.set(original);
+tick(21,9,4);
+assert.deepEqual(bytes,mini,'Reapply after an arcade rebuild');
 cars.reset();
+assert.deepEqual(bytes,original);
+const apply=global.ReduxHandlingLab.createMiniHull();
+apply(v);
+v.setFloat32(hull,-1);
+apply();
+near(0,-1); // newer car data wins over restoration
+bytes.set(original);
 assert.equal(cars.active,false);
 tick(17,3,7);
 tick(17,3,7,255);
