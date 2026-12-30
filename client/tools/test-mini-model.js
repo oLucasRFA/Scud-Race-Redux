@@ -79,6 +79,40 @@ function checkDriver(count){
 }
 checkDriver(4);
 checkDriver(5);
+// On a ramp the rendered suspension can lift the shell well above the
+// guest road reference. Both rendering and donor removal must follow it.
+function checkJump(){
+  const h=new Uint8Array(0x200000),v=new DataView(h.buffer);
+  const u={1:3,2:1024,32:8,33:2048};
+  const f=new Float32Array(h.buffer,u[33],160),words=new Uint32Array(h.buffer,u[33],160);
+  const basis=[1,0,0,0,1,0,0,0,1];
+  basis.forEach((x,i)=>{v.setFloat32(0x104900+4*i,x);v.setFloat32(0x181250+4*i,x);});
+  v.setFloat32(0x181220,-2.13);v.setFloat32(0x181224,-4.22);
+  for(let k=0;k<8;k++){
+    const x=k<4?0:k%2?.72:-.72, z=k<4?0:k<6?-1.06:1.29;
+    f.set([...basis,x,-.83,-4.15+z],k*20);
+    f[k*20+13]=1;words[k*20+16]=[0,8,22,30][k]??30;
+  }
+  const cpu=new Float32Array(h.buffer,u[2],60);
+  for(let k=0;k<60;k+=20)cpu.set([0,.13,-4.15],k);
+  const writes={},noop=()=>{};
+  const device={queue:{writeBuffer:(key,off,data)=>writes[key]=data.slice()},
+    createBuffer:o=>o.usage,createShaderModule:noop,createBindGroupLayout:noop,
+    createPipelineLayout:noop,createRenderPipeline:noop,createBindGroup:noop};
+  const env={GPUShaderStage:{},GPUBufferUsage:{UNIFORM:4},ScudGhostTrack:require('../src/overlay/ghost-track'),
+    ScudAPPaint:require('../src/overlay/paint-utils'),window:{}};
+  vm.runInNewContext(fs.readFileSync(path.join(dir,'compact-renderer.js'),'utf8'),env);
+  const model=env.window.createCompactGT({device,pull:{cpu:'cpu',instances:'instances'}},{vertices,indices,opaque});
+  model.clear();
+  model.upload(h,u,0,0,0,0);
+  model.draw(new Proxy({},{get:()=>noop}),[{kind:'opaque',v:{full:true,priority:1},
+    u:new Float32Array(28),view:[],scissor:[]}],1);
+  assert.ok(Math.abs(writes[4][29]+.83)<1e-5);
+  assert.ok(writes.cpu.every(x=>!x));
+  for(let i=13;i<160;i+=20)assert.equal(writes.instances[i],0);
+  assert.equal(f[13],1,'Guest packet stays untouched');
+}
+checkJump();
 function checkCockpit(panels){
   const body=100, wheel=body+panels*20;
   const words=new Uint32Array(wheel+20), f=new Float32Array(words.buffer);

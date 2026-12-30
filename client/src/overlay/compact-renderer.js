@@ -93,6 +93,10 @@ function miniCockpit(words,pose,transform){
   }
   return null;
 }
+function rigidMiniPose(m){
+  return m.every(Number.isFinite) &&
+    [0,3,6].every(i=>Math.abs(Math.hypot(m[i],m[i+1],m[i+2])-1)<.02);
+}
 function isMiniHub(hub){
   return hub.every(Number.isFinite) && Math.abs(hub[9]+.36)<.06 &&
     Math.abs(hub[10]-.765)<.06 && Math.abs(hub[11]+.195)<.06;
@@ -317,19 +321,23 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
  const view=new DataView(h.buffer,ram);
  const pose=Array.from({length:12},(_,i)=>view.getFloat32(i<9?0x181250+i*4:0x18121c+(i-9)*4));
  const m=ScudGhostTrack.transform(ScudGhostTrack.camera(view),pose,[]);
- if(!m.every(Number.isFinite)||![0,3,6].every(i=>Math.abs(Math.hypot(...m.slice(i,i+3))-1)<.02))return;
  const distance=view.getFloat32(0x181234);
  speed=Number.isFinite(distance)?Math.min(1,Math.abs(distance)/1.6):0;
  spin=angle;steer=turn;brake=pedal;baseY=1024;
  const layout={};
  const words=new Uint32Array(h.buffer,u[33],20*u[32]);
  const exterior=ScudAPPaint.vehicleBase(words,0,layout);
- const cockpit=exterior<0?miniCockpit(words,m,ScudGhostTrack.transform):null;
+ const cockpit=exterior<0 && rigidMiniPose(m)?miniCockpit(words,m,ScudGhostTrack.transform):null;
  const b=cockpit?.body??exterior;
  if(b<0){target=null;return;}
  insideCabin=!!cockpit || (view.getUint8(0x104004)===21 && m[11]>-2.2 &&
    m[8]>.95 && Math.abs(m[9])<.5 && m[10]<-.8);
- if(cockpit)m.splice(0,12,...new Float32Array(words.buffer,words.byteOffset+b*4,12));
+ // The road reference in RAM stays near the ground over a jump. The
+ // actual panel matrix includes lift, pitch, roll and suspension travel.
+ // Use that same frame of reference to remove the donor's CPU triangles.
+ const body=new Float32Array(words.buffer,words.byteOffset+b*4,12);
+ if(rigidMiniPose(body))m.splice(0,12,...body);
+ else if(!rigidMiniPose(m))return;
  target=[...m.slice(9),0,...m.slice(0,9)];
  {
   const cpu=new Float32Array(h.buffer,u[2],u[1]*20).slice();
