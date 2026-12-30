@@ -23,6 +23,9 @@
     if(shell?.mode!=='local' || shell.demo || shell.ghost?.active || shell.replays?.watching)return reset();
     ram=base;
     const phase=h[ram+0x104004], step=h[ram+0x180337], car=h[ram+0x104f47];
+    // Arcade continues can return directly to the cursor without a new
+    // Redux race activation. Never carry handling or dents to another car.
+    if(active && (car!==4 || (phase===17 && step<=3)))reset();
     const cmd=action;
     action=null;
     screen='';
@@ -86,6 +89,7 @@
     }
     collision??=root.ReduxHandlingLab.createMiniHull();
     collision(view);
+    if(view.getUint8(0x181205)!==4)return;
     tune??=root.ReduxHandlingLab.create(h[ram+0x104f46]===1?1:0);
     const a=[0,4,8].map(k=>view.getFloat32(0x18121c+k));
     for(let i=0;i<9;i++)a.push(view.getFloat32(0x181250+4*i));

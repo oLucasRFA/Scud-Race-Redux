@@ -131,6 +131,10 @@ function checkCockpit(panels){
   }
   const original=words.slice();
   assert.deepEqual(find(),{body,wheel,end:wheel});
+  for(let k=body;k<=wheel;k+=20)f[k+11]-=4.3;
+  assert.deepEqual(read.miniCockpit(words,[...pose.slice(0,11),-4.19],transform),
+    {body,wheel,end:wheel},'Axles disappear at the start of a camera cut');
+  words.set(original);
   const rig=read.fitMiniDriver(words,body,undefined,pose,transform,find());
   assert.equal(rig.driver.length,80,'Cockpit has four arm parts and no shadow');
   assert.deepEqual(words,original);
@@ -161,6 +165,7 @@ async function race(){
     vm.runInNewContext(fs.readFileSync(path.join(dir,name+'.js'),'utf8'),env);
   const h=new Uint8Array(0x200100),v=new DataView(h.buffer,64);
   const api=env.ScudReduxCars;
+  v.setUint8(0x181205,4);
   const log=[];
   env.createCompactGT=(_,model)=>{
     assert.equal(model.opaque,opaque);

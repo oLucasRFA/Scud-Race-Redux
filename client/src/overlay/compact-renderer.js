@@ -69,10 +69,12 @@ function readCompactGT(buffer){
 // panel matrices and steering hub against the local car before replacing it.
 function miniCockpit(words,pose,transform){
   const f=new Float32Array(words.buffer,words.byteOffset,words.length);
-  if(pose[11]<-2.6 || pose[11]>.6)return null;
+  // Switching from chase to bumper drops the axles immediately, while
+  // the camera is still behind the shell. The hub remains identifiable.
+  if(pose[11]<-7 || pose[11]>.6)return null;
   for(let b=0;b<=Math.min(words.length-60,128*20);b+=20){
     if(words[b+16]!==0 || words[b+36]!==8 ||
-       ![9,10,11].every(i=>words[b+i]===words[b+20+i] && Math.abs(f[b+i]-pose[i])<(i===11?1.9:.24)))continue;
+       ![9,10,11].every(i=>words[b+i]===words[b+20+i] && Math.abs(f[b+i]-pose[i])<(i===11?2.05:.24)))continue;
     const base=f.subarray(b,b+12);
     for(let wheel=b+40;wheel<=Math.min(b+80,words.length-20);wheel+=20){
       const hub=transform(base,f.subarray(wheel,wheel+12),[],true);
@@ -343,7 +345,7 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
  const cockpit=exterior<0 && rigidMiniPose(m)?miniCockpit(words,m,ScudGhostTrack.transform):null;
  const b=cockpit?.body??exterior;
  if(b<0){target=null;return;}
- insideCabin=!!cockpit || (view.getUint8(0x104004)===21 && m[11]>-2.2 &&
+ insideCabin=(!!cockpit && m[11]>=-2.6) || (view.getUint8(0x104004)===21 && m[11]>-2.2 &&
    m[8]>.95 && Math.abs(m[9])<.5 && m[10]<-.8);
  // The road reference in RAM stays near the ground over a jump. The
  // actual panel matrix includes lift, pitch, roll and suspension travel.
