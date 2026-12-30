@@ -159,11 +159,12 @@ window.createCompactGT=function(r,{vertices,indices,opaque}){
    return buffer;
  }
  const vb=gpu(vertices,GPUBufferUsage.VERTEX),ib=gpu(indices,GPUBufferUsage.INDEX);
- const uniform=new Float32Array(52);
+ const uniform=new Float32Array(56);
  const ub=d.createBuffer({size:uniform.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
  const module=d.createShaderModule({code:`
 struct Data {
-  proj:mat4x4f, model:mat4x4f, sun:vec4f, fog:vec4f, params:vec4f, anim:vec4f, cabin:vec4f
+  proj:mat4x4f, model:mat4x4f, sun:vec4f, fog:vec4f, params:vec4f, anim:vec4f, cabin:vec4f,
+  damage:vec4f
 }
 @group(0) @binding(0) var<uniform> u:Data;
 @group(0) @binding(1) var sheet:texture_2d<u32>;
@@ -200,7 +201,19 @@ fn turn(a:f32)->mat2x2f{
     v=vec3f(needle*v.xy,v.z);
     n=vec3f(needle*n.xy,n.z);
   }
-  let view=u.model*vec4f(v+pivot,1);
+  var local=v+pivot;
+  if(joint==0u && (u32(tag)&7u)!=5u){
+    // Work in body coordinates so paint, trim and glass follow the same
+    // crease across separate meshes. Keep axles and instruments rigid.
+    let nose=select(u.damage.y,u.damage.x,local.z>0.)*smoothstep(.88,1.65,abs(local.z));
+    let flank=select(u.damage.w,u.damage.z,local.x>0.)*smoothstep(.49,.82,abs(local.x));
+    let door=flank*(1.-smoothstep(.52,1.15,abs(local.z)))*smoothstep(.14,.48,local.y);
+    let fold=1.-smoothstep(.58,1.14,local.y);
+    local.z-=sign(local.z)*nose*(.06+.15*fold);
+    local.x-=sign(local.x)*(.105*door+.038*flank)*(.42+.58*fold);
+    local.y+=fold*(nose*(.065+.036*sin(8.*local.x))+.056*flank)+u.cabin.w;
+  }
+  let view=u.model*vec4f(local,1);
   var clip=u.proj*view;
   clip.y=-clip.y;
   return Out(clip,color,normalize((u.model*vec4f(n,0)).xyz),view.xyz,u32(tag)&7u);
@@ -296,7 +309,7 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
  const solid=pipeline(false),panes=pipeline(true);
  let bind,sheet,target,spin,steer,baseY,brake,nativeDriver,insideCabin,speed;
  return {
- clear(){target=null;nativeDriver=insideCabin=false;speed=0;},
+ clear(){target=null;nativeDriver=insideCabin=false;speed=0;uniform.fill(0,51);},
  // The selection scene has one rotating car, optionally preceded by
  // the flashing red corner mesh. Reuse its original pose and viewport.
  preview(h,u){
@@ -317,7 +330,7 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
    // The CPU-path triangles in this scene are the donor's painted panels.
    if(u[1])d.queue.writeBuffer(r.pull.cpu,0,new Uint8Array(u[1]*80));
  },
- upload(h,u,ram,angle,turn,pedal){
+ upload(h,u,ram,angle,turn,pedal,motion){
  const view=new DataView(h.buffer,ram);
  const pose=Array.from({length:12},(_,i)=>view.getFloat32(i<9?0x181250+i*4:0x18121c+(i-9)*4));
  const m=ScudGhostTrack.transform(ScudGhostTrack.camera(view),pose,[]);
@@ -338,6 +351,10 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
  const body=new Float32Array(words.buffer,words.byteOffset+b*4,12);
  if(rigidMiniPose(body))m.splice(0,12,...body);
  else if(!rigidMiniPose(m))return;
+ if(motion){
+   uniform[51]=insideCabin?0:motion.shake;
+   uniform.set(motion.dents,52);
+ }
  target=[...m.slice(9),0,...m.slice(0,9)];
  {
   const cpu=new Float32Array(h.buffer,u[2],u[1]*20).slice();

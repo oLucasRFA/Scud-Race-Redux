@@ -9,10 +9,10 @@
       geometry=root.readCompactGT(await response.arrayBuffer());
     }).catch(error=>{unavailable=true;console.error(error);}).finally(()=>loading=null);
   }
-  let collision;
+  let collision,animate,body;
   function reset(){
     collision?.();
-    collision=null;
+    collision=animate=body=null;
     ready=page=confirm=active=false;
     spin=steer=brake=0;
     tune=action=null;
@@ -80,13 +80,18 @@
       spin=(spin+distance/.263)%(2*Math.PI);
     steer+=((phase===21?(h[p+4]-128)/128:0)-steer)*.21;
     brake=phase===21?h[p+6]/255:0;
-    if(phase!==21)return;
+    if(phase!==21){
+      if(body)body.shake=0;
+      return;
+    }
     collision??=root.ReduxHandlingLab.createMiniHull();
     collision(view);
     tune??=root.ReduxHandlingLab.create(h[ram+0x104f46]===1?1:0);
     const a=[0,4,8].map(k=>view.getFloat32(0x18121c+k));
     for(let i=0;i<9;i++)a.push(view.getFloat32(0x181250+4*i));
     for(const off of [0x181234,0x181278,0x18127c,0x181280])a.push(view.getFloat32(off));
+    animate??=root.ReduxHandlingLab.createMiniBody();
+    body=animate(a,view.getUint8(0x18134f));
     const v=tune(a,h[p+5],h[p+6]);
     if(v)v.forEach((x,i)=>view.setFloat32(0x181278+i*4,x));
   }
@@ -108,7 +113,7 @@
     if(!preview && (!active || phase<19 || phase>27))return;
     renderer.compactGT??=root.createCompactGT(renderer,geometry);
     if(preview)renderer.compactGT.preview(heap,u);
-    else renderer.compactGT.upload(heap,u,ram,spin,steer,brake);
+    else renderer.compactGT.upload(heap,u,ram,spin,steer,brake,body);
   }
   root.ScudReduxCars={field,reset,upload,tiles,get active(){return active;},get screen(){return screen;}};
   root.addEventListener?.('keydown',e=>{

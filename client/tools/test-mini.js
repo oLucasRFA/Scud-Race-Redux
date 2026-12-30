@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-const {create,profile,mini}=require('./../src/overlay/handling');
+const {create,profile,mini,createMiniBody}=require('./../src/overlay/handling');
 assert.throws(()=>profile('bad',1,1,0,0));
 assert.throws(()=>profile('bad',1.5,1.4,0,0));
 assert.throws(()=>create(2));
@@ -35,4 +35,27 @@ for(const gear of [0,1]){
   bank[4]=.1;
   assert.equal(step(bank,255,0),null);
 }
-console.log('Mini: acceleration, braking, grip, impact pause and gearbox limits passed.');
+const still=createMiniBody();
+assert.equal(still(pose(0,0),0).shake,0);
+const ride=createMiniBody();
+const vibration=ride(pose(0,1),0).shake;
+const jump=pose(-1,1);
+jump[1]=.4;jump[14]=.4;
+assert.notEqual(ride(jump,0).shake,vibration);
+assert.deepEqual([...ride(pose(-2,1),4).dents],[0,0,0,0],'Vertical landing');
+assert.deepEqual([...ride(pose(-50,1),32).dents],[0,0,0,0],'Teleport');
+for(const [index,x,z] of [[0,0,.22],[1,0,-.22],[2,.22,0],[3,-.22,0]]){
+  const animate=createMiniBody();
+  animate(pose(0,1),0);
+  const hit=pose(-1+z,1);
+  hit[0]=x;
+  const damage=Array.from(animate(hit,4).dents);
+  assert.ok(damage[index]>.4 && damage[index]<.6);
+  assert.equal(damage.filter(Boolean).length,1);
+  assert.deepEqual([...animate(pose(-2,1),4).dents],damage,'No repeat while scraping');
+  animate(pose(-3,1),0);
+  hit[2]-=3;
+  assert.ok(animate(hit,4).dents[index]>damage[index]);
+  assert.deepEqual([...createMiniBody()(hit,4).dents],[0,0,0,0],'Fresh race');
+}
+console.log('Mini: handling, gearbox limits, speed vibration and four impact zones passed.');

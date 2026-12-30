@@ -104,10 +104,12 @@ function checkJump(){
   vm.runInNewContext(fs.readFileSync(path.join(dir,'compact-renderer.js'),'utf8'),env);
   const model=env.window.createCompactGT({device,pull:{cpu:'cpu',instances:'instances'}},{vertices,indices,opaque});
   model.clear();
-  model.upload(h,u,0,0,0,0);
+  model.upload(h,u,0,0,0,0,{shake:.003,dents:[.25,0,.5,0]});
   model.draw(new Proxy({},{get:()=>noop}),[{kind:'opaque',v:{full:true,priority:1},
     u:new Float32Array(28),view:[],scissor:[]}],1);
   assert.ok(Math.abs(writes[4][29]+.83)<1e-5);
+  assert.ok(Math.abs(writes[4][51]-.003)<1e-6);
+  assert.deepEqual(Array.from(writes[4].slice(52)),[.25,0,.5,0]);
   assert.ok(writes.cpu.every(x=>!x));
   for(let i=13;i<160;i+=20)assert.equal(writes.instances[i],0);
   assert.equal(f[13],1,'Guest packet stays untouched');

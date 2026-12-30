@@ -64,7 +64,48 @@
       installed=live.slice();
     };
   }
-  const api={profile,mini,create,createMiniHull};
+  // Cosmetic only. The arcade contact timer stays nonzero during a
+  // scrape. Accumulate one dent per impact, never one per render frame.
+  function createMiniBody(){
+    let last,contact=0,shock=0,age=0;
+    const dents=new Float32Array(4); // front, rear, left, right
+    const body={dents,shake:0};
+    return function advance(a,timer){
+      const prev=last,hit=timer>contact;
+      last=a;contact=timer;
+      age++;
+      shock*=.83;
+      if(hit && prev && Math.abs(prev[12])>.12){
+        // Measure both position correction (glancing wall) and velocity
+        // loss (head-on hit) in the previous car frame. Ignore vertical lift.
+        const delta=[0,1,2].map(i=>a[i]-prev[i]-prev[13+i]);
+        const impulse=k=>{
+          let shift=0,dv=0;
+          for(let i=0;i<3;i++){
+            shift+=prev[k+i]*delta[i];
+            dv+=prev[k+i]*(a[13+i]-prev[13+i]);
+          }
+          return Math.abs(shift)>Math.abs(dv)?shift:dv;
+        };
+        if(Math.hypot(...delta)<1.5){
+          const side=impulse(3),end=impulse(9);
+          function dent(index,force){
+            if(!Number.isFinite(force)||Math.abs(force)<=.045)return;
+            const amount=Math.min(1,(Math.abs(force)-.045)*2.8);
+            dents[index]=Math.min(1,dents[index]+amount);
+            shock=Math.max(shock,amount);
+          }
+          dent(end>0?0:1,end);
+          dent(side>0?2:3,side);
+        }
+      }
+      const speed=Number.isFinite(a[12])?Math.min(1,Math.abs(a[12])/1.34):0;
+      body.shake=speed*speed*(.004*Math.sin(age*1.31)+.003*Math.sin(age*.79))+
+        .045*shock*Math.sin(age*1.67);
+      return body;
+    };
+  }
+  const api={profile,mini,create,createMiniHull,createMiniBody};
   if(typeof module==='object')module.exports=api;
   else root.ReduxHandlingLab=api;
 })(globalThis);
