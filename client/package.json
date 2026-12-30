@@ -28,7 +28,7 @@
     "test:profiles": "node tools/test-redux-profiles.js && node tools/test-storage-manager.js",
     "test:replays": "node tools/test-replays.js && node tools/test-ghost.js",
     "test:split": "node tools/test-split.js && node tools/test-split-controls.js",
-    "test:single": "node tools/test-redux-race.js && node tools/test-redux-cars.js && node tools/test-mini.js",
+    "test:single": "node tools/test-redux-race.js && node tools/test-redux-cars.js && node tools/test-mini.js && node tools/test-mini-model.js",
     "test:electron": "node tools/test-electron.js",
     "build:android": "node scripts/build-android.js",
     "test:android": "node tools/test-android-bundle.js",

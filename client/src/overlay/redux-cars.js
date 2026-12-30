@@ -1,19 +1,17 @@
 'use strict';
 (function(root){
   let screen='', action, ready=false, page=false, confirm=false, active=false;
-  let spin=0, tune, ram, vertices, loading, unavailable=false;
+  let spin=0, steer=0, brake=0, tune, ram, geometry, loading, unavailable=false;
   function preload(){
-    if(loading || vertices || unavailable || !root.document)return;
-    loading=fetch('/ap/compact-gt.bin').then(async response=>{
+    if(loading || geometry || unavailable || !root.document)return;
+    loading=fetch('/ap/mini-cooper-s-gt.glb').then(async response=>{
       if(!response.ok)throw Error('Compact GT asset unavailable');
-      const bytes=new Uint8Array(await response.arrayBuffer());
-      if(bytes.length!==3048*144)throw Error('Incomplete Compact GT mesh');
-      vertices=bytes;
+      geometry=root.readCompactGT(await response.arrayBuffer());
     }).catch(error=>{unavailable=true;console.error(error);}).finally(()=>loading=null);
   }
   function reset(){
     ready=page=confirm=active=false;
-    spin=0;
+    spin=steer=brake=0;
     tune=action=null;
     screen='';
   }
@@ -31,7 +29,7 @@
       const steer=h[p+4], cursor=ram+0x180343;
       if(!page){
         // START has priority. The four hidden cars share the stock slots.
-        if(car!==7 || (h[p]&16) || (root.document&&!vertices)){ready=false;return;}
+        if(car!==7 || (h[p]&16) || (root.document&&!geometry)){ready=false;return;}
         screen='arrow';
         if(steer>=65 && steer<=190)ready=true;
         if(cmd!=='next' && !(ready && steer>190))return;
@@ -68,15 +66,22 @@
       return;
     }
     if(phase<18 || phase>27)return reset();
-    if(!active || phase!==21)return;
-    tune??=root.ReduxHandlingLab.create(h[ram+0x104f46]===1?1:0);
+    if(!active || phase>23)return;
+    // Integrate the arcade speed once per emulated field. Keep the
+    // wheels turning through the rolling start and the finish sequence.
     const view=new DataView(h.buffer,ram);
+    const distance=view.getFloat32(0x181234);
+    if(Number.isFinite(distance)&&Math.abs(distance)<5)
+      spin=(spin+distance/.263)%(2*Math.PI);
+    steer+=((phase===21?(h[p+4]-128)/128:0)-steer)*.21;
+    brake=phase===21?h[p+6]/255:0;
+    if(phase!==21)return;
+    tune??=root.ReduxHandlingLab.create(h[ram+0x104f46]===1?1:0);
     const a=[0,4,8].map(k=>view.getFloat32(0x18121c+k));
     for(let i=0;i<9;i++)a.push(view.getFloat32(0x181250+4*i));
     for(const off of [0x181234,0x181278,0x18127c,0x181280])a.push(view.getFloat32(off));
     const v=tune(a,h[p+5],h[p+6]);
     if(v)v.forEach((x,i)=>view.setFloat32(0x181278+i*4,x));
-    spin+=a[12]/.295;
   }
   function local(renderer,heap){
     const s=root.ScudRedux;
@@ -90,13 +95,13 @@
   }
   function upload(renderer,heap,u){
     renderer.compactGT?.clear();
-    if(!ram || !vertices || !local(renderer,heap))return;
+    if(!ram || !geometry || !local(renderer,heap))return;
     const preview=screen==='page'||screen==='confirmed';
     const phase=heap[ram+0x104004];
     if(!preview && (!active || phase<19 || phase>27))return;
-    renderer.compactGT??=root.createCompactGT(renderer,vertices);
+    renderer.compactGT??=root.createCompactGT(renderer,geometry);
     if(preview)renderer.compactGT.preview(heap,u);
-    else renderer.compactGT.upload(heap,u,ram,spin);
+    else renderer.compactGT.upload(heap,u,ram,spin,steer,brake);
   }
   root.ScudReduxCars={field,reset,upload,tiles,get active(){return active;},get screen(){return screen;}};
   root.addEventListener?.('keydown',e=>{
