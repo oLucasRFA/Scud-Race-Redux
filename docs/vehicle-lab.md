@@ -279,7 +279,7 @@ from client with Three.js r180 and the original input to reproduce the edit.
 node tools/vehicle-lab/prepare-mini.mjs /path/to/three /path/to/Mini-Cooper-S-GT-96.glb src/overlay/mini-cooper-s-gt.glb
 ~~~
 
-The GLB has 67,706 triangles, 87 meshes and 38 materials. It uses meters,
+The current GLB has 61,214 triangles, 78 meshes and 35 materials. It uses meters,
 +Y up and +Z forward. The 16 mm lift changes the shell and interior height
 relative to the axles. The suspension and collision physics remain those
 of the donor. The model keeps the original racing graphics, removes the
@@ -288,9 +288,8 @@ branding. The deck under the seats is open for the new cabin.
 
 The client reads a fixed subset of GLB with translation-only pivots and
 indexed geometry. Hub nodes steer the front calipers with the wheels.
-Wheel nodes roll about local X using a radius of 263 mm. The steering
-wheel, gloves, sleeves and helmet respond to the filtered steering input.
-These motions run in the game shader. The GLB has no baked motion clips.
+Wheel nodes roll about local X using a radius of 263 mm. The GLB has
+no baked motion clips. The original custom driver was retired on December 30.
 
 The stock GTs use RGB555 reflection maps for bodywork and glass. The Mini
 samples those maps from the player's running cabinet with its own normals,
@@ -303,3 +302,18 @@ in both directions and brake input. Inspected front, rear, side, cockpit
 and race views. Run node tools/test-mini-model.js from client to check
 the bundled asset and motion without a ROM. Physical mobile performance,
 finish cameras and full-lap testing remain open.
+
+### 2026-12-30 - Arcade driver
+
+The Mini uses the active cabinet's animated driver and steering wheel.
+The client positions up to 14 visible parts relative to the steering hub,
+scales them together to 80% and moves them into the Mini's seat. The
+renderer writes only the fitted instances to the GPU. The ROM and its
+animation data stay local. The GLB supplies a wheel for selection and
+frames without a native wheel. The selector shows an empty driver's seat.
+
+Windows Edge tests with simulated controls verified all 14 parts in 102
+Super Beginner and 229 Beginner Day race fields. Close-up camera checks
+covered both steering directions. Switching through the four cabinet
+views also tested partial driver visibility. The first-person dashboard
+still comes from the Porsche. Native Android and finish views remain open.
