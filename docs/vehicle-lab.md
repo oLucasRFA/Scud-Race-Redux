@@ -279,7 +279,7 @@ from client with Three.js r180 and the original input to reproduce the edit.
 node tools/vehicle-lab/prepare-mini.mjs /path/to/three /path/to/Mini-Cooper-S-GT-96.glb src/overlay/mini-cooper-s-gt.glb
 ~~~
 
-The current GLB has 61,214 triangles, 78 meshes and 35 materials. It uses meters,
+The current GLB has 61,958 triangles, 81 meshes and 37 materials. It uses meters,
 +Y up and +Z forward. The 16 mm lift changes the shell and interior height
 relative to the axles. The suspension and collision physics remain those
 of the donor. The model keeps the original racing graphics, removes the
@@ -315,5 +315,22 @@ frames without a native wheel. The selector shows an empty driver's seat.
 Windows Edge tests with simulated controls verified all 14 parts in 102
 Super Beginner and 229 Beginner Day race fields. Close-up camera checks
 covered both steering directions. Switching through the four cabinet
-views also tested partial driver visibility. The first-person dashboard
-still comes from the Porsche. Native Android and finish views remain open.
+views also tested partial driver visibility.
+
+### 2026-12-30 - Mini cockpit
+
+The cockpit packet drops the wheel axles used to identify exterior cars.
+The renderer checks the local panel transforms, color tables and steering
+hub instead. The bumper transition can also drop the hub. Only the Mini
+uses this path. The Mini's own bonnet and instrument panel remain visible
+with the cabinet's animated hands. The center dial reads the same travel
+per field as the road wheels. The two smaller gauges are decorative.
+
+At the same point on Beginner Day, the Porsche and Ferrari show mostly
+bonnet, the Viper exposes its round instruments and the McLaren shows both
+hands. The Mini keeps its three round dials, matte dash and low steering
+wheel below the driving line. The cockpit omits the overhead sun strip.
+
+Windows Edge with simulated controls covered the cockpit, bumper, return
+to cockpit, near chase and far chase in a 395-field run. Physical Android,
+finish cameras and complete races remain unverified.

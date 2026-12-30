@@ -197,7 +197,7 @@ manual equivalent. Preserve the original cabinet cars.
 
 #### Mini Cooper S GT — High Grip
 
-The [selection prototype](vehicle-lab.md#arcade-selection) reached the track in both gearboxes. The Mini uses the [live arcade driver and steering wheel](vehicle-lab.md#mini-96-model) in exterior race views. It still shares the Porsche drivetrain, cockpit camera and collision shape. Single Player only. Replay recording remains disabled for this vehicle.
+The [selection prototype](vehicle-lab.md#arcade-selection) reached the track in both gearboxes. The Mini has its own dashboard, bonnet and working speedometer. It uses the [live arcade driver and steering wheel](vehicle-lab.md#mini-96-model) in exterior and cockpit views. It still shares the Porsche drivetrain and collision shape. Single Player only. Replay recording remains disabled for this vehicle.
 
 [Experimental handling tests](vehicle-lab.md#mini-cooper-s-gt) cover rolling
 acceleration, lateral slip and separate AT/MT speed limits on the Porsche chassis.
