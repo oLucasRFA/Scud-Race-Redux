@@ -5,6 +5,10 @@ The [vehicle roadmap](redux-roadmap.md#custom-vehicle-expansion-prototype) owns 
 roster, handling goals, reference links and default colors. This guide covers
 how to build and review original art. Lucas approves changes to the design.
 
+**Resume here** — [Mini integration findings](#mini-integration-findings)
+cover the first playable prototype. The [lab notebook](vehicle-lab.md#mini-96-model)
+contains the export command, measurements, test scope and earlier experiments.
+
 ## Start with the race camera
 
 1. Read the car's roadmap entry. Pick three things a player must recognize
@@ -108,6 +112,71 @@ and the [roadmap](redux-roadmap.md#custom-vehicle-expansion-prototype).
   design and aero details need visual review. Keep them editable. Record
   approvals in the next handoff.
 
+## Mini integration findings
+
+**December 30, 2026 · Single Player** · `mini-cooper-s-gt` · #96.
+The working baseline is the [bundled GLB](../client/src/overlay/mini-cooper-s-gt.glb).
+Keep the owner's Blender export as the input to the [preparation script](../client/tools/vehicle-lab/prepare-mini.mjs).
+Running the script on its own output would repeat the shaping and interior work.
+The original Blender project is not required to play.
+
+### Match the arcade at driving distance
+
+Compare on Beginner Day at the same point after the rolling start, with the
+same aspect ratio and camera. The Porsche and Ferrari show mostly bonnet.
+The Viper exposes round instruments. The McLaren frames both hands around a
+central wheel. The Mini keeps three dials low in the frame, a matte fascia
+and a strip of green bonnet. Only the center speedometer moves. Check its
+direction under braking and confirm the red marks sit on the high-speed side.
+
+| Symptom | What worked on #96 | Check on the next car |
+| --- | --- | --- |
+| Boxy highlights or floating graphics | Crown the bonnet and roof, soften the arches and apply the same deformation to glass, normals and decals. Keep door graphics flat. | Sweep the light across the roof and inspect numbers at chase distance. |
+| Cabin hidden behind glass | The source had a solid deck across the beltline. Open it on existing loops. Draw opaque surfaces first and outward-facing glass last without depth writes. | Inspect both sides and the rear shelf. Check that the glass reflects while the driver stays visible. |
+| Wheels float or brakes spin | Raise the shell and interior 16 mm together. Keep the tires tangent to the ground. Roll the wheels around local X, steer the front hubs and keep calipers on the hubs. | Measure the new tire radius. The Mini uses 263 mm. Integrate travel once per emulated field. |
+| Driver overlaps the headrest | Remove the duplicate pilot. Move the entire seat, trim and belts together. A partial vertex selection stretched 32 triangles. | Inspect the seat edges and both hands at full lock and during a gear change. |
+| Roof or sun strip blocks the HUD | Keep the roof intact outside. In first person, omit the glass pass and clip overhead and rear geometry. Hold the eye inside the cabin during the camera cut. | Check the horizon, side pillars and mirrors throughout the transition. |
+
+### Runtime boundaries that matter
+
+- **Selection.** [The selector](../client/src/overlay/redux-cars.js) uses a
+  page and cursor separate from the cabinet vehicle ID. Page two starts
+  after McLaren. The Mini still resolves to Porsche ID 4. Preserve the
+  START secret bank, return to McLaren, transmission and confirmation.
+  The selector supplies no driver, so keep an empty seat and preview wheel.
+- **Rendering.** The [renderer](../client/src/overlay/compact-renderer.js)
+  accepts translation-only pivots and indexed triangles. Bake rotations and
+  scale. Use meters, +Y up and +Z forward. Cabinet X and Z are reversed.
+  The current export has 61,958 triangles, 81 meshes and 37 materials.
+  Treat these as measurements for this asset. Sample the running cabinet's
+  reflection maps and match its sun, ambient light and fog.
+- **Driver.** Exterior packets can carry 14 animated parts before the
+  shadow and a steering hub after the road wheels. Fit the parts around
+  that hub as a group. The Mini uses 80% scale and a GLB mount at
+  (0.31, 0.906, 0.245) m. Re-measure both for another cabin. Disable
+  interpolation from the donor's previous pose on adjusted instances.
+  Preserve the native shifter reach across the centerline.
+- **Camera.** The four-wheel matcher fails in cockpit view. Match the
+  local panel transforms, color tables and hub. The interior can send
+  only four arm parts and no shadow. The bumper transition can omit the
+  hub too. Recheck these signatures for each donor and engine revision.
+  Replace both CPU-painted panels and GPU instances. Leave rivals intact.
+- **Physics and identity.** High Grip adjusts the donor's motion. Wheel
+  placement, visual ride height and body shape do not change collisions.
+  Porsche transmission and collision geometry remain. Validate stable IDs
+  before enabling replay, network, split-screen or GT Studio support.
+
+### Reproduce and continue
+
+From `client`, run `node tools/test-mini-model.js`, `node tools/test-mini.js`
+and `node tools/test-engine-patch.js`. Follow the [selector test](vehicle-lab.md#arcade-selection)
+with a local ROM. Check cockpit → bumper → cockpit → near chase → far chase.
+Compare steering, braking, gear changes and the hood color at each cut.
+Windows Edge with simulated controls covered 395 fields in the camera run.
+The four stock references used the same course. Physical Android, a full
+race and finish cameras remain open. Next, repeat these checks through the
+finish before using the Mini as the template for another body.
+
 ## Assembly and handoff
 
 Suggested authoring convention for new work, subject to the importer.
@@ -123,9 +192,9 @@ Suggested authoring convention for new work, subject to the importer.
 
 Record triangle and material counts after export. Compare variants on the
 target renderer before setting budgets. Maintain the original IDs, saves,
-replays and paint codes. The [planned integration](redux-roadmap.md#asset-direction-and-integration)
-still requires a verified asset path. Do not register or replace a playable
-car as part of an art review.
+replays and paint codes. Use the [Mini prototype](#mini-integration-findings)
+as a reference. Keep new roster entries in review until their own asset
+path, cockpit fit and vehicle identity have been checked.
 
 ### Resume a review
 
