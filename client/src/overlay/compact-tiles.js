@@ -11,6 +11,8 @@
     I:'1f04040404041f',K:'11121418141211',L:'1010101010101f',M:'111b1515111111',
     N:'11191915131311',O:'0e11111111110e',P:'1e11111e101010',R:'1e11111e141211',
     S:'0f10100e01011e',T:'1f040404040404',U:'1111111111110e',W:'11111115151b11',
+    '0':'0e11131519110e','1':'040c040404040e','2':'0e11010204081f',
+    '4':'02060a121f0202','5':'1f10101e01011e','7':'1f010204080808','8':'0e11110e11110e',
     Y:'11110a04040404','3':'1e01010e01011e','6':'0e10101e11110e','9':'0e11110f01010e'
   };
   // Artwork is generated once, at the arcade's own pixel resolution.
@@ -185,6 +187,48 @@
       if(state==='page')place(arrows[1],0,15);
     }
   }
+  // The 496-wide cabinet uses 2x2 tile digits in the transmission
+  // chooser. Only replace the two exact donor values while visible.
+  function speeds(){
+    const p=root.ReduxVehicles.resolve('mini-cooper-s-gt').physics;
+    // Displayed road speed calibrated against the live arcade HUD.
+    return [p.automatic,p.manual].map(step=>String(Math.round(step*207.36)));
+  }
+  // Software tilegen has already rasterized the tile layer. Test for
+  // two matching leading threes and a distinct last digit on each side
+  // before drawing over the two numbers, never the transitioning cards.
+  function softwareSpeeds(front){
+    function same(a,b){
+      let ink=false;
+      for(let j=184;j<200;j++)for(let k=0;k<16;k++){
+        const row=j*496+k;
+        if(front[row+a]!==front[row+b])return false;
+        if(front[row+a]>>>24)ink=true;
+      }
+      return ink;
+    }
+    if(!same(136,152)||!same(136,376)||!same(392,408)||same(136,168))return;
+    speeds().forEach((digits,i)=>{
+      const start=i?376:136;
+      for(let y=0;y<16;y++)for(let x=0;x<48;x++){
+        const row=parseInt(glyphs[digits[x>>4]].slice((y>>1)*2,(y>>1)*2+2),16);
+        const bit=Math.floor((x%16)/3);
+        const lit=bit<5 && (row&(16>>bit));
+        front[(184+y)*496+start+x]=lit?(y<5?0xff88bbff:y<9?0xffffffff:0xffffb72a):0xff081020;
+      }
+    });
+  }
+  function patchDigits(map,x,old,value){
+    for(let row=0;row<2;row++)for(let i=0;i<6;i++){
+      const index=(23+row)*32+((x+i)>>1),shift=(x+i)&1?0:16;
+      if(((map[index]>>>shift)&65535)!==0x300+4*old[i>>1]+2*row+(i&1))return;
+    }
+    for(let row=0;row<2;row++)for(let i=0;i<6;i++){
+      const index=(23+row)*32+((x+i)>>1),shift=(x+i)&1?0:16;
+      const id=0x300+4*value[i>>1]+2*row+(i&1);
+      map[index]=(map[index]&~(65535<<shift))|(id<<shift);
+    }
+  }
   function install(renderer,h,u,state){
     const previous=renderer.compactTiles;
     if(!state&&!previous)return;
@@ -192,7 +236,8 @@
     if(!renderer.gpuTilegen){
       if(!u[9])return;
       const front=new Uint32Array(h.buffer,u[9],496*384).slice();
-      if(state==='summary' && !front.subarray(36*496+304,36*496+416).some(c=>c>>>24))state='';
+      if(state==='summary' && !front.subarray(36*496+304,36*496+416).some(c=>c>>>24))state='gears';
+      if(state==='gears'||state==='summary')softwareSpeeds(front);
       layout(state,(s,x,y)=>{
         for(let j=0;j<s.h;j++)for(let i=0;i<s.w;i++){
           const c=colors[s.data[j*s.w+i]];
@@ -206,7 +251,12 @@
       const map=new Uint32Array(h.buffer,origin+names,32*26).slice();
       // Summary art appears a field after the state change and clears
       // before the grid. Only cover a real card in layer zero.
-      if(state==='summary' && map[4*32+19]!==0x31003101)state='';
+      if(state==='summary' && map[4*32+19]!==0x31003101)state='gears';
+      if(state==='gears'){
+        const [at,mt]=speeds();
+        patchDigits(map,17,'337',at);
+        patchDigits(map,47,'344',mt);
+      }
       if(state){
         const flash=state==='confirmed' && (map[10*32+5]&0x20000000)===0;
         layout(state,(s,x,y)=>{

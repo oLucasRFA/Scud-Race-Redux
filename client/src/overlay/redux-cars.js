@@ -71,6 +71,7 @@
       if(page)active=car===entry.slot?entry:null;
       page=confirm=ready=false;
       if(active && step===4)screen='confirmed';
+      if(active && step>=5 && step<=7)screen='gears';
       if(active && (step===8 || step===9))screen='summary';
       return;
     }

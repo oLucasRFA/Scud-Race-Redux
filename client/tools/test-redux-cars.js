@@ -35,7 +35,7 @@ assert.equal(h[5],0);
 assert.equal(tick(17,3,4),'page');
 assert.equal(h[5],255);
 assert.equal(tick(17,4,4),'confirmed');
-assert.equal(tick(17,5,4),'');
+assert.equal(tick(17,5,4),'gears');
 assert.equal(tick(17,8,4),'summary');
 for(let i=0;i<70;i++)assert.equal(tick(18,9,4),'summary');
 for(const phase of [19,20])assert.equal(tick(phase,9,4),'');
@@ -132,3 +132,44 @@ install(renderer,h,u,'');
 assert.ok(source.every(x=>x===17));
 assert.deepEqual(gpu,source);
 console.log('Native cursor, secret bank, return, launch, timeout and tile restoration passed');
+
+// Verify the native 2x2 numeral layout, including the first field of
+// the summary where the outgoing transmission page is still visible.
+const tileSource=new DataView(source.buffer,origin);
+function putDigits(x,value){
+  for(let i=0;i<6;i++)for(let j=0;j<2;j++){
+    tileSource.setUint16(0xf8000+(23+j)*128+((x+i)^1)*2,0x300+4*value[i>>1]+j*2+(i&1),true);
+  }
+}
+putDigits(17,'337');
+putDigits(47,'344');
+for(const stage of ['gears','summary']){
+  install(renderer,h,u,stage);
+  for(const [x,digits] of [[17,'278'],[47,'286']]){
+    for(let i=0;i<6;i++)for(let j=0;j<2;j++)
+      assert.equal(name(x+i,23+j),0x300+4*digits[i>>1]+j*2+(i&1));
+  }
+}
+putDigits(17,'335');
+install(renderer,h,u,'gears');
+assert.equal(name(17,23),0x30c,'Unrecognized digits stay untouched');
+install(renderer,h,u,'');
+assert.deepEqual(gpu,source);
+
+// First summary field can still contain the transmission labels.
+const frame=new Uint32Array(h.buffer,origin,496*384);
+frame.fill(0);
+for(const [x,word] of [[136,'337'],[376,'344']]){
+  for(let k=0;k<3;k++)frame[184*496+x+k*16]=0xff000000+Number(word[k]);
+}
+const untouched=frame.slice();
+let output;
+const software={device:{queue:{writeTexture(_,pixels){output=pixels;}}}};
+install(software,h,{9:origin},'gears');
+const speedPage=output.slice();
+assert.notDeepEqual(speedPage,untouched);
+install(software,h,{9:origin},'summary');
+assert.deepEqual(output,speedPage);
+install(software,h,{9:origin},'');
+assert.deepEqual(output,untouched);
+assert.deepEqual(frame,untouched);
