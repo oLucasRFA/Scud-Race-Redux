@@ -17,6 +17,89 @@
   const colors=[null,0x080c14,0xf8f8f8,0xff2211,0xffbc26,0x08332a,0x005640,
     0x05775a,0x153048,0x29445c,0x94a8b4,0xced6dc,0x29303c,0x7a0010,0x061d17];
   for(let i=0;i<24;i++)colors.push((92+i*6)*0x010101);
+  // BEGIN MINI CARD (tools/vehicle-lab/mini-card.js)
+  const ink='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ+-';
+  const miniPalette=[
+    0xffffff,0x070a0d,0xfc9a1b,0x63829f,0x9c2631,0xef99a2,0x1e7141,0xffff90,
+    0xa69149,0xabc2d6,0xdee345,0x503016,0x665a5b,0xe5616f,0x5dab61,0xa9a694,
+    0x1d2e40,0xb9681c,0xf6c7cc,0x7b6722,0xac5457,0xd9c67f,0x304f6c,0x887e72,
+    0xcdb13a,0xd4e9ed,0x4a662b,0xb97b77,0x7aae90,0x35915c,0xffcf99,0xcbb5b0,
+    0x4f6d7c,0x8ea5b7,0x473547,0x722029,0xa2ce9f,0xdbe3c2,0x13502d,0x9c6d37,
+    0xc5af66,0x794342,0x446d57,0xa7aa2d,0x0d2c1f,0x679279,0x847d4f,0xa69d6a,
+    0x8e9093,0x5c914a,0xac481c,0xebec27,0xc7d2d9,0x35332b,0x7db671,0xe39b42,
+    0xbbd6b1,0xc1928b,0x6c6f71,0xa43d44,0xacb0b1,0xf1efe9,0x275243,0x726944,
+  ];
+  const miniPhoto=[
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '.............................................................00000',
+    '..................................................0000000000000000000000',
+    '...........................................000000000000000000000000000000000',
+    '.....................................000000000000000000000000000000000000000000',
+    '.................................00000000000000000000000000000000000000000000000',
+    '...............................000000000000000000000000000000000000000000000000ZU',
+    '...............................JAAQ0000000000000000000000000000000000000ZQYMW+CCC',
+    '..............................G8++C6JAp00000000000000000000000000ZQYMW+IIggggmgIC',
+    '..............................HBQQMG+C6tJUZ0000000000000000pYfWG+IIIgggmmwwwwwwgCC',
+    '.............................+afYYvQpfW++C6sQ00000000QYMW+IIIIg+Ig3wm+mmmmmmmwwmICL',
+    '.............................+wxQQMMQnMZpYWG+GJssJGRIIIgmm+gggg+IIwmw++mmmmmmmmmICGRqq',
+    '..........................6.+mmm3wxQQZnMWuMBPItt6CRgmm+mmmggggg+IIwmm+mmmmmmmmmmgCCRRRRRy',
+    '.........................6t6+mmw3mmmw3Y9Quf7H+tt6Iymmm++mmmm+mmmgIwmmgmwm++mmmmmmICRRRWWW',
+    '.........................C6gmmm3wmmmmmmmwMYaq6t66Iymmm+mmcmmymmmgImmmgmmmmmm+++mmIC..IRI',
+    '..........................gmmmm3mmmmmmmmmmmmItt66gmmmmmmyymyymmmgImmmggmmmmmmmmm+gCC',
+    '..........................gmmmwwwwwmmmmmmmmm+tt6Cgmmmm++cymcmmmmgIgmm+gmmmmmmmmmmgCC',
+    '.........................Immmmmmmwwwwwwmmmm+6t66Igmmmmg+cmmcmmmmgIg+mmgmmmmmmmgggICC',
+    '.........................+ggg+gg+mmmwwwwwwwItt66Immmm+gyymmymmmmg1gmggg+gggIIIICCCCCC',
+    '.....................CCC6GJMygmmmmmmmmmwwwmCtt6Cgmmmmggmymyymmm+mIIgggIIIICCCCCC66CCC',
+    '..................GSfUZBQQUQUG++gg+mgggmmw+6t66Cgm66+ggmmmmmmmgggICIICCCC6666CCCCCCCC+',
+    '...............GJB0ZUYrVrn6Jnv5MGC++mmmmmmItt66Im+C6CgmmgggIIIIICCCCC6666CCCCCCCCCCCCG',
+    '............6NU0ZUYvd5d5555Ut6tfYsYQMy+mmmItt6CIgggCIgIIIIICCCCC66CCCCqqCCCCCCCCCCCCCG',
+    '........666NU0Zs6sVid5d5QssAQ000pZUAsN+++g+t66CIgIIIIICCCCC66CCCCCCqhOhhCCCC6tt666CCCR',
+    '.......pW6S00At6666JfvssAZ00BAe666666666666666CCCCCCC666CCCCCC+GJGCjDjqqCCC6tttt6+CCCR',
+    '.......pYqZZJttttttttAZ00BAet66666666666666666CC666CCCC+GWCCCCGWJCCCCCCCCC6eeet6I1III+',
+    '......3QppZZCJNttttsZ00UNnGttt666tttttttt66666CCCC+qWnrrrnCCCCCC+CC+CCCCCCtttt+IIII11I',
+    '.......YQxQZYWKx6tQ00BStttt666tttttttt6666CCCCCCCMkrVVvVrfCCCC+WnkrrVnCCC6ttt6IRcRRI1I',
+    '.......xQ9xYQpQJCJZ0Aettt66tttttttt6666CCCCCCCCCCMrVYfMVvfCCCWVVvvvVvrGCCttt6gIyWLWRI1R',
+    '.......MQYYYxYYQpUZUGJGtt6tttttt66666CCCCCCCCCCCCnfVVBV4XYCCYrvvVkrrrMCC6666CIRE-ajnI1I',
+    '........xY9xYYxYYQpvxppGt6tttt6666CCCCCCCCCCCCCCCMV44vXVrYCJrBrkrVvfs+CC6666gIWKooofR1C',
+    '.......2nQYYYYQxYYYpQppp+66tt66CCCCC6666CCCCCCCCCMXVkV4VvYCGnnWJJJGGCCCC6666IREHDHHly1I',
+    '.......h-QY9YYYxYM9Q99ppf6666CCCC+ttt66666CCCCCCCMXvkr444YCC+WJJGCCCRCCC666CIcO8WLoly1I',
+    '......McRQ9YY9YYx9YQMx9pQCCCCCCC6ttttt6CIIC+CCCCCMXk4k4B4fCCCCC++GJRzCCC666CIcTo88HvI1I',
+    '.......GWc9Q9YQYYYxxYM99QCCCCCC6teet6III111ICCCCCMVXkr4B4YCC+WGJG+CCCCCC666CIcDo8olMI',
+    '.......CGWWWvp9Y9YQMWMxYMIICCCCttttGIIIRRI11ICCCCMvvkvXXkYC++GCCCCCC66666C6C1RWoo8vR',
+    '.......IGCCWWWYpQYYWCMxxRIC6CC6ttt6IIRcyyRI11ICCCMk4XBvrfJCCCCCC66666mwqqq6C1IyLvMR',
+    '.....RRg+IICCWncYZQGCCqCC666C666ttCIIyWnncgI1IICCMvrMJGCCCCC666GJ+q33m+gRRI111IRyRR',
+    '.....RRyIIggICCcWcWCCD2bC666C66666IIRE-KH-nI11ICC++CCCCC666GCWVrVqCggRR.......1RR',
+    '.....RRyIIIIggICCcWcRjhbC666C6666CIRn88oD8LyI1IICCCC666JsfVfqnWcRRI',
+    '.......RRRIIIgggICCWnnyRCCC6C6666IIW--D8oo8nI1C666+qyqVVrncyIRR',
+    '........RRRRIIIgggIG+RcWcRC66666CIILooDL8OoMI1CC+krrFCcyRRI',
+    '..........RRRRIIzRIcIICCR+666666CIIncHKGooEnI1CqqFFRIRI',
+    '............RRRRzzgcIIICC66CCCC6CIILaooE-ovyI1IRRRI',
+    '..............RRRRGyI1IIC6CCCCC6CIIL-Ko8olYIIR',
+    '................RRcRIIIIC6CCCCCCC1Ic-o888QR1',
+    '.................IRRRRRCC6CCCCCCC1IIcflvYRI',
+    '....................RRRRRRCRRRRRI11IIRyyRR',
+    '.......................RRRRRRII....11Ryy',
+    '',
+    '',
+    '',
+    '',
+    '',
+  ];
+  // END MINI CARD
+  const spot=colors.length;
+  for(let k=0;k<56;k++)colors.push(0x020718+k*0x010102+Math.round(k*.62)*0x100);
+  const photo=colors.length;
+  colors.push(...miniPalette);
   const banks=new Uint32Array(1024);
   for(let i=0;i<banks.length;i++){
     const c=colors[i&255];
@@ -29,8 +112,8 @@
     function rect(x,y,width,height,c){
       for(let j=y;j<y+height;j++)data.fill(c,j*w+x,j*w+x+width);
     }
-    function text(word,y,scale,color,italic=false,width=scale){
-      const x=Math.floor((w-(word.length*6-1)*width)/2);
+    function text(word,y,scale,color,italic=false,width=scale,center=w/2){
+      const x=Math.floor(center-(word.length*6-1)*width/2);
       for(let k=0;k<word.length;k++){
         const glyph=glyphs[word[k]];
         if(!glyph)continue;
@@ -52,20 +135,30 @@
     box(0,0,112,136,1);
     box(1,1,110,134,i?9:11);
     for(let j=0;j<22;j++)box(2,2+j,108,1,15+(i?10-(j>>1):23-j));
-    text(label,7,2,1,true);
-    text(label,5,2,i?10:2,true);
-    box(2,24,108,110,i?1:14);
-    for(let j=0;j<102;j++)box(4,28+j,104,1,i?(j<48?8:12):j<48?6:5);
-    for(let j=0;j<2;j++)for(let k=0;k<26;k++)if((j+k)%2===0)box(4+k*4,122+j*4,4,4,i?9:7);
     if(!i){
-      box(9,51,94,54,1);
-      box(10,50,92,52,2);
-      box(12,52,88,48,7);
-      for(const x of [47,59])box(x,52,6,48,2);
-      box(34,66,44,21,5);
-      text('96',69,2,2,true);
-      text('COOPER S GT',110,1,2,true);
+      text('MINI',4,1,1,true,2,36);
+      text('COOPER S GT',14,1,1,true,1,36);
+      text('96',4,3,1,true,3,88);
+      text('96',2,3,2,true,3,87);
+      // A blue spotlight and long contact shadow like the factory cards.
+      for(let y=24;y<135;y++)for(let x=2;x<110;x++){
+        const falloff=Math.hypot(x-49,y-77)*.83;
+        const shadow=Math.hypot((x-55)*.19,y-98+(x-55)*.24);
+        const light=Math.max(0,55-falloff)*Math.min(1,(shadow/12)**2);
+        box(x,y,1,1,spot+Math.round(light));
+      }
+      miniPhoto.forEach((row,y)=>{
+        for(let x=0;x<row.length;x++){
+          const index=ink.indexOf(row[x]);
+          if(index>=0)box(x+8,y+46,1,1,photo+index);
+        }
+      });
     }else{
+      text(label,7,2,1,true);
+      text(label,5,2,10,true);
+      box(2,24,108,110,1);
+      for(let j=0;j<102;j++)box(4,28+j,104,1,j<48?8:12);
+      for(let j=0;j<2;j++)for(let k=0;k<26;k++)if((j+k)%2===0)box(4+k*4,122+j*4,4,4,9);
       box(46,61,20,18,10);box(50,65,12,14,12);box(42,74,28,19,10);
       box(53,78,6,6,1);box(55,83,2,6,1);
     }
