@@ -629,6 +629,53 @@ async function sessionCache() {
   assert.equal(await cache.load('test',record,renderer),null);
 }
 
+async function compactMonitor() {
+  const heap=new Uint8Array(new SharedArrayBuffer(0x1a0000));
+  const ram=0x10000, input=8;
+  const shell={mode:'local',phase:'play'};
+  const cars={vehicle:{id:'mini-cooper-s-gt'}};
+  const window={ScudAP:{engine:{memory:heap,ram,input}},ScudRedux:shell,ScudReduxCars:cars};
+  for(const file of ['compact-audio','replay-cache']){
+    require('node:vm').runInNewContext(await fs.readFile(path.join(__dirname,'../src/overlay/'+file+'.js'),'utf8'),
+      {window,SharedArrayBuffer,Int16Array,Int32Array,Atomics});
+  }
+  heap[ram+0x104004]=21;
+  heap[ram+0x181205]=4;
+  heap[input+5]=255;
+  const head=new Int32Array(heap.buffer,16,4), frames=4410;
+  head[2]=8192;
+  const original=new Int16Array(heap.buffer,32,2*head[2]);
+  original.fill(100);
+  heap[input+5]=255;
+  const source=original.slice();
+  let output;
+  function render(rpm){
+    const monitor=window.ScudReplayCache.monitor({audioPtr:16,audio:{attach({buffer}){output=new Int16Array(buffer,16);}}});
+    new DataView(heap.buffer,ram).setUint32(0x181344,rpm);
+    head[1]=32000;
+    head[0]=32000+frames;
+    monitor(heap);
+    assert.deepEqual(original,source);
+    return Array.from({length:frames},(_,i)=>{
+      const index=((32000+i)&32767)*2;
+      assert.equal(output[index],output[index+1]);
+      return output[index]-100;
+    });
+  }
+  for(const rpm of [3000,6000]){
+    const samples=render(rpm);
+    const cycles=samples.filter((x,i)=>i && x>0 && samples[i-1]<=0).length;
+    assert(Math.abs(cycles-rpm/300)<=1);
+    assert(Math.max(...samples)<1200);
+  }
+  assert(render(0xffffffff).every(v=>!v));
+  shell.phase='menu';
+  assert(render(3000).every(v=>!v));
+  shell.phase='play';
+  cars.vehicle=null;
+  assert(render(3000).every(v=>!v));
+}
+
 async function monitorRing() {
   const window={};
   require('node:vm').runInNewContext(await fs.readFile(path.join(__dirname,'../src/overlay/replay-cache.js'),'utf8'),
@@ -658,6 +705,7 @@ async function run() {
   await diskBudget();
   backgroundModels();
   await monitorRing();
+  await compactMonitor();
   await transport();
   await playbackCadence();
   await progressivePlayback(0);

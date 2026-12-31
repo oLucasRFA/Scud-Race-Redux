@@ -217,6 +217,7 @@
   function monitor(host) {
     const size=32768, buffer=new SharedArrayBuffer(16+4*size);
     const out=new Int32Array(buffer,0,4), samples=new Int32Array(buffer,16);
+    const mix=window.createCompactAudio?.(), stereo=new Int16Array(buffer,16);
     out[2]=size;
     host.audio?.attach?.({buffer},0);
     return h=>{
@@ -224,12 +225,14 @@
       if (!capacity) return;
       const end=Atomics.load(head,0), ring=new Int32Array(h.buffer,host.audioPtr+16,capacity);
       let count=Math.min(capacity,size,(end-Atomics.load(head,1))>>>0);
+      const frames=count;
       while (count) {
         const from=(end-count)&(capacity-1), to=(end-count)&(size-1);
         const n=Math.min(count,capacity-from,size-to);
         samples.set(ring.subarray(from,from+n),to);
         count-=n;
       }
+      if(frames) mix?.(h,stereo,end-frames,frames);
       Atomics.store(out,0,end);
       Atomics.store(head,1,end);
     };
