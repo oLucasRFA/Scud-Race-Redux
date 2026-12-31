@@ -1,6 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const install=require('../src/overlay/compact-tiles');
+global.ReduxVehicles=require('../src/overlay/vehicles');
 global.ReduxHandlingLab=require('../src/overlay/handling');
 require('../src/overlay/redux-cars');
 const cars=global.ScudReduxCars, h=new Uint8Array(0x200100), ram=64;
@@ -38,6 +39,10 @@ assert.equal(tick(17,8,4),'summary');
 for(let i=0;i<70;i++)assert.equal(tick(18,9,4),'summary');
 for(const phase of [19,20])assert.equal(tick(phase,9,4),'');
 assert.ok(cars.active);
+assert.equal(cars.vehicle.id,'mini-cooper-s-gt');
+assert.equal(new Set(ReduxVehicles.expansion.map(v=>v.id)).size,4);
+assert.equal(ReduxVehicles.expansion.filter(v=>v.asset).length,1);
+assert.equal(ReduxVehicles.resolve(4),null);
 const v=new DataView(h.buffer,ram), hull=0x10d650;
 const donor=[-.947265625,.947265625,.13037109375,1.2099609375,-1.9833984375,2.21826171875];
 donor.forEach((x,i)=>v.setFloat32(hull+i*4,x));

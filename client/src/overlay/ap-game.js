@@ -777,7 +777,8 @@
       // In the pinned game the confirmed choices survive the rolling start.
       const sel = (permissions || local && game.addresses.version === 3) && field('selecting') ? {} : game.lastSelection || {};
       const course = sel.course || resolveCourse(v);
-      const car = local && window.ScudReduxCars?.active ? 'Mini Cooper S GT' : sel.car || resolveCar(v);
+      const vehicle = local ? window.ScudReduxCars?.vehicle : null;
+      const car = vehicle?.name || sel.car || resolveCar(v);
       const transmission = sel.transmission || resolveTransmission(v);
       const variant = course ? D.variantName(course.course, course.reverse) : null;
       const reasons = [];
@@ -791,7 +792,7 @@
       if (!local && reasons.length && client.inventoryReady === false) return;
       const valid = reasons.length === 0;
       const blocked = reasons.join(', ');
-      game.race = { variant, car, transmission, valid, blocked, finishedSeen: finished, pending: null,
+      game.race = { variant, car, vehicleId: vehicle?.id, transmission, valid, blocked, finishedSeen: finished, pending: null,
         local, raceMode: local ? window.ScudReduxRace?.modeName(window.ScudReduxRace.active.raceMode) || 'standard' : null,
         localProfile: local ? window.ScudReduxProfiles.id : null,
         localId: local ? crypto.randomUUID() : null,
@@ -967,7 +968,7 @@
 
   function recordLocalRace(race, position) {
     if (race.localRecorded) return;
-    const record = { id: race.localId, variant: race.variant, car: race.car, transmission: race.transmission,
+    const record = { id: race.localId, variant: race.variant, car: race.car, ...(race.vehicleId && {vehicleId:race.vehicleId}), transmission: race.transmission,
       mode: 'single', raceMode: race.raceMode || 'standard', position, laps: race.completedLaps, overtakes: race.overtakes, date: Date.now() };
     if (position != null && game.addresses?.version === 3 && ScudAP.timing) {
       const clock = race.localClock || ScudAP.timing.readClock((off, type) => mem.read('ram', off, type));

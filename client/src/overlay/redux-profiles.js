@@ -119,18 +119,24 @@
       } catch { return emptyStats(); }
     }
     // Most recent first, so equal totals favor the last car driven.
+    // Older Mini results only stored a display name. Resolve them lazily
+    // without rewriting unrelated records or conflating the Porsche slot.
+    function vehicleKey(value) {
+      return root.ReduxVehicles?.resolve(value)?.id ?? value;
+    }
     function usage(data) {
-      if (Array.isArray(data.carUses)) return new Map(data.carUses);
       const counts = new Map();
-      for (const {car} of data.history) {
-        if (car) counts.set(car, (counts.get(car) || 0) + 1);
+      const rows=data.carUses ?? data.history.map(r=>[r.vehicleId || r.car,1]);
+      for (const [label,n] of rows) {
+        const car=vehicleKey(label);
+        if (car) counts.set(car, (counts.get(car) || 0) + n);
       }
       return counts;
     }
     function favorite(profile = id) {
       let best = null;
       for (const [car, count] of usage(stats(profile))) {
-        if (!best || count > best.count) best = {car, count};
+        if (!best || count > best.count) best = {car:root.ReduxVehicles?.resolve(car)?.name ?? car, count};
       }
       return best;
     }
@@ -140,12 +146,13 @@
       if (!race.id || data.history.some(r => r.id === race.id)) return false;
       const pos = Number(race.position);
       const finished = Number.isInteger(pos) && pos >= 1 && pos <= 40;
+      const keyCar=vehicleKey(race.vehicleId || race.car);
       const result = { ...race, position: finished ? pos : null };
       if (race.car) {
         const counts = usage(data);
-        const total = (counts.get(race.car) || 0) + 1;
-        counts.delete(race.car);
-        data.carUses = [[race.car, total], ...counts];
+        const total = (counts.get(keyCar) || 0) + 1;
+        counts.delete(keyCar);
+        data.carUses = [[keyCar, total], ...counts];
       }
       data.attempts++;
       data.finishes += Number(finished);
@@ -159,8 +166,11 @@
           Array.isArray(race.lapTicks) && race.lapTicks.length > 0 && race.lapTicks.length <= 6 &&
           race.lapTicks.every(t => Number.isInteger(t) && t > 0) &&
           race.lapTicks.reduce((a,b) => a+b, 0) === race.raceTicks) {
-        const key = JSON.stringify([race.variant, race.car, race.transmission, race.lapTicks.length, ...(race.raceMode && race.raceMode !== 'standard' ? [race.raceMode] : [])]);
-        const previous = data.best[key], lap = Math.min(...race.lapTicks);
+        const recordKey = car => JSON.stringify([race.variant, car, race.transmission, race.lapTicks.length, ...(race.raceMode && race.raceMode !== 'standard' ? [race.raceMode] : [])]);
+        const key=recordKey(keyCar);
+        const legacyKey=recordKey(race.car);
+        const previous = data.best[key] ?? data.best[legacyKey], lap = Math.min(...race.lapTicks);
+        if(key!==legacyKey)delete data.best[legacyKey];
         data.best[key] = { race: !previous || previous.race.raceTicks > race.raceTicks ? result : previous.race,
           lap: Math.min(previous?.lap ?? Infinity, lap) };
       }

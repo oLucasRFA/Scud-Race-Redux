@@ -180,7 +180,7 @@ async function race(){
       return {ok:true,arrayBuffer:async()=>file};
     },
     console};
-  for(const name of ['handling','redux-cars'])
+  for(const name of ['vehicles','handling','redux-cars'])
     vm.runInNewContext(fs.readFileSync(path.join(dir,name+'.js'),'utf8'),env);
   const h=new Uint8Array(0x200100),v=new DataView(h.buffer,64);
   const api=env.ScudReduxCars;

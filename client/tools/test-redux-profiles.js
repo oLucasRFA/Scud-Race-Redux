@@ -1,6 +1,18 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { createProfiles } = require('../src/overlay/redux-profiles');
+{
+  const data=new Map();
+  const driver=createProfiles({getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)});
+  const mini={variant:'Day',car:'Mini Cooper S GT',position:1,raceTicks:80,lapTicks:[80]};
+  driver.record(driver.id,{...mini,id:'old'});
+  global.ReduxVehicles=require('../src/overlay/vehicles');
+  driver.record(driver.id,{...mini,id:'new',vehicleId:'mini-cooper-s-gt',raceTicks:90,lapTicks:[90]});
+  assert.deepEqual(driver.favorite(),{car:mini.car,count:2});
+  assert.deepEqual(driver.stats().carUses,[['mini-cooper-s-gt',2]]);
+  assert.equal(Object.values(driver.stats().best)[0].race.id,'old');
+  assert.equal(Object.keys(driver.stats().best).length,1);
+}
 const values = new Map();
 const storage = { getItem: k => values.get(k) ?? null, setItem: (k,v) => values.set(k,String(v)),
   removeItem: k => values.delete(k), get length() { return values.size; }, key: i => [...values.keys()][i] };

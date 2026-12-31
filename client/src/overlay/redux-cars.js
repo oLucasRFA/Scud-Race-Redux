@@ -1,10 +1,11 @@
 'use strict';
 (function(root){
-  let screen='', action, ready=false, page=false, confirm=false, active=false;
+  const entry=root.ReduxVehicles.expansion[0];
+  let screen='', action, ready=false, page=false, confirm=false, active=null;
   let spin=0, steer=0, brake=0, tune, ram, geometry, loading, unavailable=false;
   function preload(){
     if(loading || geometry || unavailable || !root.document)return;
-    loading=fetch('/ap/mini-cooper-s-gt.glb').then(async response=>{
+    loading=fetch('/ap/'+entry.asset).then(async response=>{
       if(!response.ok)throw Error('Compact GT asset unavailable');
       geometry=root.readCompactGT(await response.arrayBuffer());
     }).catch(error=>{unavailable=true;console.error(error);}).finally(()=>loading=null);
@@ -13,7 +14,8 @@
   function reset(){
     collision?.();
     collision=animate=body=null;
-    ready=page=confirm=active=false;
+    ready=page=confirm=false;
+    active=null;
     spin=steer=brake=0;
     tune=action=null;
     screen='';
@@ -25,7 +27,7 @@
     const phase=h[ram+0x104004], step=h[ram+0x180337], car=h[ram+0x104f47];
     // Arcade continues can return directly to the cursor without a new
     // Redux race activation. Never carry handling or dents to another car.
-    if(active && (car!==4 || (phase===17 && step<=3)))reset();
+    if(active && (car!==entry.slot || (phase===17 && step<=3)))reset();
     const cmd=action;
     action=null;
     screen='';
@@ -55,7 +57,7 @@
       // lookup, accelerator confirmation, timer and transmission transition.
       h[cursor]=0;
       if(cmd==='pick')confirm=true;
-      if(car!==4){
+      if(car!==entry.slot){
         if(h[p+5]>100)confirm=true;
         h[p+5]=0;
         return;
@@ -65,7 +67,7 @@
       return;
     }
     if(phase===17 && step>=4){
-      if(page)active=car===4;
+      if(page)active=car===entry.slot?entry:null;
       page=confirm=ready=false;
       if(active && step===4)screen='confirmed';
       if(active && (step===8 || step===9))screen='summary';
@@ -119,7 +121,7 @@
     if(preview)renderer.compactGT.preview(heap,u);
     else renderer.compactGT.upload(heap,u,ram,spin,steer,brake,body);
   }
-  root.ScudReduxCars={field,reset,upload,tiles,get active(){return active;},get screen(){return screen;}};
+  root.ScudReduxCars={field,reset,upload,tiles,get active(){return !!active;},get vehicle(){return active;},get screen(){return screen;}};
   root.addEventListener?.('keydown',e=>{
     if(screen==='page' && root.ScudRedux.phase==='play' && e.code==='Enter' && !e.repeat)action='pick';
   });
