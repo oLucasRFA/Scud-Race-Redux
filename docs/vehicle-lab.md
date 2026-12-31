@@ -446,3 +446,43 @@ AT downshifted to third under braking and returned to fourth under power.
 These were short runs, not completed races. The speed target comparison
 used synthetic fourth-gear samples. Full-lap balance, long sessions and
 physical Android performance remain open.
+
+## Stage 2 Single Player
+
+### 2026-12-31 change log
+
+- 16–21. Added a disposable Playwright race helper with a grid follower for Medium, a bus passing input for Super Beginner, controlled traffic approaches, body recognition and finish clock checks. These inputs exist only in the test helper.
+- 22–23. Replaced the number placeholder with a native palette render of the #96 GLB. Run node tools/vehicle-lab/mini-card.js --write from client after a model change. Selection and confirmation use one card. The gearbox selector uses the Mini ratings, including the outgoing transmission field.
+- 24. Mixed an original four-cylinder tone into the local speaker ring at two firing pulses per revolution. The game still supplies the underlying engine audio. The layer follows the accelerator and RPM and shares the cabinet output volume. No samples or additional playback clock.
+
+### Race evidence
+
+Windows Edge, pinned client 8c0e87b9, local ZIP, simulated inputs, AT, Standard. Nine finishes, 34 laps. Countdown extended for unattended runs. No change to race progress, car pose or AI. A straight wheel timed out on Medium and could get pinned behind the bus on Super Beginner. Use the controls below to reproduce the successful attempts.
+
+| Course | Laps | Forward fields | Reverse fields | Input |
+| --- | ---: | ---: | ---: | --- |
+| Beginner Day | 4 | 19,546 | 18,164 | Full throttle |
+| Beginner Night | 4 | 20,183 | 14,790 | Full throttle |
+| Medium | 3 | 10,443 | 10,473 | Follow the moving grid |
+| Expert | 3 | 37,114 | 21,476 | Full throttle |
+| Super Beginner | 6 | 20,425 | Unavailable | Steer away from the bus at low speed |
+
+These are counts of phase 21 fields, not leaderboard times. All nine kept the private chassis through racing and retained the Mini identity into phases 22 and 23. The first six Day, Night and Expert runs checked lap crossings and phase transitions. The later Medium and Super Beginner runs also checked the official clock and identified an exterior in all 250 observed finish fields each. A separate Day Time Lap finish passed those stronger checks too. Super Beginner WebGPU screenshots showed the Mini in the GOAL camera cuts. No exhaustive pixel check of every jump or every camera was performed.
+
+From client, require tools/test-mini-race-rom.js. Call run.matrix(pageFactory,zipPath) with a fresh Playwright page at the patched origin per run, or run(page,zipPath,options) on a disposable page. Use course 1 with followGrid enabled or course 4 with passBus enabled. For partial runs use fields or lapLimit. The helper returns cumulative lapCrossings separately from the official finish clock. The stricter matrix wrapper was added after the individual runs.
+
+### Balance probes
+
+Beginner Day AT, same wheel input. Use lapLimit 1 for the first lap. For recovery use timeLap true, brakeFields 75 and fields 450. Compare samples 7, 8 and 30 (fields 70, 80 and 300). Speeds are arcade distance per field. Lower braking speed means more speed shed. Contact counts include repeated scrapes.
+
+| Car | First lap fields | Speed at 70 | Recovery gain 80–300 |
+| --- | ---: | ---: | ---: |
+| Mini | 3894 | 0.8500 | 0.4330 |
+| Porsche | 5268 | 0.8803 | 0.2870 |
+| Ferrari | 4899 | 0.8319 | 0.3295 |
+| Viper | 5114 | 0.9143 | 0.2782 |
+| McLaren | 5039 | 0.8302 | 0.3573 |
+
+The straight-wheel test rewards wall recovery. Keep the current tune pending clean human laps. In Standard at field 90, Mini AT/MT measured 1.341/1.381 versus Porsche 1.500/1.506 before traffic. At field 150 the Mini speedometer matched its 278/286 km/h labels. The rolling start, gravity and impacts can exceed the powered targets. These measurements establish the relative order on this straight, not absolute maxima.
+
+Use course 0, fields 320 and contactTest front or rear. The two probes held close alignment for 95 and 20 fields, with no missing body. The contact timer did not fire in either close formation. Super Beginner logged 40 front, 7 rear and 23 left proximity candidates at timer rises. Proximity alone cannot distinguish a wall from a vehicle impulse. Keep dedicated impact attribution, human handling, speaker listening and physical Android checks open.

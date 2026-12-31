@@ -156,7 +156,7 @@ Mark features under development and keep all setup paths within Redux.
 | 5. Ghost Battle | Circuit and independent GT/gearbox selection, filtered Time Lap library, 3D ghost, configurable HUD, finish verdict and rematch. | Repeat the Super Beginner comparison on the other four courses. Verify that it cannot affect position, physics or checks. |
 | 6a. Split Screen | Layouts for 2–4 drivers, multiple monitors, individual GT Studio, shared pause and per-profile results. Two physical controllers and two monitors verified on Windows. | Run an extended session with four physical controllers and measure audio and frame stability on Windows and Android. |
 | 6b. Online and LAN | Private lobby and desktop LAN implemented. | Complete a race between two devices. Phone testing was postponed. |
-| 6c. Custom vehicle expansion | Single Player prototype: Mini Cooper S GT with High Grip handling, arcade selection and the articulated #96 model. Three slots reserved. | Finish full-race validation, complete the other models, integrate GT Studio, replays and networking. See [vehicle design](#custom-vehicle-expansion-prototype). |
+| 6c. Custom vehicle expansion | Single Player prototype: Mini Cooper S GT with High Grip handling, arcade selection and the articulated #96 model. Three slots reserved. | Check human race balance and Android performance, complete the other models, integrate GT Studio, replays and networking. See [vehicle design](#custom-vehicle-expansion-prototype). |
 | 7. Grand Prix | Planned after the course catalog expands. Includes championships, individual schedules, scoring and standings. | Complete two schedules with separate progress and resume a round without awarding points twice. |
 
 ### Custom vehicle expansion (prototype)
@@ -199,7 +199,7 @@ manual equivalent. Preserve the original cabinet cars.
 
 The [selection prototype](vehicle-lab.md#arcade-selection) reached the track in both gearboxes. The Mini has its own dashboard, bonnet and working speedometer. It uses the [live arcade driver and steering wheel](vehicle-lab.md#mini-96-model) in exterior and cockpit views. Its [collision hull, suspension motion and visual damage](vehicle-lab.md#mini-collision-and-body-motion) work in Single Player with a [private chassis profile](vehicle-lab.md#local-chassis-adapter). The cabinet still loads slot 4. Replay recording remains disabled for this vehicle.
 
-The number and sponsor graphics now fold with the Mini's panels. Next checks include full races over natural jumps, front and rear contact with traffic, finish cameras and the denser mesh's performance on physical Android hardware.
+The number and sponsor graphics now fold with the Mini's panels. The [Stage 2 runs](vehicle-lab.md#stage-2-single-player) reached the finish on all nine layouts. The native selector uses a photo baked from the GLB and shows 278 km/h AT and 286 km/h MT. A four-cylinder layer follows throttle and RPM. Human balance, individual traffic impact attribution, airborne camera coverage and physical Android testing remain open.
 
 The local profile supplies the torque curve, four ratios, shift points,
 mass, spring and damper settings and GLB-aligned contacts. The cabinet
