@@ -167,11 +167,11 @@ direction under braking and confirm the red marks sit on the high-speed side.
   only four arm parts and no shadow. The bumper transition can omit the
   hub too. Recheck these signatures for each donor and engine revision.
   Replace both CPU-painted panels and GPU instances. Leave rivals intact.
-- **Physics and identity.** High Grip adjusts the donor's motion. Wheel
-  placement, visual ride height and body shape do not change collisions.
-  The Mini uses the Porsche transmission and a [dedicated collision
-  hull](vehicle-lab.md#mini-collision-and-body-motion). Validate stable IDs
-  before enabling replay, network, split-screen or GT Studio support.
+- **Physics and identity.** Bind each GLB to a stable Redux key. Match
+  half-track, axle offsets, tire radius and [collision bounds](vehicle-lab.md#local-chassis-adapter)
+  to the exported mesh in meters. Measure world contacts after a rolling
+  start. The cabinet can drop unloaded wheels from its temporary contact
+  list. Never treat its order as the permanent suspension layout.
 
 ### Reproduce and continue
 

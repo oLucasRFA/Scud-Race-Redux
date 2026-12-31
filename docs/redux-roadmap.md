@@ -156,7 +156,7 @@ Mark features under development and keep all setup paths within Redux.
 | 5. Ghost Battle | Circuit and independent GT/gearbox selection, filtered Time Lap library, 3D ghost, configurable HUD, finish verdict and rematch. | Repeat the Super Beginner comparison on the other four courses. Verify that it cannot affect position, physics or checks. |
 | 6a. Split Screen | Layouts for 2–4 drivers, multiple monitors, individual GT Studio, shared pause and per-profile results. Two physical controllers and two monitors verified on Windows. | Run an extended session with four physical controllers and measure audio and frame stability on Windows and Android. |
 | 6b. Online and LAN | Private lobby and desktop LAN implemented. | Complete a race between two devices. Phone testing was postponed. |
-| 6c. Custom vehicle expansion | Single Player prototype: Mini Cooper S GT with High Grip handling, arcade selection and the articulated #96 model. Three slots reserved. | Replace the donor chassis, complete original models, integrate GT Studio and verify balance, stable IDs, replays and networking. See [vehicle design](#custom-vehicle-expansion-prototype). |
+| 6c. Custom vehicle expansion | Single Player prototype: Mini Cooper S GT with High Grip handling, arcade selection and the articulated #96 model. Three slots reserved. | Finish full-race validation, complete the other models, integrate GT Studio, replays and networking. See [vehicle design](#custom-vehicle-expansion-prototype). |
 | 7. Grand Prix | Planned after the course catalog expands. Includes championships, individual schedules, scoring and standings. | Complete two schedules with separate progress and resume a round without awarding points twice. |
 
 ### Custom vehicle expansion (prototype)
@@ -177,7 +177,7 @@ or third-party game assets.
 
 #### Roster and driving styles
 
-| Vehicle | Selection subtitle | Target difficulty | Proposed stable vehicle key |
+| Vehicle | Selection subtitle | Target difficulty | Stable vehicle key |
 | --- | --- | --- | --- |
 | Porsche 911 GT2 | Easy Driving | Beginner | Preserve existing ID |
 | Ferrari F40 GTE | Normal Driving | Intermediate | Preserve existing ID |
@@ -188,21 +188,22 @@ or third-party game assets.
 | Lotus Elise GT1 (1997) | Late Braking | Intermediate | `lotus-elise-gt1` |
 | BMW M3 E36 GT2 (1997) | Controlled Drift | Advanced | `bmw-m3-e36-gt2` |
 
-The string keys above are proposed catalog identifiers, not assigned ROM
-indices. Preserve the current numeric mappings and reserve new identifiers
-without colliding with secret vehicles or older data. The current second page follows the table order. The final unlock policy remains open.
+The [Redux catalog](../client/src/overlay/vehicles.js) assigns these string keys.
+The Mini is playable. Skyline, Elise and M3 are reserved. The original
+eight numeric IDs remain unchanged. The current second page follows the table order. The final unlock policy remains open.
 
 All new vehicle profiles must have a lower automatic speed ceiling than their
 manual equivalent. Preserve the original cabinet cars.
 
 #### Mini Cooper S GT — High Grip
 
-The [selection prototype](vehicle-lab.md#arcade-selection) reached the track in both gearboxes. The Mini has its own dashboard, bonnet and working speedometer. It uses the [live arcade driver and steering wheel](vehicle-lab.md#mini-96-model) in exterior and cockpit views. Its [collision hull, suspension motion and visual damage](vehicle-lab.md#mini-collision-and-body-motion) work in Single Player on the Porsche drivetrain. Replay recording remains disabled for this vehicle.
+The [selection prototype](vehicle-lab.md#arcade-selection) reached the track in both gearboxes. The Mini has its own dashboard, bonnet and working speedometer. It uses the [live arcade driver and steering wheel](vehicle-lab.md#mini-96-model) in exterior and cockpit views. Its [collision hull, suspension motion and visual damage](vehicle-lab.md#mini-collision-and-body-motion) work in Single Player with a [private chassis profile](vehicle-lab.md#local-chassis-adapter). The cabinet still loads slot 4. Replay recording remains disabled for this vehicle.
 
 The number and sponsor graphics now fold with the Mini's panels. Next checks include full races over natural jumps, front and rear contact with traffic, finish cameras and the denser mesh's performance on physical Android hardware.
 
-[Experimental handling tests](vehicle-lab.md#mini-cooper-s-gt) cover rolling
-acceleration, lateral slip and separate AT/MT speed limits on the Porsche chassis.
+The local profile supplies the torque curve, four ratios, shift points,
+mass, spring and damper settings and GLB-aligned contacts. The cabinet
+still solves road contact, impacts, gear engagement and engine audio.
 
 - **Role:** an accessible alternative to the Porsche for drivers who struggle
   with the drift mechanic. The Mini should reward a clean grip line rather

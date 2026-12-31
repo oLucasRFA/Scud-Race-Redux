@@ -195,10 +195,9 @@ remain unverified. No ROM data is included in the test tools.
 
 ## Mini Cooper S GT
 
-The lab and Single Player share a prototype handling profile using
-the Porsche slot and drivetrain. Single Player fits a separate Mini hull
-to the local car during racing. It does not register
-an independent fifth chassis. Run node client/tools/test-mini.js for the
+These historical handling trials use the original Porsche-based correction.
+Single Player now uses the [local chassis adapter](#local-chassis-adapter).
+Keep the prototype as the fallback for an incompatible memory layout. Run node client/tools/test-mini.js for the
 offline checks. Pass mini or miniStraight to the handling harness and
 pass each resulting JSON file to node client/tools/report-mini.js.
 
@@ -365,7 +364,7 @@ The left dent persisted without accumulating on each field. A separate
 350-field check used a controlled vertical impulse at field 30 and cycled
 through the four views. The airborne shell followed the panel matrix,
 the donor stayed hidden and landing alone caused no dent. The bumper
-view intentionally omits the car. Run the four Node checks in
+view intentionally omits the car. Run the Node checks in
 `test:single` for the selection, handling, motion and packet fixtures.
 Natural jumps over full races, traffic contact on every side, finish
 cameras and physical Android remain open.
@@ -391,3 +390,59 @@ using its recorded weights, then zero the weights for the comparison view.
 These weights describe the visual response, not a measure of car health.
 Five additional synthetic views with all four damage weights at maximum
 covered both flanks, the rear window, the roofline and the spoiler.
+
+## Local chassis adapter
+
+### 2026-12-30 - Expansion identity and Mini physics
+
+The immutable catalog in `client/src/overlay/vehicles.js` owns the four
+expansion keys. Selection carries the active catalog entry into the race.
+Local history stores vehicleId alongside the display name. Usage counts
+resolve old names, and record updates merge both generations of best times.
+The cabinet still boots a Porsche at slot 4. Never infer a Mini from 4 alone.
+Replay, Ghost Battle and linked play remain disabled for this vehicle.
+
+The pinned cabinet uses a shared parameter column at 0x657e0 with 16-byte
+spacing. At grid initialization the adapter checks the local IDs, table
+signature, hull and axle. It builds a private column in an observed empty
+range at 0x13f800, points only 0x181490 at it and updates the local caches.
+The area is empirical and has no allocator guarantee across engine builds.
+If occupied, the adapter declines installation. If an owned value changes
+unexpectedly, release the remaining unchanged values and fall back to the
+earlier velocity adjustment. Revalidate on every engine update.
+
+The current fictional tune uses 960 kg, four forward gears, a final drive
+of 3, separate spring and damper settings and an RPM-to-torque curve.
+Forward force uses gear ratio, wheel radius, arcade scaling and drag.
+The correction runs during stable powered travel. Braking, neutral, hard
+contacts, banks and airborne recovery retain cabinet behavior. AT and MT
+target 1.34 and 1.38 travel units per field. They are not hard clamps.
+The stock solver and audio path remain in use. Torque and suspension
+values are gameplay settings, not manufacturer measurements.
+
+The four fixed axle anchors start at 0x10d0e8 with stride 0x108. The
+GLB wheel centers are at lateral ±0.731 m and longitudinal ±1.018 m,
+with a rolling radius of 0.263 m. Ground contacts start at 0x18130c.
+Do not write the working list at 0x10d8b8. Impacts reorder it and remove
+unloaded wheels. Treating it as fixed caused a fallback on Medium at field
+433 and Beginner Night at 369. Collision corners must follow changes to
+the center of gravity even if their previous bytes still match.
+
+Run npm run test:single and npm run test:profiles in client. The local
+test-selector-rom.js harness checks both transmissions, the next racer's
+pointer, actual contact spacing, the secret bank and stock return. Use
+a disposable page at the patched origin and a locally supplied ROM.
+Future entries need their own measured parameters, model adapter and
+selection art before enabling them. Check native slot compatibility first.
+
+Windows Edge with a local ROM and simulated inputs, pinned build 8c0e87b9.
+The final five-course run sampled 720 fields per course, 3,600 total.
+Medium, Expert and Beginner Day used AT. Beginner Night and Super Beginner
+used MT in fourth. All samples retained the private local column, the
+original next-racer column and a recognized exterior body. A separate
+Medium MT start from rest engaged first through fourth on fields 1, 99,
+179 and 298 after direct gear inputs on 0, 98, 178 and 297. Super Beginner
+AT downshifted to third under braking and returned to fourth under power.
+These were short runs, not completed races. The speed target comparison
+used synthetic fourth-gear samples. Full-lap balance, long sessions and
+physical Android performance remain open.
