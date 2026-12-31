@@ -36,7 +36,7 @@ module.exports=async function selection(page,file){
           const mini=test.startsWith('mini'),manual=test==='miniMT';
           const expected=mini?4:test==='secret'?3:7;
           const seen=new Set();
-          let age=0,n=0,hold=0,frames=0,returned=false;
+          let fields=0,age=0,n=0,hold=0,frames=0,returned=false;
           shell.mode='local';
           shell.phase='play';
           ScudReduxCars.reset();
@@ -76,6 +76,10 @@ module.exports=async function selection(page,file){
                 }else if(manual && step>=5 && gear!==1)h[p+4]=n%16>=6?255:128;
                 else h[p+5]=n%75<34?255:0;
               }
+              if(phase===21){
+                h[p+5]=255;
+                if(manual)h[p+2]=128; // fourth gear after the rolling start
+              }
               engine.ram=ram;
               ScudReduxRace.filterInput(h,p);
               if(test==='secret' && ScudReduxCars.screen)return reject(Error('START intercepted'));
@@ -83,6 +87,21 @@ module.exports=async function selection(page,file){
                 if(car!==expected || gear!==Number(manual) || mini!==ScudReduxCars.active ||
                    (test==='secret'?seen.size!==4:!returned))
                   return reject(Error(test+' unexpected selection '+[car,gear,ScudReduxCars.active,returned,...seen]));
+                if(mini){
+                  const v=new DataView(h.buffer,ram);
+                  const ptr=v.getUint32(0x181490);
+                  const f=off=>v.getFloat32(off);
+                  if(ScudReduxCars.vehicle?.id!=='mini-cooper-s-gt'||ptr===0x657e0 ||
+                     v.getUint32(0x181790)===ptr || f(ptr)!==960 || f(0x657e0)!==1100)
+                    return reject(Error(test+' shared or missing Mini setup'));
+                  if(fields++<50)return;
+                  const point=i=>[0,4,8].map(k=>f(0x18130c+i*12+k));
+                  const distance=(i,j)=>Math.hypot(...point(i).map((x,k)=>x-point(j)[k]));
+                  if(Math.abs(distance(0,2)-2.036)>.02 || Math.abs(distance(0,1)-1.462)>.02)
+                    return reject(Error(test+' incorrect contact spacing'));
+                  if(v.getUint8(0x18133f)!==4 || !(v.getUint32(0x181344)>0))
+                    return reject(Error(test+' engine or gearbox inactive'));
+                }
                 results.push({test,car,gear,course:h[ram+0x10faa4],hidden:[...seen]});
                 resolve();
               }
