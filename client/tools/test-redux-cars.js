@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict');
 const install=require('../src/overlay/compact-tiles');
 global.ReduxVehicles=require('../src/overlay/vehicles');
+global.ReduxChassis=require('../src/overlay/chassis');
 global.ReduxHandlingLab=require('../src/overlay/handling');
 require('../src/overlay/redux-cars');
 const cars=global.ScudReduxCars, h=new Uint8Array(0x200100), ram=64;
@@ -77,7 +78,7 @@ assert.equal(tick(17,8,4),'');
 assert.equal(cars.active,false);
 cars.reset();
 assert.deepEqual(bytes,original);
-const apply=global.ReduxHandlingLab.createMiniHull();
+const apply=global.ReduxHandlingLab.createHull(ReduxVehicles.resolve('mini-cooper-s-gt'));
 apply(v);
 v.setFloat32(hull,-1);
 apply();

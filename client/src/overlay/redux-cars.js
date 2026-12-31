@@ -1,6 +1,6 @@
 'use strict';
 (function(root){
-  const entry=root.ReduxVehicles.expansion[0];
+  const entry=root.ReduxVehicles.resolve('mini-cooper-s-gt');
   let screen='', action, ready=false, page=false, confirm=false, active=null;
   let spin=0, steer=0, brake=0, tune, ram, geometry, loading, unavailable=false;
   function preload(){
@@ -10,10 +10,11 @@
       geometry=root.readCompactGT(await response.arrayBuffer());
     }).catch(error=>{unavailable=true;console.error(error);}).finally(()=>loading=null);
   }
-  let collision,animate,body;
+  let collision,animate,body,chassis;
   function reset(){
     collision?.();
-    collision=animate=body=null;
+    chassis?.release();
+    chassis=collision=animate=body=null;
     ready=page=confirm=false;
     active=null;
     spin=steer=brake=0;
@@ -76,29 +77,37 @@
     if(phase<18 || phase>27)return reset();
     // The cabinet holds the final selection card into the loading phase.
     if(active && phase===18 && step===9)screen='summary';
-    if(!active || phase>23){collision?.();return;}
+    if(!active || phase>23){collision?.();chassis?.release();return;}
     // Integrate the arcade speed once per emulated field. Keep the
     // wheels turning through the rolling start and the finish sequence.
     const view=new DataView(h.buffer,ram);
+    let mounted=false;
+    if(phase>=19){
+      chassis??=root.ReduxChassis.create(active);
+      mounted=chassis.install(view);
+    }
     const distance=view.getFloat32(0x181234);
     if(Number.isFinite(distance)&&Math.abs(distance)<5)
-      spin=(spin+distance/.263)%(2*Math.PI);
+      spin=(spin+distance/active.physics.radius)%(2*Math.PI);
     steer+=((phase===21?(h[p+4]-128)/128:0)-steer)*.21;
     brake=phase===21?h[p+6]/255:0;
     if(phase!==21){
       if(body)body.shake=0;
       return;
     }
-    collision??=root.ReduxHandlingLab.createMiniHull();
+    collision??=root.ReduxHandlingLab.createHull(active);
     collision(view);
     if(view.getUint8(0x181205)!==4)return;
-    tune??=root.ReduxHandlingLab.create(h[ram+0x104f46]===1?1:0);
+    if(!tune || tune.mounted!==mounted){
+      tune=root.ReduxHandlingLab.create(h[ram+0x104f46]===1?1:0,undefined,mounted?active.physics:null);
+      tune.mounted=mounted;
+    }
     const a=[0,4,8].map(k=>view.getFloat32(0x18121c+k));
     for(let i=0;i<9;i++)a.push(view.getFloat32(0x181250+4*i));
     for(const off of [0x181234,0x181278,0x18127c,0x181280])a.push(view.getFloat32(off));
     animate??=root.ReduxHandlingLab.createMiniBody();
     body=animate(a,view.getUint8(0x18134f));
-    const v=tune(a,h[p+5],h[p+6]);
+    const v=tune(a,h[p+5],h[p+6],view.getUint8(0x18133f),view.getUint32(0x181344));
     if(v)v.forEach((x,i)=>view.setFloat32(0x181278+i*4,x));
   }
   function local(renderer,heap){
