@@ -280,7 +280,7 @@ from client with Three.js r180 and the original input to reproduce the edit.
 node tools/vehicle-lab/prepare-mini.mjs /path/to/three /path/to/Mini-Cooper-S-GT-96.glb src/overlay/mini-cooper-s-gt.glb
 ~~~
 
-The current GLB has 61,958 triangles, 81 meshes and 37 materials. It uses meters,
+The current GLB has 93,794 triangles, 81 meshes and 37 materials. It uses meters,
 +Y up and +Z forward. The 16 mm lift changes the shell and interior height
 relative to the axles. The donor supplies the suspension simulation.
 The model keeps the original racing graphics, removes the
@@ -369,3 +369,25 @@ view intentionally omits the car. Run the four Node checks in
 `test:single` for the selection, handling, motion and packet fixtures.
 Natural jumps over full races, traffic contact on every side, finish
 cameras and physical Android remain open.
+
+### 2026-12-30 - Graphics on damaged panels
+
+The Porsche and Ferrari use texture IDs for their racing graphics. In the
+Mini GLB, the number field, digits and sponsor marks are separate meshes.
+Applying the same nonlinear offset to every vertex left broad triangles
+spanning dents in the underlying panel. This could hide smaller lettering.
+
+The authoring pass now cuts each layer at the same body-space folds. The
+vertex shader compresses the ends, folds the side between the arches and
+adjusts the normals for lighting. Lift fades up the pillars to keep the
+roof straight. The tires and control joints stay rigid. After removing
+zero-area faces, the mesh grew from 61,958 to 93,794 triangles. Retest the cost on
+physical Android. See the [art guide](vehicle-art-guide.md).
+
+In a fresh Super Beginner AT run on Windows Edge, hold full throttle and
+steer at 255 from field 14 through 55. Contact at field 51 produced front
+and right damage weights of 0.808 and 0.809. Inspect field 70 in isolation
+using its recorded weights, then zero the weights for the comparison view.
+These weights describe the visual response, not a measure of car health.
+Five additional synthetic views with all four damage weights at maximum
+covered both flanks, the rear window, the roofline and the spoiler.

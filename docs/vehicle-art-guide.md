@@ -147,9 +147,15 @@ direction under braking and confirm the red marks sit on the high-speed side.
 - **Rendering.** The [renderer](../client/src/overlay/compact-renderer.js)
   accepts translation-only pivots and indexed triangles. Bake rotations and
   scale. Use meters, +Y up and +Z forward. Cabinet X and Z are reversed.
-  The current export has 61,958 triangles, 81 meshes and 37 materials.
+  The current export has 93,794 triangles, 81 meshes and 37 materials.
   Treat these as measurements for this asset. Sample the running cabinet's
   reflection maps and match its sun, ambient light and fog.
+- **Impact folds.** Cut the final model in body space after shaping it.
+  Split the door, number field, ink, trim and sponsor graphics along the
+  same planes. Preserve their small depth offsets. Rebuild the GLB and
+  check the fold planes in `test-mini-model.js` when changing the shader.
+  Inspect both sides at grazing angles and under full compression. Fit
+  the entire car in the frame, including mirrors, splitter and rear wing.
 - **Driver.** Exterior packets can carry 14 animated parts before the
   shadow and a steering hub after the road wheels. Fit the parts around
   that hub as a group. The Mini uses 80% scale and a GLB mount at
@@ -163,7 +169,8 @@ direction under braking and confirm the red marks sit on the high-speed side.
   Replace both CPU-painted panels and GPU instances. Leave rivals intact.
 - **Physics and identity.** High Grip adjusts the donor's motion. Wheel
   placement, visual ride height and body shape do not change collisions.
-  Porsche transmission and collision geometry remain. Validate stable IDs
+  The Mini uses the Porsche transmission and a [dedicated collision
+  hull](vehicle-lab.md#mini-collision-and-body-motion). Validate stable IDs
   before enabling replay, network, split-screen or GT Studio support.
 
 ### Reproduce and continue
