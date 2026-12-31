@@ -27,6 +27,25 @@ assert.equal(wheels.size,4);
 for(const y of wheels.values())assert.ok(Math.abs(y)<.001);
 assert.deepEqual(joints,new Set([0,1,2,3,4,5]));
 const gltf=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)));
+// An unsplit door triangle bridges the crease and hides the smaller
+// number and sponsor triangles under the sheet metal at full damage.
+for(let i=0;i<indices.length;i+=3){
+  const a=indices[i]*14,b=indices[i+1]*14,c=indices[i+2]*14;
+  const x=vertices[b]-vertices[a],y=vertices[b+1]-vertices[a+1],z=vertices[b+2]-vertices[a+2];
+  const u=vertices[c]-vertices[a],v=vertices[c+1]-vertices[a+1],w=vertices[c+2]-vertices[a+2];
+  assert.ok(Math.hypot(y*w-z*v,z*u-x*w,x*v-y*u)>0,'Collapsed Mini triangle');
+  if(vertices[a+13]>>3)continue;
+  function check(axis,planes){
+    const low=Math.min(vertices[a+axis],vertices[b+axis],vertices[c+axis]);
+    const high=Math.max(vertices[a+axis],vertices[b+axis],vertices[c+axis]);
+    for(const plane of planes){
+      if(low<plane-1e-6 && high>plane+1e-6)
+        assert.fail('Body triangle '+i/3+' spans fold '+axis+' at '+plane);
+    }
+  }
+  check(1,[.19,.39,.47,.62,.79,1.19]);
+  check(2,[-1.49,-1.32,-1.12,-.89,-.52,.52,.89,1.12,1.32,1.49]);
+}
 assert.ok(!gltf.nodes.some(n=>/Helmet|Sleeves|Race suit/.test(n.name)));
 const mount=gltf.nodes.find(n=>n.name==='Controls').translation;
 function checkDriver(count){

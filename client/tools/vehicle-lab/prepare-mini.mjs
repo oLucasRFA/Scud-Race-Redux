@@ -78,6 +78,37 @@ function warp(v){
     .addScaledVector(V().crossVectors(a,b),v.n.z).normalize();
   return {p,n};
 }
+// Cut the finished shell and the separate graphics at identical fold
+// lines. The shader bends each strip linearly, so a small letter follows
+// the same plane as a large door triangle. Always split in model space.
+const folds=[
+  ...[.19,.39,.47,.62,.79,1.19].map(y=>['y',y]),
+  ...[.52,.89,1.12,1.32,1.49].flatMap(z=>[['z',-z],['z',z]])
+];
+function crease(a,b,c,emit,start=0){
+  for(let i=start;i<folds.length;i++){
+    const [axis,cut]=folds[i];
+    const x=a.p[axis],y=b.p[axis],z=c.p[axis];
+    if(Math.min(x,y,z)>=cut || Math.max(x,y,z)<=cut)continue;
+    // Isolate the vertex on its own side of the plane. Preserve winding
+    // on both halves and avoid slivers when a vertex is on the cut.
+    if((y<cut && x>=cut && z>=cut)||(y>cut && x<=cut && z<=cut))[a,b,c]=[b,c,a];
+    else if((z<cut && x>=cut && y>=cut)||(z>cut && x<=cut && y<=cut))[a,b,c]=[c,a,b];
+    const cross=v=>{
+      if(v.p[axis]===cut)return v;
+      const t=(cut-a.p[axis])/(v.p[axis]-a.p[axis]);
+      const p=a.p.clone().lerp(v.p,t);
+      p[axis]=cut;
+      return {p,n:a.n.clone().lerp(v.n,t).normalize()};
+    };
+    const d=cross(b),e=cross(c);
+    crease(a,d,e,emit,i+1);
+    if(d!==b)crease(d,b,c,emit,i+1);
+    if(e!==c)crease(d,c,e,emit,i+1);
+    return;
+  }
+  emit(a,b,c);
+}
 function add(g,mat,part='Body',shape=false,remove=()=>false){
   const {points,normals}=batch(part,mat);
   const p=g.attributes.position,n=g.attributes.normal;
@@ -87,6 +118,12 @@ function add(g,mat,part='Body',shape=false,remove=()=>false){
   }));
   function middle(a,b){
     return {p:a.p.clone().lerp(b.p,.5),n:a.n.clone().lerp(b.n,.5).normalize()};
+  }
+  function emit(a,b,c){
+    for(const u of [a,b,c]){
+      points.push(u.p.x-origin.x,u.p.y-origin.y,u.p.z-origin.z);
+      normals.push(u.n.x,u.n.y,u.n.z);
+    }
   }
   function triangle(a,b,c,depth=0){
     // Test each edge by its endpoints alone. Adjacent faces must split
@@ -120,11 +157,13 @@ function add(g,mat,part='Body',shape=false,remove=()=>false){
         return;
       }
     }
-    for(const v of [a,b,c]){
-      const u=shape?(v.transformed??=warp(v)):v;
-      points.push(u.p.x-origin.x,u.p.y-origin.y,u.p.z-origin.z);
-      normals.push(u.n.x,u.n.y,u.n.z);
+    if(shape){
+      a=a.transformed??=warp(a);
+      b=b.transformed??=warp(b);
+      c=c.transformed??=warp(c);
     }
+    if(part==='Body')crease(a,b,c,emit);
+    else emit(a,b,c);
   }
   for(let i=0;i<(g.index?.count??p.count);i+=3){
     const tri=[0,1,2].map(k=>vertices[g.index?g.index.getX(i+k):i+k]);
@@ -253,10 +292,22 @@ for(const {part,mat,points,normals} of groups.values()){
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(points,3));
   g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
-  const obj=new T.Mesh(mergeVertices(g,1e-6),mat);
+  // A cut close to an existing edge can collapse when the exporter
+  // merges coincident vertices. Keep even thin faces if they have area.
+  const mesh=mergeVertices(g,1e-6);
+  const positions=mesh.attributes.position,faces=mesh.index.array;
+  const a=V(),b=V(),c=V(),valid=[];
+  for(let i=0;i<faces.length;i+=3){
+    a.fromBufferAttribute(positions,faces[i]);
+    b.fromBufferAttribute(positions,faces[i+1]).sub(a);
+    c.fromBufferAttribute(positions,faces[i+2]).sub(a);
+    if(b.cross(c).lengthSq()>0)valid.push(faces[i],faces[i+1],faces[i+2]);
+  }
+  mesh.setIndex(valid);
+  const obj=new T.Mesh(mesh,mat);
   obj.name=part+' '+mat.name;
   joints.get(part).add(obj);
-  count+=points.length/9;
+  count+=valid.length/3;
 }
 const glb=await new GLTFExporter().parseAsync(car,{binary:true,trs:true});
 fs.writeFileSync(process.argv[4],new Uint8Array(glb));

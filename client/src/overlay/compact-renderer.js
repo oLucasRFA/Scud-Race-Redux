@@ -177,6 +177,12 @@ struct Out {
 fn turn(a:f32)->mat2x2f{
   return mat2x2f(cos(a),sin(a),-sin(a),cos(a));
 }
+// Displacement and slope of one strip cut by prepare-mini.mjs. Keep the
+// half-open boundaries identical for the shell and every layer of ink.
+fn strip(x:f32,lo:f32,hi:f32)->vec2f{
+  let slope=1./(hi-lo);
+  return vec2f(clamp((x-lo)*slope,0.,1.),select(0.,slope,x>=lo && x<hi));
+}
 @vertex fn vs(@location(0) p:vec3f,@location(1) normal:vec3f,@location(2) color:vec4f,
               @location(3) pivot:vec3f,@location(4) tag:f32)->Out{
   let joint=u32(tag)>>3u;
@@ -205,15 +211,36 @@ fn turn(a:f32)->mat2x2f{
   }
   var local=v+pivot;
   if(joint==0u && (u32(tag)&7u)!=5u){
-    // Work in body coordinates so paint, trim and glass follow the same
-    // crease across separate meshes. Keep axles and instruments rigid.
-    let nose=select(u.damage.y,u.damage.x,local.z>0.)*smoothstep(.88,1.65,abs(local.z));
-    let flank=select(u.damage.w,u.damage.z,local.x>0.)*smoothstep(.49,.82,abs(local.x));
-    let door=flank*(1.-smoothstep(.52,1.15,abs(local.z)))*smoothstep(.14,.48,local.y);
-    let fold=1.-smoothstep(.58,1.14,local.y);
-    local.z-=sign(local.z)*nose*(.06+.15*fold);
-    local.x-=sign(local.x)*(.105*door+.038*flank)*(.42+.58*fold);
-    local.y+=fold*(nose*(.065+.036*sin(8.*local.x))+.056*flank)+u.cabin.w;
+    if(any(u.damage>vec4f(0.))){
+      let sx=sign(local.x);
+      let sz=sign(local.z);
+      let end=select(u.damage.y,u.damage.x,sz>0.);
+      let side=select(u.damage.w,u.damage.z,sx>0.);
+      let z=abs(local.z);
+      // Crush the ends, buckling the bonnet and boot above the axles.
+      let crush=end*(.054*strip(z,1.12,1.32)+.088*strip(z,1.32,1.49));
+      let lift=end*(.078*strip(z,.89,1.12)-.060*strip(z,1.12,1.32)+.047*strip(z,1.32,1.49));
+      // One common crease across the entire number field and sponsor.
+      // Ease out before the tires and below the window seal.
+      let y=local.y;
+      // The Mini's roof extends over the rear axle. Fade the vertical
+      // buckle up the pillars so a boot impact cannot fold the roof.
+      let pillar=strip(y,.79,1.19);
+      let buckle=1.-pillar.x;
+      let ribs=.046*strip(y,.19,.39)+.042*strip(y,.39,.47)
+              -.055*strip(y,.47,.62)-.033*strip(y,.62,.79);
+      let arch=strip(z,.52,.89);
+      let width=strip(abs(local.x),.32,.61);
+      let dent=side*(.012+(1.-arch.x)*ribs.x);
+      local+=vec3f(-sx*width.x*dent,buckle*lift.x,-sz*crush.x);
+      // Inverse transpose of the local displacement Jacobian. The
+      // reflection highlights follow the same folds as the pigments.
+      let nx=n.x/(1.-width.y*dent);
+      let ny=(n.y+nx*sx*width.x*side*(1.-arch.x)*ribs.y)/(1.-pillar.y*lift.x);
+      let nz=n.z-sz*(ny*buckle*lift.y+nx*sx*width.x*side*arch.y*ribs.x);
+      n=normalize(vec3f(nx,ny,nz/(1.-crush.y)));
+    }
+    local.y+=u.cabin.w;
   }
   let view=u.model*vec4f(local,1);
   var clip=u.proj*view;
