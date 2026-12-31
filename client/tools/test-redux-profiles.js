@@ -12,6 +12,16 @@ const { createProfiles } = require('../src/overlay/redux-profiles');
   assert.deepEqual(driver.stats().carUses,[['mini-cooper-s-gt',2]]);
   assert.equal(Object.values(driver.stats().best)[0].race.id,'old');
   assert.equal(Object.keys(driver.stats().best).length,1);
+  // An older build can create another name-based record after migration.
+  const catalog=global.ReduxVehicles;
+  delete global.ReduxVehicles;
+  driver.record(driver.id,{...mini,id:'faster',raceTicks:73,lapTicks:[73]});
+  global.ReduxVehicles=catalog;
+  driver.record(driver.id,{...mini,id:'later',vehicleId:'mini-cooper-s-gt'});
+  assert.equal(Object.keys(driver.stats().best).length,1);
+  assert.equal(Object.values(driver.stats().best)[0].race.id,'faster');
+  assert.equal(Object.values(driver.stats().best)[0].lap,73);
+  assert.equal(driver.favorite().count,4);
 }
 const values = new Map();
 const storage = { getItem: k => values.get(k) ?? null, setItem: (k,v) => values.set(k,String(v)),

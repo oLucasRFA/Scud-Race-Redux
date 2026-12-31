@@ -169,10 +169,14 @@
         const recordKey = car => JSON.stringify([race.variant, car, race.transmission, race.lapTicks.length, ...(race.raceMode && race.raceMode !== 'standard' ? [race.raceMode] : [])]);
         const key=recordKey(keyCar);
         const legacyKey=recordKey(race.car);
-        const previous = data.best[key] ?? data.best[legacyKey], lap = Math.min(...race.lapTicks);
+        const best={race:result,lap:Math.min(...race.lapTicks)};
+        for(const previous of [data.best[legacyKey],data.best[key]]){
+          if(!previous)continue;
+          if(previous.race.raceTicks<=best.race.raceTicks)best.race=previous.race;
+          best.lap=Math.min(best.lap,previous.lap);
+        }
         if(key!==legacyKey)delete data.best[legacyKey];
-        data.best[key] = { race: !previous || previous.race.raceTicks > race.raceTicks ? result : previous.race,
-          lap: Math.min(previous?.lap ?? Infinity, lap) };
+        data.best[key]=best;
       }
       raw.setItem(keyFor(profile, statsKey), JSON.stringify(data));
       changed(profile);
