@@ -2,6 +2,9 @@ name: Build
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/build.yml']
 
 permissions:
   contents: read
@@ -273,3 +276,34 @@ jobs:
             artifacts/apworld/scudrace.apworld
             artifacts/windows-client/*-portable.exe
             artifacts/android-apk/ScudRaceRedux-*-android.apk
+
+  update-existing-release:
+    name: Replace v1.0.0 assets
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, apworld-tests, windows-client, android-client]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          path: artifacts
+      - name: Replace existing release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release view v1.0.0 --json tagName --jq '.tagName' | grep -Fx v1.0.0
+          mkdir -p publish
+          shopt -s nullglob
+          exe=(artifacts/windows-client/*-portable.exe)
+          apk=(artifacts/android-apk/ScudRaceRedux-*-android.apk)
+          ap=(artifacts/apworld/scudrace.apworld)
+          [[ ${#exe[@]} == 1 && ${#apk[@]} == 1 && -s ${ap[0]} ]]
+          cp "${exe[0]}" publish/ScudRaceRedux-1.0.0-portable.exe
+          cp "${apk[0]}" publish/ScudRaceRedux-1.0.0-android.apk
+          cp "${ap[0]}" publish/scudrace.apworld
+          sha256sum publish/*
+          gh release upload v1.0.0 publish/* --clobber
