@@ -26,6 +26,7 @@ function readCompactGT(buffer){
     if(/^Wheel_F[LR]$/.test(name))joint=1;
     if(/^Wheel_R[LR]$/.test(name))joint=2;
     if(/^Hub_F[LR]$/.test(name))joint=3;
+    if(/^Hub_R[LR]$/.test(name))joint=6;
     if(name==='Controls')joint=4;
     if(name==='Speedometer')joint=5;
     for(const j of node.children||[])visit(j,origin,joint);
@@ -180,9 +181,53 @@ function miniShadow(words,b,transform){
   copy[17]=0xffffffff;
   return copy;
 }
+// Match the actual road samples to the four GLB pivots in body space.
+// Cabinet X/Z are reversed relative to the model. Indices follow cabinet
+// order: negative X first on each axle, front before rear.
+function miniSuspension(view,camera,road,body,transform,out){
+  out.fill(0);
+  if(!rigidMiniPose(body) || !rigidMiniPose(camera))return 0;
+  const localCamera=transform(body,camera,[],true);
+  const plane=transform(body,road,[],true);
+  const halfTrack=.731, axle=1.018;
+  // Limit compression on implausible data. As the shell takes off,
+  // blend droop back to rest instead of snapping to a distant road.
+  function travel(y){
+    if(y>=0)return Math.min(y,.15);
+    if(y>=-.10)return y;
+    return -.10*Math.max(0,(y+.20)/.10);
+  }
+  // A missing contact can still use the road plane in a normal stance.
+  // Never extend a wheel to a ground reference a metre below a jump.
+  if(rigidMiniPose(road) && plane[4]>.92 && Math.abs(plane[10])<.25){
+    for(let i=0;i<4;i++){
+      const x=i%2?halfTrack:-halfTrack,z=i<2?-axle:axle;
+      const y=plane[10]-((x-plane[9])*plane[3]+(z-plane[11])*plane[5])/plane[4];
+      out[i]=travel(y);
+    }
+  }
+  for(let j=0;j<4;j++){
+    const at=0x18130c+j*12;
+    const x=view.getFloat32(at),y=view.getFloat32(at+4),z=view.getFloat32(at+8);
+    const axis=k=>localCamera[9+k]+x*localCamera[k]+y*localCamera[3+k]+z*localCamera[6+k];
+    const lateral=axis(0),height=axis(1),along=axis(2);
+    if(Math.abs(Math.abs(lateral)-halfTrack)<.14 && Math.abs(Math.abs(along)-axle)<.16 &&
+       Math.abs(height)<.25){
+      out[(along>0?2:0)+(lateral>0?1:0)]=travel(height);
+    }
+  }
+  // The hub already sits one rolling radius above zero. Let the suspension
+  // compress up to the arch clearance, carrying excess travel on the body.
+  const lift=Math.max(0,Math.max(...out)-.032);
+  // Subtract the common lift only after limiting travel. Clamping again
+  // here would pull the opposite wheel off the road on uneven ground.
+  for(let i=0;i<4;i++)out[i]-=lift;
+  return lift;
+}
 if(typeof module==='object'){
   module.exports=readCompactGT;
   module.exports.miniShadow=miniShadow;
+  module.exports.miniSuspension=miniSuspension;
   module.exports.fitMiniDriver=fitMiniDriver;
   module.exports.miniCockpit=miniCockpit;
 }
@@ -202,12 +247,13 @@ window.createCompactGT=function(r,{vertices,indices,opaque,atlas}){
    usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST|GPUTextureUsage.RENDER_ATTACHMENT});
  d.queue.copyExternalImageToTexture({source:atlas},{texture:livery},size);
  const inkSampler=d.createSampler({minFilter:'linear',magFilter:'linear'});
- const uniform=new Float32Array(56);
+ const uniform=new Float32Array(60);
+ const suspension=uniform.subarray(56,60);
  const ub=d.createBuffer({size:uniform.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
  const module=d.createShaderModule({code:`
 struct Data {
   proj:mat4x4f, model:mat4x4f, sun:vec4f, fog:vec4f, params:vec4f, anim:vec4f, cabin:vec4f,
-  damage:vec4f
+  damage:vec4f, suspension:vec4f
 }
 @group(0) @binding(0) var<uniform> u:Data;
 @group(0) @binding(1) var sheet:texture_2d<u32>;
@@ -253,6 +299,11 @@ fn strip(x:f32,lo:f32,hi:f32)->vec2f{
     n=vec3f(needle*n.xy,n.z);
   }
   var local=v+pivot;
+  if(joint==1u || joint==2u || joint==3u || joint==6u){
+    // The rear calipers travel with their upright but never steer or roll.
+    let corner=select(0u,2u,pivot.z<0.)+select(0u,1u,pivot.x<0.);
+    local.y+=u.suspension[corner];
+  }
   if(joint==0u && (u32(tag)&7u)!=5u){
     if(any(u.damage>vec4f(0.))){
       let sx=sign(local.x);
@@ -408,7 +459,8 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
  upload(h,u,ram,angle,turn,pedal,motion){
  const view=new DataView(h.buffer,ram);
  const pose=Array.from({length:12},(_,i)=>view.getFloat32(i<9?0x181250+i*4:0x18121c+(i-9)*4));
- const m=ScudGhostTrack.transform(ScudGhostTrack.camera(view),pose,[]);
+ const camera=ScudGhostTrack.camera(view);
+ const m=ScudGhostTrack.transform(camera,pose,[]);
  const distance=view.getFloat32(0x181234);
  speed=Number.isFinite(distance)?Math.min(1,Math.abs(distance)/1.6):0;
  spin=angle;steer=turn;brake=pedal;baseY=1024;
@@ -424,6 +476,7 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
  // actual panel matrix includes lift, pitch, roll and suspension travel.
  // Use that same frame of reference to remove the donor's CPU triangles.
  const body=new Float32Array(words.buffer,words.byteOffset+b*4,12);
+ const lift=cockpit?0:miniSuspension(view,camera,m,body,ScudGhostTrack.transform,suspension);
  if(rigidMiniPose(body))m.splice(0,12,...body);
  else if(!rigidMiniPose(m))return;
  if(motion){
@@ -444,6 +497,10 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
  if(inside&&top>.045)cpu.fill(0,j,j+60);
  }
  if(cpu.length)d.queue.writeBuffer(r.pull.cpu,0,cpu);
+ // Remove the donor at its original pose before fitting the Mini.
+ if(lift){
+   for(let i=0;i<3;i++)target[i]=m[9+i]+=lift*m[3+i];
+ }
  if(insideCabin){
    // Hold the viewpoint inside the seat while the arcade camera passes
    // through the roof. Retain the cabinet's motion towards bumper view.

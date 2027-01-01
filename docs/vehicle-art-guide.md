@@ -147,7 +147,7 @@ direction under braking and confirm the red marks sit on the high-speed side.
 - **Rendering.** The [renderer](../client/src/overlay/compact-renderer.js)
   accepts translation-only pivots and indexed triangles. Bake rotations and
   scale. Use meters, +Y up and +Z forward. Cabinet X and Z are reversed.
-  The baked export has 76,540 triangles, 40 meshes and 26 materials.
+  The baked export has 77,660 triangles, 40 meshes and 26 materials.
   Use the [two-step export](vehicle-lab.md#mini-96-model). Keep the
   UV-mapped wheel faces and decals in the embedded PNG. The two door
   layouts must read correctly from outside, with both numbers forward.

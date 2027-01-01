@@ -28,7 +28,18 @@ for(const index of indices){
 }
 assert.deepEqual(ink,new Set([6,7]));
 assert.equal(rolling.size,4);
-for(const count of rolling.values())assert.ok(count/3<=300,'Race wheel triangle budget');
+for(const count of rolling.values())assert.ok(count/3<=600,'Race wheel triangle budget');
+for(const key of rolling.keys()){
+  const rings=new Map();
+  for(let k=0;k<vertices.length;k+=14){
+    if((vertices[k+13]&7)!==7 || vertices.slice(k+10,k+13).join()!==key)continue;
+    const r=Math.round(1000*Math.hypot(vertices[k+1],vertices[k+2]));
+    rings.set(r,vertices[k]*Math.sign(vertices[k+10]));
+  }
+  assert.ok(rings.get(177)-rings.get(163)>.028,'Raised lip above barrel');
+  assert.ok(rings.get(90)-rings.get(61)>.015,'Recessed gold hub');
+  assert.ok(rings.get(24)>rings.get(29),'Raised center cap');
+}
 assert.throws(()=>read(file.slice(0,-1)),/Invalid Mini asset/);
 assert.equal(indices.length%3,0);
 assert.ok(opaque>0&&opaque<indices.length);
@@ -45,7 +56,7 @@ for(let i=0;i<vertices.length;i+=14){
 }
 assert.equal(wheels.size,4);
 for(const y of wheels.values())assert.ok(Math.abs(y)<.001);
-assert.deepEqual(joints,new Set([0,1,2,3,4,5]));
+assert.deepEqual(joints,new Set([0,1,2,3,4,5,6]));
 const gltf=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)));
 // An unsplit door triangle bridges the crease and hides the smaller
 // number and sponsor triangles under the sheet metal at full damage.
@@ -139,6 +150,34 @@ function checkShadow(){
   assert.equal(read.miniShadow(words,20,transform),null);
 }
 checkShadow();
+function checkSuspension(){
+  const view=new DataView(new ArrayBuffer(0x200000));
+  const out=new Float32Array(4);
+  const camera=[0,0,1,0,1,0,-1,0,0,1,-.8,-4];
+  const pose=[1,0,0,0,.96,.28,0,-.28,.96,32,3,-168];
+  const body=transform(camera,pose,[]);
+  const run=(road=body)=>read.miniSuspension(view,camera,road,body,transform,out);
+  const near=(a,b)=>assert.ok(Math.abs(a-b)<.0001,a+' != '+b);
+  const heights=[.121,-.05,.026,.005];
+  for(let i=0;i<4;i++){
+    const point=transform(pose,[...pose.slice(0,9),i%2?.731:-.731,heights[i],i<2?-1.018:1.018],[]);
+    // Scramble contact order to catch a mirrored axle or a slot assumption.
+    for(let k=0;k<3;k++)view.setFloat32(0x18130c+(3-i)*12+4*k,point[9+k]);
+  }
+  const lift=run();
+  near(lift,.089);
+  for(let i=0;i<4;i++)near(out[i]+lift,heights[i]);
+  const road=body.slice();
+  for(let k=0;k<3;k++)road[9+k]+=.018*body[3+k];
+  view.setFloat32(0x18130c,NaN);
+  run(road);
+  near(out[3]+lift,.018);
+  new Uint8Array(view.buffer).fill(0);
+  for(let k=0;k<3;k++)road[9+k]-=1.6*body[3+k];
+  near(run(road),0);
+  assert.ok(out.every(x=>x===0),'No stretching the wheels down to the road during jumps');
+}
+checkSuspension();
 // On a ramp the rendered suspension can lift the shell well above the
 // guest road reference. Both rendering and donor removal must follow it.
 function checkJump(){
@@ -174,7 +213,7 @@ function checkJump(){
     u:new Float32Array(28),view:[],scissor:[]}],1);
   assert.ok(Math.abs(writes[4][29]+.83)<1e-5);
   assert.ok(Math.abs(writes[4][51]-.003)<1e-6);
-  assert.deepEqual(Array.from(writes[4].slice(52)),[.25,0,.5,0]);
+  assert.deepEqual(Array.from(writes[4].slice(52,56)),[.25,0,.5,0]);
   assert.ok(writes.cpu.every(x=>!x));
   const shadow=new Float32Array(writes.shadow.buffer);
   assert.ok(shadow[0]<1 && shadow[8]<shadow[0]);
@@ -182,6 +221,17 @@ function checkJump(){
   assert.equal(road[0],1,'Keep original instance scale');
   for(let i=13;i<160;i+=20)assert.equal(writes.instances[i],0);
   assert.equal(f[13],1,'Guest packet stays untouched');
+  assert.ok(writes[4].slice(56).every(x=>x===0));
+  for(let i=0;i<4;i++){
+    v.setFloat32(0x18130c+12*i,i%2?.731:-.731);
+    v.setFloat32(0x181310+12*i,-.83+.005*(i+1));
+    v.setFloat32(0x181314+12*i,-4.15+(i<2?-1.018:1.018));
+  }
+  model.clear();
+  model.upload(h,u,0,0,0,0);
+  model.draw(new Proxy({},{get:()=>noop}),[{kind:'opaque',v:{full:true,priority:1},
+    u:new Float32Array(28),view:[],scissor:[]}],1);
+  for(let i=0;i<4;i++)assert.ok(Math.abs(writes[4][56+i]-.005*(i+1))<1e-5);
 }
 checkJump();
 function checkCockpit(panels){
@@ -269,9 +319,31 @@ async function race(){
   assert.ok(log[3][1]<0 && log[3][2]===1);
   tick(22,9,4);
   assert.ok(log[4][0]>log[3][0]);
+  // Finish cameras can retain stale speed or zero the instrument reading.
+  v.setFloat32(0x181270,1);
+  v.setFloat32(0x181234,0);
+  for(const phase of [22,23,24,25,26,27]){
+    const previous=log.at(-1)[0];
+    v.setFloat32(0x181224,v.getFloat32(0x181224)-.1315);
+    tick(phase,9,4);
+    assert.ok(Math.abs(log.at(-1)[0]-(previous+.5)%(2*Math.PI))<1e-5);
+    api.upload(renderer,h,[]);
+    assert.deepEqual(log.at(-1),log.at(-2));
+  }
+  const parked=log.at(-1)[0];
+  v.setFloat32(0x181234,1.2);
+  tick(27,9,4);
+  assert.equal(log.at(-1)[0],parked,'Stop at rest despite stale speed');
+  v.setFloat32(0x181224,500);
+  tick(27,9,4);
+  assert.equal(log.at(-1)[0],parked,'Teleport is not travel');
+  v.setFloat32(0x181224,500.263);
+  tick(27,9,4);
+  assert.ok(Math.abs(log.at(-1)[0]-(parked-1))<.001,'Reverse rolls backwards');
+  const length=log.length;
   api.reset();
   tick(21,9,4);
-  assert.equal(log.length,5);
+  assert.equal(log.length,length);
   console.log('Mini GLB, glass batch, contact, steering, brakes and wheel speed passed');
 }
 race().catch(e=>{console.error(e);process.exitCode=1;});

@@ -11,7 +11,7 @@ import zlib
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 source, output = map(Path, sys.argv[1:])
 raw = source.read_bytes()
@@ -186,7 +186,24 @@ def bake(key):
         side = Image.new('RGBA', image.size, color(36))
         ImageDraw.Draw(side).ellipse((82, 82, 430, 430), fill=(0, 0, 0, 0))
         side.alpha_composite(image)
-        image = side
+        # Keep the original gold pattern and stencil. Paint a narrow inner
+        # bevel along each aperture, leaving air between the eight spokes.
+        rgba = np.array(side)
+        y, x = np.indices(rgba.shape[:2]) - 255.5
+        radius = np.hypot(x, y) * (.263 / 256)
+        edge = np.asarray(side.getchannel('A').filter(ImageFilter.MinFilter(13))) == 0
+        rgba[edge & (radius < .155) & (rgba[:, :, 3] > 0), :3] = (156, 99, 25)
+        # Polished edge, dark barrel, gold shoulder and recessed center.
+        # The breakpoints correspond to the rings in wheel() below.
+        for low, high, shade in [(.178, .185, (148, 156, 165)),
+                                 (.172, .178, (247, 247, 239)),
+                                 (.167, .172, (74, 82, 90)),
+                                 (.160, .167, (41, 41, 49)),
+                                 (.154, .160, (173, 115, 25)),
+                                 (.056, .062, (189, 132, 33)),
+                                 (.025, .030, (49, 49, 49))]:
+            rgba[(radius >= low) & (radius < high)] = (*shade, 255)
+        image = Image.fromarray(rgba)
     atlas.paste(image.resize((w, h), Image.Resampling.BOX), (left, top))
 
     def uv(points):
@@ -262,11 +279,14 @@ for key, items in patches.items():
 
 
 def wheel(side):
-    # 20 segments, shallow dished center, raised lip, rounded tire shoulders.
+    # Preserve tire shoulder and radius. Give the rim and hub actual depth
+    # at grazing angles. Clear the fixed calipers at the spoke plane.
     profile = [(-.110, 0), (-.110, .231), (-.086, .263), (.086, .263),
-               (.111, .234), (.111, .183), (.105, .17), (.099, .07), (.100, 0)]
+               (.111, .234), (.111, .184), (.116, .177), (.115, .171),
+               (.085, .163), (.086, .153), (.094, .143), (.095, .090),
+               (.077, .061), (.077, .029), (.089, .024), (.089, 0)]
     pieces = []
-    for first, last, mat in [(0, 4, 35), (4, 8, 38)]:
+    for first, last, mat in [(0, 4, 35), (4, 7, 38), (7, 9, 38), (9, 15, 38)]:
         points, normals, faces = [], [], []
         for k in range(first, last+1):
             x, r = profile[k]

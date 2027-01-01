@@ -284,7 +284,7 @@ node tools/vehicle-lab/mini-card.js
 npm run test:single
 ~~~
 
-The baked GLB has 76,540 triangles, 40 meshes and 26 materials. It uses meters,
+The baked GLB has 77,660 triangles, 40 meshes and 26 materials. It uses meters,
 +Y up and +Z forward. The 16 mm lift changes the shell and interior height
 relative to the axles. The donor supplies the suspension simulation.
 The model keeps the original racing graphics, removes the
@@ -316,7 +316,7 @@ material slots and sticker regions when changing that source. The old
 93,794-triangle authoring model is not a drop-in replacement for the race
 asset. Rebuild the photo whenever the race GLB changes.
 
-Each rolling wheel now costs 280 triangles instead of 3,050. The tread,
+The first pass reduced each rolling wheel from 3,050 to 280 triangles. The tread,
 shoulder and shallow lip use 20 segments. The eight spokes, center, nuts
 and tire markings share a masked disc. Keep the calipers on the hubs.
 A single 512 × 280 RGBA atlas carries those faces and the exterior livery.
@@ -338,6 +338,27 @@ regeneration, synthetic shadow and jump packets, fold boundaries, wheel
 contacts, native paint and engine patch tests. Compare the footprint,
 lettering at speed, night lighting and glass in real WebGPU races and
 on Android. The Blender preview cannot establish those results.
+
+### 2027-01-01 - Mini wheel revision
+
+Each wheel now uses 560 triangles. The raised outer lip, inset barrel,
+spoke carrier, hub and cap use separate depth steps. The masked atlas
+retains eight gold spokes, highlighted edges, nuts and the tire stencil.
+The card baker keeps the previous palette by default. Use --refit with
+--write only when a new livery requires different colors.
+
+The exterior renderer transforms the four contact samples into body
+space and matches each by its position. The road plane covers missing
+samples. Each wheel and its stationary brake travel together. Compression
+above 32 mm lifts the visual assembly to clear the arch. On jumps, droop
+returns to rest as the distance to the road grows. This leaves the original
+suspension settings, grip, wheel radius and collision volume unchanged.
+
+From phase 22 through 27, wheel animation follows signed chassis displacement
+per simulation field. Camera motion and repeated draws cannot advance it.
+The private physics profile still releases after phase 23. Test with
+node tools/test-mini-model.js. Real race checks remain open for uneven
+surfaces, high-speed camera cuts, GOAL deceleration and the final stop.
 
 ### 2026-12-30 - Arcade driver
 

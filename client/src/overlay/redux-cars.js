@@ -13,13 +13,30 @@
       geometry={...model,atlas};
     }).catch(error=>{unavailable=true;console.error(error);}).finally(()=>loading=null);
   }
-  let collision,animate,body,chassis;
+  let collision,animate,body,chassis,previousPosition;
+  function roll(view,phase){
+    // Once the cabinet takes control, speed can be zero or stale. Measure
+    // signed travel in world coordinates, independent of GOAL camera cuts.
+    const position=[0,4,8].map(k=>view.getFloat32(0x18121c+k));
+    let distance=view.getFloat32(0x181234);
+    if(phase>=22 && previousPosition){
+      const back=[0,4,8].map(k=>view.getFloat32(0x181268+k));
+      const delta=position.map((x,i)=>x-previousPosition[i]);
+      if(Math.abs(Math.hypot(...back)-1)<.02){
+        distance=Math.hypot(...delta)<5 ? -delta.reduce((sum,x,i)=>sum+x*back[i],0) : 0;
+      }
+    }
+    previousPosition=position.every(Number.isFinite)?position:null;
+    if(Number.isFinite(distance) && Math.abs(distance)<5)
+      spin=(spin+distance/active.physics.radius)%(2*Math.PI);
+  }
   function reset(){
     collision?.();
     chassis?.release();
     chassis=collision=animate=body=null;
     ready=page=confirm=false;
     active=null;
+    previousPosition=null;
     spin=steer=brake=0;
     tune=action=null;
     screen='';
@@ -81,18 +98,17 @@
     if(phase<18 || phase>27)return reset();
     // The cabinet holds the final selection card into the loading phase.
     if(active && phase===18 && step===9)screen='summary';
-    if(!active || phase>23){collision?.();chassis?.release();return;}
-    // Integrate the arcade speed once per emulated field. Keep the
-    // wheels turning through the rolling start and the finish sequence.
+    if(!active){collision?.();chassis?.release();return;}
     const view=new DataView(h.buffer,ram);
+    // Advance once per simulation field, including the rendered run-out.
+    // Keep the original release boundary for all guest physics changes.
+    if(phase>=19)roll(view,phase);
+    if(phase>23){collision?.();chassis?.release();return;}
     let mounted=false;
     if(phase>=19){
       chassis??=root.ReduxChassis.create(active);
       mounted=chassis.install(view);
     }
-    const distance=view.getFloat32(0x181234);
-    if(Number.isFinite(distance)&&Math.abs(distance)<5)
-      spin=(spin+distance/active.physics.radius)%(2*Math.PI);
     steer+=((phase===21?(h[p+4]-128)/128:0)-steer)*.21;
     brake=phase===21?h[p+6]/255:0;
     if(phase!==21){

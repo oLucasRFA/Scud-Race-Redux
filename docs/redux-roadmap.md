@@ -199,7 +199,7 @@ manual equivalent. Preserve the original cabinet cars.
 
 The [selection prototype](vehicle-lab.md#arcade-selection) reached the track in both gearboxes. The Mini has its own dashboard, bonnet and working speedometer. It uses the [live arcade driver and steering wheel](vehicle-lab.md#mini-96-model) in exterior and cockpit views. Its [collision hull, suspension motion and visual damage](vehicle-lab.md#mini-collision-and-body-motion) work in Single Player with a [private chassis profile](vehicle-lab.md#local-chassis-adapter). The cabinet still loads slot 4. Replay recording remains disabled for this vehicle.
 
-[Stage 3 artwork](vehicle-lab.md#2027-01-01---stage-3-artwork) adds simpler wheels, a shared livery atlas, revised highlights and a smaller road shadow. The selection card was regenerated. Confirm the shader and shadow in day and night races and on Android.
+[Stage 3 artwork](vehicle-lab.md#2027-01-01---stage-3-artwork) adds simpler wheels, a shared livery atlas, revised highlights and a smaller road shadow. The selection card was regenerated. The [wheel revision](vehicle-lab.md#2027-01-01---mini-wheel-revision) adds recessed rims, independent visual wheel travel and post-finish rotation. Check contact and roll through GOAL, plus lighting and shadows in day and night races and on Android.
 
 The number and sponsor graphics now fold with the Mini's panels. The [Stage 2 runs](vehicle-lab.md#stage-2-single-player) reached the finish on all nine layouts. The native selector uses a photo baked from the GLB and shows 278 km/h AT and 286 km/h MT. A four-cylinder layer follows throttle and RPM. Human balance, individual traffic impact attribution, airborne camera coverage and physical Android testing remain open.
 
