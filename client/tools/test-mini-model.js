@@ -8,7 +8,27 @@ const {transform}=require('../src/overlay/ghost-track');
 const dir=path.resolve(__dirname,'../src/overlay');
 const bytes=fs.readFileSync(path.join(dir,'mini-cooper-s-gt.glb'));
 const file=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
-const {vertices,indices,opaque}=read(file);
+const {vertices,indices,opaque,png}=read(file);
+const atlas={width:512,height:280};
+assert.equal(Buffer.from(png.subarray(1,4)).toString(),'PNG');
+const header=new DataView(png.buffer,png.byteOffset);
+assert.equal(header.getUint32(16),atlas.width);
+assert.equal(header.getUint32(20),atlas.height);
+const rolling=new Map(),ink=new Set();
+for(const index of indices){
+  const k=index*14,tag=vertices[k+13],surface=tag&7;
+  if(surface>=6){
+    ink.add(surface);
+    for(const coord of vertices.slice(k+6,k+8))assert.ok(coord>=0&&coord<=1,'UV outside atlas');
+  }
+  if([1,2].includes(tag>>3)){
+    const key=vertices.slice(k+10,k+13).join();
+    rolling.set(key,(rolling.get(key)??0)+1);
+  }
+}
+assert.deepEqual(ink,new Set([6,7]));
+assert.equal(rolling.size,4);
+for(const count of rolling.values())assert.ok(count/3<=300,'Race wheel triangle budget');
 assert.throws(()=>read(file.slice(0,-1)),/Invalid Mini asset/);
 assert.equal(indices.length%3,0);
 assert.ok(opaque>0&&opaque<indices.length);
@@ -98,15 +118,38 @@ function checkDriver(count){
 }
 checkDriver(4);
 checkDriver(5);
+function checkShadow(){
+  const f=new Float32Array(40),words=new Uint32Array(f.buffer);
+  const pose=[0,0,1,0,1,0,-1,0,0,4,-1.8,-6];
+  f.set([...pose,1,.7]);
+  f.set(pose,20);
+  f[30]+=1.35; // Shell rises, road shadow stays on the track.
+  const before=words.slice();
+  const copy=read.miniShadow(words,20,transform);
+  assert.deepEqual(words,before);
+  const fitted=new Float32Array(copy.buffer);
+  assert.deepEqual(fitted.slice(9,17),f.slice(9,17));
+  assert.ok(Math.abs(fitted[2]*1.89453125-1.68)<1e-5);
+  assert.ok(Math.abs(fitted[6]*4.20166015625+3.27)<1e-5);
+  assert.equal(copy[17],0xffffffff);
+  assert.equal(read.miniShadow(words,0,transform),null);
+  f[9]+=2;
+  assert.equal(read.miniShadow(words,20,transform),null);
+  f[9]-=2;f[10]=f[30]+.65;
+  assert.equal(read.miniShadow(words,20,transform),null);
+}
+checkShadow();
 // On a ramp the rendered suspension can lift the shell well above the
 // guest road reference. Both rendering and donor removal must follow it.
 function checkJump(){
   const h=new Uint8Array(0x200000),v=new DataView(h.buffer);
-  const u={1:3,2:1024,32:8,33:2048};
-  const f=new Float32Array(h.buffer,u[33],160),words=new Uint32Array(h.buffer,u[33],160);
+  const u={1:3,2:1024,32:9,33:2048};
+  const f=new Float32Array(h.buffer,u[33]+80,160),words=new Uint32Array(h.buffer,u[33]+80,160);
   const basis=[1,0,0,0,1,0,0,0,1];
   basis.forEach((x,i)=>{v.setFloat32(0x104900+4*i,x);v.setFloat32(0x181250+4*i,x);});
   v.setFloat32(0x181220,-2.13);v.setFloat32(0x181224,-4.22);
+  const road=new Float32Array(h.buffer,u[33],20);
+  road.set([...basis,0,-2.13,-4.22,1,.65]);
   for(let k=0;k<8;k++){
     const x=k<4?0:k%2?.72:-.72, z=k<4?0:k<6?-1.06:1.29;
     f.set([...basis,x,-.83,-4.15+z],k*20);
@@ -115,13 +158,16 @@ function checkJump(){
   const cpu=new Float32Array(h.buffer,u[2],60);
   for(let k=0;k<60;k+=20)cpu.set([0,.13,-4.15],k);
   const writes={},noop=()=>{};
-  const device={queue:{writeBuffer:(key,off,data)=>writes[key]=data.slice()},
+  const device={createTexture:()=>({createView:noop}),createSampler:noop,
+    queue:{copyExternalImageToTexture:({source})=>assert.equal(source,atlas),writeBuffer(key,off,data){
+      writes[key==='instances'&&off===0?'shadow':key]=data.slice();
+    }},
     createBuffer:o=>o.usage,createShaderModule:noop,createBindGroupLayout:noop,
     createPipelineLayout:noop,createRenderPipeline:noop,createBindGroup:noop};
-  const env={GPUShaderStage:{},GPUBufferUsage:{UNIFORM:4},ScudGhostTrack:require('../src/overlay/ghost-track'),
+  const env={GPUTextureUsage:{},GPUShaderStage:{},GPUBufferUsage:{UNIFORM:4},ScudGhostTrack:require('../src/overlay/ghost-track'),
     ScudAPPaint:require('../src/overlay/paint-utils'),window:{}};
   vm.runInNewContext(fs.readFileSync(path.join(dir,'compact-renderer.js'),'utf8'),env);
-  const model=env.window.createCompactGT({device,pull:{cpu:'cpu',instances:'instances'}},{vertices,indices,opaque});
+  const model=env.window.createCompactGT({device,textureRam:{createView:noop},pull:{cpu:'cpu',instances:'instances'}},{vertices,indices,opaque,atlas});
   model.clear();
   model.upload(h,u,0,0,0,0,{shake:.003,dents:[.25,0,.5,0]});
   model.draw(new Proxy({},{get:()=>noop}),[{kind:'opaque',v:{full:true,priority:1},
@@ -130,6 +176,10 @@ function checkJump(){
   assert.ok(Math.abs(writes[4][51]-.003)<1e-6);
   assert.deepEqual(Array.from(writes[4].slice(52)),[.25,0,.5,0]);
   assert.ok(writes.cpu.every(x=>!x));
+  const shadow=new Float32Array(writes.shadow.buffer);
+  assert.ok(shadow[0]<1 && shadow[8]<shadow[0]);
+  assert.equal(shadow[10],road[10],'Shadow stays on road during jump');
+  assert.equal(road[0],1,'Keep original instance scale');
   for(let i=13;i<160;i+=20)assert.equal(writes.instances[i],0);
   assert.equal(f[13],1,'Guest packet stays untouched');
 }
@@ -174,7 +224,8 @@ for(let i=0;i<indices.length;i++){
   assert.equal(vertices[k+9]<1,i>=opaque);
 }
 async function race(){
-  const env={ScudRedux:{mode:'local'},document:{},readCompactGT:read,
+  const env={ScudRedux:{mode:'local'},document:{},readCompactGT:read,Blob,
+    createImageBitmap:async blob=>{assert.equal(blob.size,png.length);return atlas;},
     fetch:async url=>{
       assert.equal(url,'/ap/mini-cooper-s-gt.glb');
       return {ok:true,arrayBuffer:async()=>file};
@@ -188,6 +239,7 @@ async function race(){
   const log=[];
   env.createCompactGT=(_,model)=>{
     assert.equal(model.opaque,opaque);
+    assert.equal(model.atlas,atlas);
     return {clear(){},preview(){},upload(h,u,ram,...pose){log.push(pose);}};
   };
   const renderer={};

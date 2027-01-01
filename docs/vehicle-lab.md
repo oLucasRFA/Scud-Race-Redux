@@ -272,14 +272,19 @@ unused tile banks when changing the pinned engine.
 
 The [runtime GLB](../client/src/overlay/mini-cooper-s-gt.glb) is an edited
 version of the project owner's Mini-Cooper-S-GT-96.glb. The Blender source
-export is an authoring input and is not needed to play. Run this command
-from client with Three.js r180 and the original input to reproduce the edit.
+export is an authoring input and is not needed to play. Run these commands from client with Three.js r180, Python 3.10+,
+NumPy, Pillow and the original input. The intermediate GLB still carries
+the geometry used to generate the livery. Keep it outside the game.
 
 ~~~sh
-node tools/vehicle-lab/prepare-mini.mjs /path/to/three /path/to/Mini-Cooper-S-GT-96.glb src/overlay/mini-cooper-s-gt.glb
+node tools/vehicle-lab/prepare-mini.mjs /path/to/three /path/to/Mini-Cooper-S-GT-96.glb /tmp/mini-prepared.glb
+python3 tools/vehicle-lab/bake-mini.py /tmp/mini-prepared.glb src/overlay/mini-cooper-s-gt.glb
+node tools/vehicle-lab/mini-card.js --write
+node tools/vehicle-lab/mini-card.js
+npm run test:single
 ~~~
 
-The current GLB has 93,794 triangles, 81 meshes and 37 materials. It uses meters,
+The baked GLB has 76,540 triangles, 40 meshes and 26 materials. It uses meters,
 +Y up and +Z forward. The 16 mm lift changes the shell and interior height
 relative to the axles. The donor supplies the suspension simulation.
 The model keeps the original racing graphics, removes the
@@ -302,6 +307,37 @@ in both directions and brake input. Inspected front, rear, side, cockpit
 and race views. Run node tools/test-mini-model.js from client to check
 the bundled asset and motion without a ROM. Physical mobile performance,
 finish cameras and full-lap testing remain open.
+
+### 2027-01-01 - Stage 3 artwork
+
+The prepared GLB at b7340b1 also works as the input to bake-mini.py.
+The script targets the #96 material order and fold planes. Review the
+material slots and sticker regions when changing that source. The old
+93,794-triangle authoring model is not a drop-in replacement for the race
+asset. Rebuild the photo whenever the race GLB changes.
+
+Each rolling wheel now costs 280 triangles instead of 3,050. The tread,
+shoulder and shallow lip use 20 segments. The eight spokes, center, nuts
+and tire markings share a masked disc. Keep the calipers on the hubs.
+A single 512 × 280 RGBA atlas carries those faces and the exterior livery.
+The two flanks use separate UV islands so the numbers stay forward on
+both doors. The card reader expects one unfiltered PNG IDAT. The game
+decodes that same image once and uploads it per renderer. The GPU uses
+the red and green vertex lanes for UV on the decal and rim surfaces.
+The two passes and the 14-float vertex stride are unchanged.
+
+The Mini shader now uses the viewport ambient and diffuse response for
+the whole body and ink, with separate highlights for paint, glass and
+metal. Only a matching exterior instance immediately before the donor
+body is resized. The footprint ratios come from the collision bounds,
+not a measurement of the shadow mesh. Keep the road transform, opacity
+and height. Missing or unrelated instances are left alone.
+
+Local checks covered the Blender import and four studio views, card
+regeneration, synthetic shadow and jump packets, fold boundaries, wheel
+contacts, native paint and engine patch tests. Compare the footprint,
+lettering at speed, night lighting and glass in real WebGPU races and
+on Android. The Blender preview cannot establish those results.
 
 ### 2026-12-30 - Arcade driver
 
@@ -372,7 +408,7 @@ cameras and physical Android remain open.
 ### 2026-12-30 - Graphics on damaged panels
 
 The Porsche and Ferrari use texture IDs for their racing graphics. In the
-Mini GLB, the number field, digits and sponsor marks are separate meshes.
+pre-bake Mini GLB, the number field, digits and sponsor marks were separate meshes.
 Applying the same nonlinear offset to every vertex left broad triangles
 spanning dents in the underlying panel. This could hide smaller lettering.
 

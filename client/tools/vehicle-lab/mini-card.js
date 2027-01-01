@@ -8,8 +8,15 @@ const assert=require('node:assert/strict');
 const read=require('../../src/overlay/compact-renderer');
 const overlay=path.join(__dirname,'../../src/overlay');
 const glb=fs.readFileSync(path.join(overlay,'mini-cooper-s-gt.glb'));
-const {vertices:v,indices}=read(glb.buffer.slice(glb.byteOffset,glb.byteOffset+glb.length));
+const {vertices:v,indices,png}=read(glb.buffer.slice(glb.byteOffset,glb.byteOffset+glb.length));
 
+// bake-mini.py emits one unfiltered RGBA IDAT for this offline reader.
+const dataPNG=Buffer.from(png);
+const width=dataPNG.readUInt32BE(16),height=dataPNG.readUInt32BE(20);
+assert.equal(dataPNG.toString('ascii',37,41),'IDAT');
+const atlasRows=require('node:zlib').inflateSync(dataPNG.subarray(41,41+dataPNG.readUInt32BE(33)));
+assert.equal(atlasRows.length,(4*width+1)*height);
+for(let y=0;y<height;y++)assert.equal(atlasRows[y*(4*width+1)],0);
 const samples=5,w=96*samples,h=64*samples;
 const depth=new Float32Array(w*h).fill(-Infinity),rgb=new Array(w*h);
 const projected=[];
@@ -21,7 +28,7 @@ for(let k=0;k<v.length;k+=14){
   const light=Math.max(0,.38*nx+.76*ny+.52*nz);
   const gloss=surface===1||surface===2||surface===4 ? .22*light**12 : 0;
   const col=[0,1,2].map(i=>Math.min(255,255*(v[k+6+i]*(.50+.89*light)+gloss)));
-  projected.push([w/2+(.6*x-.8*z)*scale,h/2+(.24*d-.97*y)*scale,.97*d+.24*y,...col]);
+  projected.push([w/2+(.6*x-.8*z)*scale,h/2+(.24*d-.97*y)*scale,.97*d+.24*y,...col,v[k+6],v[k+7],.50+.89*light]);
 }
 for(let t=0;t<indices.length;t+=3){
   const a=projected[indices[t]],b=projected[indices[t+1]],c=projected[indices[t+2]];
@@ -37,6 +44,13 @@ for(let t=0;t<indices.length;t+=3){
     assert(x>=0&&x<w&&y>=0&&y<h,'Mini exceeds card bounds');
     const k=y*w+x,at=i=>(1-u-j)*a[i]+u*b[i]+j*c[i];
     if(at(2)<=depth[k])continue;
+    if((v[indices[t]*14+13]&7)>=6){
+      const offset=1+Math.floor(at(7)*height)*(4*width+1)+Math.floor(at(6)*width)*4;
+      if(atlasRows[offset+3]<102)continue;
+      depth[k]=at(2);
+      rgb[k]=[0,1,2].map(i=>Math.min(255,atlasRows[offset+i]*at(8)));
+      continue;
+    }
     depth[k]=at(2);
     rgb[k]=[0,1,2].map(i=>pane&&rgb[k] ? .62*at(3+i)+.38*rgb[k][i] : at(3+i));
   }

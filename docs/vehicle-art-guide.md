@@ -147,12 +147,14 @@ direction under braking and confirm the red marks sit on the high-speed side.
 - **Rendering.** The [renderer](../client/src/overlay/compact-renderer.js)
   accepts translation-only pivots and indexed triangles. Bake rotations and
   scale. Use meters, +Y up and +Z forward. Cabinet X and Z are reversed.
-  The current export has 93,794 triangles, 81 meshes and 37 materials.
+  The baked export has 76,540 triangles, 40 meshes and 26 materials.
+  Use the [two-step export](vehicle-lab.md#mini-96-model). Keep the
+  UV-mapped wheel faces and decals in the embedded PNG. The two door
+  layouts must read correctly from outside, with both numbers forward.
   Treat these as measurements for this asset. Sample the running cabinet's
   reflection maps and match its sun, ambient light and fog.
 - **Impact folds.** Cut the final model in body space after shaping it.
-  Split the door, number field, ink, trim and sponsor graphics along the
-  same planes. Preserve their small depth offsets. Rebuild the GLB and
+  Split the door, trim and textured decal panels along the same planes. Preserve their small depth offsets. Rebuild the GLB and
   check the fold planes in `test-mini-model.js` when changing the shader.
   Inspect both sides at grazing angles and under full compression. Fit
   the entire car in the frame, including mirrors, splitter and rear wing.

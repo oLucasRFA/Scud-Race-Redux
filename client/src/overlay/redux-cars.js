@@ -7,7 +7,10 @@
     if(loading || geometry || unavailable || !root.document)return;
     loading=fetch('/ap/'+entry.asset).then(async response=>{
       if(!response.ok)throw Error('Compact GT asset unavailable');
-      geometry=root.readCompactGT(await response.arrayBuffer());
+      const {png,...model}=root.readCompactGT(await response.arrayBuffer());
+      // Decode once, before the first draw. Reuse the bitmap across devices.
+      const atlas=await createImageBitmap(new Blob([png],{type:'image/png'}));
+      geometry={...model,atlas};
     }).catch(error=>{unavailable=true;console.error(error);}).finally(()=>loading=null);
   }
   let collision,animate,body,chassis;

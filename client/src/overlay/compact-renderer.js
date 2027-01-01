@@ -12,7 +12,7 @@ function readCompactGT(buffer){
   function read(index,kind){
     const a=gltf.accessors[index],v=gltf.bufferViews[a.bufferView];
     const Type=({5123:Uint16Array,5125:Uint32Array,5126:Float32Array})[a.componentType];
-    const width=kind==='VEC3'?3:1;
+    const width=kind==='VEC3'?3:kind==='VEC2'?2:1;
     if(a.type!==kind || !Type || (v.byteStride&&v.byteStride!==Type.BYTES_PER_ELEMENT*width))
       throw Error('Unexpected Mini vertex layout');
     return new Type(buffer,start+(v.byteOffset||0)+(a.byteOffset||0),a.count*width);
@@ -35,11 +35,14 @@ function readCompactGT(buffer){
       const n=read(primitive.attributes.NORMAL,'VEC3');
       const faces=read(primitive.indices,'SCALAR');
       const mat=gltf.materials[primitive.material];
-      const surface=['solid','paint','metal','lens','glass','dash'].indexOf(mat.extras.surface);
+      const surface=['solid','paint','metal','lens','glass','dash','decal','rim'].indexOf(mat.extras.surface);
       const linear=mat.pbrMetallicRoughness.baseColorFactor||[1,1,1,1];
       const color=linear.map((x,k)=>k===3?x:x<.0031308?12.92*x:1.055*x**(1/2.4)-.055);
       if(surface<0 || p.length!==n.length || faces.length%3)throw Error('Invalid Mini primitive');
-      parts.push({p,n,faces,color,surface,joint,origin});
+      const uv=surface>=6?read(primitive.attributes.TEXCOORD_0,'VEC2'):null;
+      if(uv && (uv.length*3!==p.length*2 || mat.pbrMetallicRoughness.baseColorTexture?.index!==0))
+        throw Error('Invalid Mini atlas mapping');
+      parts.push({p,n,faces,color,surface,joint,origin,uv});
       count+=p.length/3;
       indexCount+=faces.length;
     }
@@ -59,11 +62,21 @@ function readCompactGT(buffer){
       vertices[k]=p[i];vertices[k+1]=p[i+1];vertices[k+2]=p[i+2];
       vertices[k+3]=n[i];vertices[k+4]=n[i+1];vertices[k+5]=n[i+2];
       vertices.set(color,k+6);
+      // Textured surfaces are untinted. Pack UV into the unused RG lanes
+      // to keep the race and selection vertex layout identical.
+      if(part.uv){
+        vertices[k+6]=part.uv[i/3*2];
+        vertices[k+7]=part.uv[i/3*2+1];
+      }
       vertices.set(origin,k+10);
       vertices[k+13]=joint*8+surface;
     }
   }
-  return {vertices,indices,opaque};
+  const image=gltf.images?.[gltf.textures?.[0]?.source];
+  if(image?.mimeType!=='image/png')throw Error('Missing Mini atlas');
+  const view=gltf.bufferViews[image.bufferView];
+  const png=new Uint8Array(buffer,start+(view.byteOffset||0),view.byteLength);
+  return {vertices,indices,opaque,png};
 }
 // The cockpit packet omits the axles and shadow. Verify the paired Porsche
 // panel matrices and steering hub against the local car before replacing it.
@@ -145,15 +158,38 @@ function fitMiniDriver(words,body,bodyCount,pose,transform,cockpit){
   for(let k=0;k<driver.length;k+=20)fit(joints.pop(),driver,f,k);
   return {first,wheel,steering,driver};
 }
+// The exterior packet has a road-aligned shadow immediately before the
+// chassis. Retain its alpha, height and road orientation, even over jumps.
+// Validate in local space so a culled shadow cannot resize a hand or rival.
+function miniShadow(words,b,transform){
+  if(b<20)return null;
+  const f=new Float32Array(words.buffer,words.byteOffset,words.length);
+  const at=b-20, shadow=f.subarray(at,b);
+  if(!(shadow[13]>0 && shadow[13]<=1))return null;
+  const relative=transform(f.subarray(b,b+12),shadow,[],true);
+  if(!relative.every(Number.isFinite) || Math.abs(relative[9])>.42 ||
+     relative[10]>.18 || relative[10]<-3 || Math.abs(relative[11])>.65 ||
+     relative[0]<.7 || relative[8]<.7)return null;
+  const copy=words.slice(at,b);
+  const pose=new Float32Array(copy.buffer);
+  // Compare the local hull extents, preserving the native feathered margin.
+  for(let i=0;i<3;i++){
+    pose[i]*=1.68/1.89453125;
+    pose[i+6]*=3.27/4.20166015625;
+  }
+  copy[17]=0xffffffff;
+  return copy;
+}
 if(typeof module==='object'){
   module.exports=readCompactGT;
+  module.exports.miniShadow=miniShadow;
   module.exports.fitMiniDriver=fitMiniDriver;
   module.exports.miniCockpit=miniCockpit;
 }
 else {
 window.readCompactGT=readCompactGT;
 
-window.createCompactGT=function(r,{vertices,indices,opaque}){
+window.createCompactGT=function(r,{vertices,indices,opaque,atlas}){
  const d=r.device;
  function gpu(data,usage){
    const buffer=d.createBuffer({size:data.byteLength,usage:usage|GPUBufferUsage.COPY_DST});
@@ -161,6 +197,11 @@ window.createCompactGT=function(r,{vertices,indices,opaque}){
    return buffer;
  }
  const vb=gpu(vertices,GPUBufferUsage.VERTEX),ib=gpu(indices,GPUBufferUsage.INDEX);
+ const size=[atlas.width,atlas.height];
+ const livery=d.createTexture({size,format:'rgba8unorm',
+   usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST|GPUTextureUsage.RENDER_ATTACHMENT});
+ d.queue.copyExternalImageToTexture({source:atlas},{texture:livery},size);
+ const inkSampler=d.createSampler({minFilter:'linear',magFilter:'linear'});
  const uniform=new Float32Array(56);
  const ub=d.createBuffer({size:uniform.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
  const module=d.createShaderModule({code:`
@@ -170,6 +211,8 @@ struct Data {
 }
 @group(0) @binding(0) var<uniform> u:Data;
 @group(0) @binding(1) var sheet:texture_2d<u32>;
+@group(0) @binding(2) var atlas:texture_2d<f32>;
+@group(0) @binding(3) var inkSampler:sampler;
 struct Out {
   @builtin(position) p:vec4f, @location(0) c:vec4f, @location(1) n:vec3f,
   @location(2) view:vec3f, @location(3) @interpolate(flat) surface:u32
@@ -279,48 +322,51 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
   var col=i.c.rgb;
   var alpha=i.c.a;
   let diffuse=max(dot(u.sun.xyz,n),0.);
-  let light=clamp(u.params.x+diffuse*u.sun.w,.24,1.55);
+  // The cabinet multiplies albedo by sun + ambient and adds a specular
+  // lobe afterwards. Use its broad 8/16 exponents for painted surfaces.
+  let light=max(0.,u.params.x+diffuse*u.sun.w);
   var shine=0.;
-  if(i.surface==5u){
-    let p=i.view-u.model[3].xyz;
-    let uv=vec2f(dot(p,u.model[0].xyz),dot(p,u.model[1].xyz));
-    let grain=fract(52.982*fract(dot(floor(uv*430.),vec2f(.06711,.005837))));
-    col*=.56+.42*smoothstep(.80,.89,uv.y)+.09*grain;
-    shine=.07*pow(1.-abs(dot(n,eye)),2.);
+  if(i.surface>=6u){
+    let ink=textureSampleLevel(atlas,inkSampler,i.c.xy,0.);
+    if(ink.a<.4){discard;}
+    col=ink.rgb;
+    if(i.surface==7u){
+      // Matte rubber and satin gold share the rotating disc.
+      let gold=smoothstep(.18,.50,col.r-col.b);
+      shine=gold*.065*pow(diffuse,8.)*u.sun.w;
+    }
   }
+  if(i.surface==5u){col*=.72;}
   if(i.surface==1u || i.surface==2u || glass){
     let env=sphere(n,eye,glass);
     let peak=max(env.r,max(env.g,env.b));
-    let glint=smoothstep(.83,1.,min(env.r,min(env.g,env.b)));
     let gloss=pow(diffuse,16.)*1.6*u.sun.w;
     if(glass){
-      let fresnel=pow(1.-clamp(dot(eye,n),0.,1.),3.);
-      col=mix(col,env,.49+.35*fresnel);
-      shine=.19*gloss;
-      alpha=clamp(alpha+.24*fresnel+shine,.46,.88);
+      col=mix(col,env,.54);
+      shine=.10*gloss;
+      alpha=clamp(alpha+shine,.46,.78);
     }else if(i.surface==2u){
-      col*=.38+.67*peak;
-      shine=.22*gloss+.26*glint;
+      col*=.48+.52*peak;
+      shine=.115*gloss;
     }else{
-      col=mix(col*(.28+.78*peak),vec3f(1.),.72*glint);
-      shine=.23*gloss;
+      let flash=smoothstep(.84,1.,min(env.r,min(env.g,env.b)));
+      col=mix(col*(.45+.60*peak),vec3f(1.),.38*flash);
+      shine=.16*gloss;
     }
   }
   if(i.surface==3u){
     let lamp=col.r>.7 && col.g<.18 && col.b<.22;
     shine+=select(.05,u.anim.w*.31,lamp);
     col*=max(.87,light);
-  }else if(i.surface==1u){
-    let ivory=smoothstep(.62,.88,min(i.c.r,i.c.b));
-    col*=mix(min(light,1.35),.51+.32*min(light,1.14),ivory);
-    shine*=1.-.54*ivory;
   }else{col*=light;}
   let fog=clamp(u.params.z-i.view.z*u.params.y,0.,1.);
   return vec4f(mix(col+vec3f(shine),u.fog.rgb*u.fog.a,fog),alpha);
 }`});
  const layout=d.createBindGroupLayout({entries:[
    {binding:0,visibility:GPUShaderStage.VERTEX|GPUShaderStage.FRAGMENT,buffer:{}},
-   {binding:1,visibility:GPUShaderStage.FRAGMENT,texture:{sampleType:'uint'}}
+   {binding:1,visibility:GPUShaderStage.FRAGMENT,texture:{sampleType:'uint'}},
+   {binding:2,visibility:GPUShaderStage.FRAGMENT,texture:{}},
+   {binding:3,visibility:GPUShaderStage.FRAGMENT,sampler:{}}
  ]});
  const pl=d.createPipelineLayout({bindGroupLayouts:[layout]});
  function pipeline(glass){
@@ -408,6 +454,8 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
    m[11]=Math.max(m[11],-.062);
    target=[...m.slice(9),0,...m.slice(0,9)];
  }
+ const shadow=!cockpit && miniShadow(words,b,ScudGhostTrack.transform);
+ if(shadow)d.queue.writeBuffer(r.pull.instances,4*(b-20),shadow);
  const rig=(!cockpit||cockpit.wheel)&&fitMiniDriver(words,b,layout.bodyCount,m,ScudGhostTrack.transform,cockpit);
  if(rig){
    nativeDriver=true;
@@ -416,7 +464,7 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
    if(insideCabin && rig.driver.length===280){
      for(const j of [0,1,2,9,10,11,12,13])rig.driver[j*20+13]=0;
    }
-   // Leave the shadow, car panels, other drivers and guest RAM untouched.
+   // Write only fitted joints, never edit the guest packet.
    if(rig.driver.length)d.queue.writeBuffer(r.pull.instances,4*rig.first,rig.driver);
    d.queue.writeBuffer(r.pull.instances,4*rig.wheel,rig.steering);
  }
@@ -438,7 +486,9 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
    sheet=r.textureRam;
    bind=d.createBindGroup({layout,entries:[
      {binding:0,resource:{buffer:ub}},
-     {binding:1,resource:sheet.createView()}
+     {binding:1,resource:sheet.createView()},
+     {binding:2,resource:livery.createView()},
+     {binding:3,resource:inkSampler}
    ]});
  }
  for(let i=0;i<3;i++){
