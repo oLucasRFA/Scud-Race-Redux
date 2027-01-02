@@ -106,6 +106,11 @@ for node in nodes:
     pos, norm = [read(part['attributes'][k]) for k in ('POSITION', 'NORMAL')]
     indices = read(part['indices'])
     triangles = pos[indices]
+    # Older prepared exports contain raised APEX GT lettering. Retire
+    # just those glyphs, keeping the dashboard and all existing hardware.
+    if node['name'] in ('Body Ceramic', 'Body Signal'):
+        x, y, z = triangles.mean(1).T
+        indices = indices[~((abs(x) < .24) & (y > .43) & (y < .53) & (z < -1.599))]
     if node['name'].startswith('Wheel_'):
         if node['name'].startswith('Wheel_FR '):
             collect('wheel', mat, triangles)
@@ -276,6 +281,122 @@ for key, items in patches.items():
 
         tile = key+'L' if axis == 0 and direction < 0 else key
         decals.append(primitive(37, p, normals.repeat(3, 0), np.arange(len(p)), mapping[tile](p)))
+
+
+# Fill unused atlas space. Viewed from behind, the Mini's +X is screen left.
+# Draw the rounded sponsor letters directly at race resolution, without
+# requiring a system font or an external logo file.
+paper, scarlet, navy = '#fffaf0', '#de1019', '#102968'
+draw = ImageDraw.Draw(atlas)
+draw.rectangle((2, 231, 157, 266), fill=paper)
+for x in (6, 153):
+    draw.ellipse((x-1, 247, x+1, 249), fill='#525261')
+
+
+def stroke(points):
+    draw.line(points, fill=scarlet, width=5, joint='curve')
+    for x, y in points:
+        draw.ellipse((x-2, y-2, x+2, y+2), fill=scarlet)
+
+
+stroke([(15, 237), (15, 248), (17, 251), (21, 252), (25, 251), (27, 248), (27, 237)])
+stroke([(34, 252), (34, 237), (46, 252), (46, 237)])
+stroke([(53, 237), (53, 252)])
+for x in (60, 98):
+    stroke([(x, 252), (x, 237), (x+9, 237), (x+12, 239), (x+12, 243),
+            (x+9, 245), (x+6, 245)])
+stroke([(76, 252), (84, 237), (92, 252)])
+draw.rectangle((80, 246, 88, 249), fill=scarlet)
+stroke([(105, 246), (111, 252)])
+stroke([(117, 237), (131, 237)])
+stroke([(124, 237), (124, 252)])
+draw.rectangle((58, 256, 145, 259), fill=navy)
+draw.rectangle((58, 261, 145, 264), fill=scarlet)
+# Towing direction marker, with a light keyline for dark custom liveries.
+for d, ink in [(0, paper), (2, scarlet)]:
+    draw.polygon([(175+d, 256+d), (183-d, 256+d), (183-d, 265+d),
+                  (189-2*d, 265+d), (179, 277-2*d), (169+2*d, 265+d),
+                  (175+d, 265+d)], fill=ink)
+
+
+# Small winged hatch badge and a scrutineering sticker. Keep both out of
+# the sponsor panel so that it reads even at chase distance.
+for i in range(3):
+    draw.rectangle((188+i*3, 204+i*4, 237-i*3, 206+i*4), fill='#ced6de')
+draw.ellipse((203, 199, 222, 218), fill='#101821', outline=paper, width=2)
+draw.rectangle((203, 205, 222, 212), fill=scarlet)
+for i, rows in enumerate([(5, 7, 7, 5, 5), (2, 2, 2, 2, 2),
+                          (5, 7, 7, 7, 5), (2, 2, 2, 2, 2)]):
+    for j, row in enumerate(rows):
+        for k in range(3):
+            if row & (4 >> k):
+                draw.point((206+i*4+k, 206+j), fill=paper)
+draw.ellipse((201, 256, 221, 276), fill='#ffce21', outline=paper, width=2)
+draw.line([(205, 266), (210, 271), (217, 261)], fill=navy, width=3)
+
+
+def rear_decal(tile, x, y, z, width, height, slope=(0, 0)):
+    left, top, w, h = tile
+    a, b = y-height/2, y+height/2
+    cuts = [a]+[v for v in (.19, .39, .47, .62, .79) if a < v < b]+[b]
+    points, coords, faces = [], [], []
+    for low, high in zip(cuts, cuts[1:]):
+        k = len(points)
+        for u, v in [(0, low), (0, high), (1, high), (1, low)]:
+            dx = (.5-u)*width
+            points.append([x+dx, v, z+slope[0]*dx+slope[1]*(v-y)])
+            coords.append([(left+.5+u*(w-1))/atlas.width,
+                           (top+.5+(b-v)/height*(h-1))/atlas.height])
+        faces.extend([[k, k+2, k+1], [k, k+3, k+2]])
+    normal = np.array([*slope, -1.])
+    normal /= np.linalg.norm(normal)
+    decals.append(primitive(37, points, [normal]*len(points), faces, coords))
+
+
+rear_decal((2, 231, 156, 36), 0, .478, -1.5995, .491, .111)
+# Reuse the ivory/red COOPER S from the door rather than duplicating ink.
+rear_decal((116, 92, 121, 16), 0, .381, -1.5655, .295, .039)
+rear_decal((169, 256, 21, 22), .261, .225, -1.568, .058, .059)
+
+rear_decal((188, 199, 50, 20), 0, .672, -1.5655, .123, .048)
+# Mirror the number panel's window angle, above the wing and clear of the seal.
+rear_decal((201, 256, 21, 21), .395, 1.14, -1.3384, .062, .059, (.108, .292))
+
+# A low-poly, open steel tow eye below the left arrow. Keep the ring
+# below the .19 m crease and run the mounting stem into the valance.
+def tow_eye():
+    points, normals, faces = [], [], []
+
+    def quad(a, b, c, d):
+        n = np.cross(np.subtract(b, a), np.subtract(c, a))
+        k = len(points)
+        points.extend([a, b, c, d])
+        normals.extend([n / np.linalg.norm(n)]*4)
+        faces.extend([[k, k+1, k+2], [k, k+2, k+3]])
+
+    def ring(i, r, z):
+        t = 2*math.pi*i/12
+        return [.261+r*math.cos(t), .151+r*math.sin(t), z]
+
+    front, back = -1.61, -1.597
+    for i in range(12):
+        a, b, c, d = [ring(i, r, z) for r, z in
+                      [(.036, front), (.024, front), (.024, back), (.036, back)]]
+        e, f, g, h = [ring(i+1, r, z) for r, z in
+                      [(.036, front), (.024, front), (.024, back), (.036, back)]]
+        quad(a, b, f, e)
+        quad(b, c, g, f)
+        quad(c, d, h, g)
+        quad(d, a, e, h)
+    x0, x1, y0, y1 = .252, .270, .176, .186
+    base = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    for i, p in enumerate(base):
+        q = base[(i+1)%4]
+        quad([*p, back], [*q, back], [*q, -1.53], [*p, -1.53])
+    return primitive(32, points, normals, faces)
+
+
+decals.append(tow_eye())
 
 
 def wheel(side):

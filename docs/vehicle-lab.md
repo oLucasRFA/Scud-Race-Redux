@@ -284,12 +284,15 @@ node tools/vehicle-lab/mini-card.js
 npm run test:single
 ~~~
 
-The baked GLB has 77,660 triangles, 40 meshes and 26 materials. It uses meters,
+The baked GLB has 76,518 triangles, 40 meshes and 26 materials. It uses meters,
 +Y up and +Z forward. The 16 mm lift changes the shell and interior height
 relative to the axles. The donor supplies the suspension simulation.
 The model keeps the original racing graphics, removes the
-driver lettering and replaces the rear plate text with fictional APEX GT
-branding. The deck under the seats is open for the new cabin.
+driver lettering and carries a white Unipart sponsor plate. The bake
+places the wordmark, winged Mini emblem, inspection sticker and tow arrow
+in unused atlas space. The boot shares the door's Cooper S artwork.
+A red tow eye sits to the left of the exhausts in chase view. Older
+prepared inputs with raised APEX GT text are supported by the same bake. The deck under the seats is open for the new cabin.
 
 The client reads a fixed subset of GLB with translation-only pivots and
 indexed geometry. Hub nodes steer the front calipers with the wheels.
@@ -590,3 +593,36 @@ is an estimate, not a measured contact point.
 Run npm run test:single and node tools/vehicle-lab/mini-card.js in client.
 Check rear-center and both corner impacts in chase view, including decal
 alignment and bracket attachment. A new race must start undamaged.
+
+### Mini skid mark alignment
+
+The local renderer keeps the latest 360 race poses and matches dark CPU
+triangle pairs against both ends of a donor tire path. It translates
+matching edges to the Mini axle and half-track in world space, preserving
+the native ribbon width and timing. Only the upload copy is changed.
+The assumed ribbon format and donor centers are provisional. Check a live
+capture for front and rear marks during braking, slides and camera changes.
+Other packet formats and marks older than the pose history are not corrected.
+
+## Mini factory colors
+
+2027-01-02. Single Player now uses Player Number for the Mini selection card,
+rotating preview and race model when Custom Paint is off. P1 uses the original
+GLB. Enabling Custom Paint restores the previous rendering path without
+writing to GT Studio profiles. This change does not add a Mini editor or
+multiplayer support.
+
+| Player | Body | Roof and stripes | Wheels |
+| --- | --- | --- | --- |
+| 1 | British Racing Green #165B33 | Ivory #F3EFE2 | Gold |
+| 2 | Red #D92128 | White | Silver |
+| 3 | Blue #174BC1 | White | Gold |
+| 4 | Yellow #FFCE16 | Black | Graphite |
+| 5 | Old English White #F5F0DC | Green | Gold |
+| 6 | Purple #7136A5 | White | Silver |
+| 7 | Orange #F46B16 | Black | Graphite |
+| 8 | Black #20232B | Red | Gold |
+
+After changing the palette in vehicles.js, run
+`node tools/vehicle-lab/mini-card.js --write` from client. Check P4, P2, P1
+and Custom Paint on in sequence to catch stale rim or card colors.

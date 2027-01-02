@@ -45,16 +45,19 @@ function readCompactGT(buffer){
         throw Error('Invalid Mini atlas mapping');
       // The baked GLB batches the wing with trim, pinstripe and decals.
       const wingMaterial=name.startsWith('Body 04 ') || name.startsWith('Body 05 ') || surface===6;
-      parts.push({p,n,faces,color,surface,joint,origin,uv,wingMaterial});
+      const channel=mat.name.startsWith('01 • Primary')?0:mat.name.startsWith('02 • Secondary')?1:-1;
+      parts.push({p,n,faces,color,surface,joint,origin,uv,wingMaterial,channel});
       count+=p.length/3;
       indexCount+=faces.length;
     }
   }
   for(const i of gltf.scenes[gltf.scene].nodes)visit(i);
   const vertices=new Float32Array(count*14), indices=new Uint32Array(indexCount);
+  const paintRanges=[];
   let base=0,idx=0,opaque=indexCount;
   for(const part of parts.sort((a,b)=>Number(a.surface===4)-Number(b.surface===4))){
     const {p,n,faces,color,surface,joint,origin}=part;
+    if(part.channel>=0)paintRanges.push([base,base+p.length/3,part.channel]);
     if(surface===4)opaque=Math.min(opaque,idx);
     for(const f of faces){
       if(f>=p.length/3)throw Error('Invalid Mini index');
@@ -81,7 +84,19 @@ function readCompactGT(buffer){
   if(image?.mimeType!=='image/png')throw Error('Missing Mini atlas');
   const view=gltf.bufferViews[image.bufferView];
   const png=new Uint8Array(buffer,start+(view.byteOffset||0),view.byteLength);
-  return {vertices,indices,opaque,png};
+  return {vertices,indices,opaque,png,paintRanges};
+}
+function miniRGB(hex){
+  return [hex>>16,(hex>>8)&255,hex&255].map(x=>x/255);
+}
+function miniVertices(model,paint){
+  if(!paint)return model.vertices;
+  const copy=model.vertices.slice();
+  for(const [start,end,channel] of model.paintRanges){
+    const rgb=miniRGB(paint[channel]);
+    for(let i=start;i<end;i++)copy.set(rgb,i*14+6);
+  }
+  return copy;
 }
 // The cockpit packet omits the axles and shadow. Verify the paired Porsche
 // panel matrices and steering hub against the local car before replacing it.
@@ -254,8 +269,72 @@ function miniSuspension(view,camera,road,body,transform,out){
   for(let i=0;i<4;i++)out[i]-=lift;
   return lift;
 }
+// Match both ends of a dark CPU ribbon to the same donor wheel.
+// Work in world space so a mark stays put when the camera changes.
+function miniSkids(cpu,camera,previous,trail,physics){
+  if(!trail?.length || !physics || !rigidMiniPose(camera))return;
+  const bits=new Uint32Array(cpu.buffer,cpu.byteOffset,cpu.length);
+  let matched;
+  const same=(a,b)=>cpu[a]===cpu[b] && cpu[a+1]===cpu[b+1] && cpu[a+2]===cpu[b+2];
+  function edge(a,b){
+    const dx=cpu[b]-cpu[a],dy=cpu[b+1]-cpu[a+1],dz=cpu[b+2]-cpu[a+2];
+    const width=Math.hypot(dx,dy,dz);
+    if(!(width>.1 && width<.4))return;
+    const x=cpu[a]+dx/2-camera[9],y=cpu[a+1]+dy/2-camera[10],z=cpu[a+2]+dz/2-camera[11];
+    const world=k=>x*camera[k]+y*camera[k+1]+z*camera[k+2];
+    const X=world(0),Y=world(3),Z=world(6);
+    let best=.075**2,match;
+    for(const m of trail){
+      const u=X-m[9],v=Y-m[10],w=Z-m[11];
+      if(Math.abs(u)>2 || Math.abs(v)>2 || Math.abs(w)>2)continue;
+      const local=k=>u*m[k]+v*m[k+1]+w*m[k+2];
+      const side=local(0),along=local(6),sz=Math.sign(along),sx=Math.sign(side);
+      const donor=sz>0?1.29:1.06;
+      const error=(Math.abs(side)-.72)**2+(Math.abs(along)-donor)**2+local(3)**2;
+      if(!(error<best) || Math.abs(Math.abs(along)-physics.axle)<=Math.abs(Math.abs(along)-donor))continue;
+      const across=k=>m[0]*camera[k]+m[1]*camera[3+k]+m[2]*camera[6+k];
+      if(Math.abs(dx*across(0)+dy*across(1)+dz*across(2))<.86*width)continue;
+      best=error;
+      match={sx,sz,m,donor};
+    }
+    return match;
+  }
+  ribbon: for(let j=0;j+120<=cpu.length;j+=60){
+    const color=bits[j+8];
+    if(!(color>>>24) || (color&255)>112 || ((color>>>8)&255)>112 || ((color>>>16)&255)>112)continue;
+    const ids=[];
+    for(let k=j;k<j+120;k+=20){
+      if(bits[k+8]!==color || bits[k+9]!==bits[j+9] || bits[k+10]!==bits[j+10])continue ribbon;
+      if(!ids.some(i=>same(i,k)))ids.push(k);
+    }
+    if(ids.length!==4)continue;
+    for(let t=1;t<4;t++){
+      const first=edge(ids[0],ids[t]);
+      if(!first)continue;
+      const rest=ids.filter((_,i)=>i && i!==t);
+      const last=edge(...rest);
+      if(!last || first.sx!==last.sx || first.sz!==last.sz || first.m===last.m)continue;
+      const group=Array.from({length:6},(_,i)=>same(j+i*20,ids[0])||same(j+i*20,ids[t])?first:last);
+      group.forEach(({m,sx,sz,donor},i)=>{
+        const shift=k=>m[k]*sx*(physics.halfTrack-.72)+m[k+6]*sz*(physics.axle-donor);
+        const move=(c,start)=>{
+          for(let q=0;q<3;q++)cpu[start+q]+=shift(0)*c[q]+shift(1)*c[3+q]+shift(2)*c[6+q];
+        };
+        move(camera,j+i*20);
+        move(previous||camera,j+i*20+15);
+      });
+      matched??=new Set();
+      matched.add(j).add(j+60);
+      j+=60;
+      continue ribbon;
+    }
+  }
+  return matched;
+}
 if(typeof module==='object'){
   module.exports=readCompactGT;
+  module.exports.miniVertices=miniVertices;
+  module.exports.miniSkids=miniSkids;
   module.exports.miniShadow=miniShadow;
   module.exports.miniSuspension=miniSuspension;
   module.exports.fitMiniDriver=fitMiniDriver;
@@ -266,7 +345,7 @@ if(typeof module==='object'){
 else {
 window.readCompactGT=readCompactGT;
 
-window.createCompactGT=function(r,{vertices,indices,opaque,atlas}){
+window.createCompactGT=function(r,{vertices,indices,opaque,atlas,paintRanges}){
  const d=r.device;
  function gpu(data,usage){
    const buffer=d.createBuffer({size:data.byteLength,usage:usage|GPUBufferUsage.COPY_DST});
@@ -279,13 +358,14 @@ window.createCompactGT=function(r,{vertices,indices,opaque,atlas}){
    usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST|GPUTextureUsage.RENDER_ATTACHMENT});
  d.queue.copyExternalImageToTexture({source:atlas},{texture:livery},size);
  const inkSampler=d.createSampler({minFilter:'linear',magFilter:'linear'});
- const uniform=new Float32Array(64);
+ let paintIndex=0;
+ const uniform=new Float32Array(68);
  const suspension=uniform.subarray(56,60);
  const ub=d.createBuffer({size:uniform.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
  const module=d.createShaderModule({code:`
 struct Data {
   proj:mat4x4f, model:mat4x4f, sun:vec4f, fog:vec4f, params:vec4f, anim:vec4f, cabin:vec4f,
-  damage:vec4f, suspension:vec4f, wing:vec4f
+  damage:vec4f, suspension:vec4f, wing:vec4f, rims:vec4f
 }
 @group(0) @binding(0) var<uniform> u:Data;
 @group(0) @binding(1) var sheet:texture_2d<u32>;
@@ -447,6 +527,10 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
     if(i.surface==7u){
       // Matte rubber and satin gold share the rotating disc.
       let gold=smoothstep(.18,.50,col.r-col.b);
+      // Limit tint to the spokes. Keep the tire stencil and machined lip.
+      if(u.rims.w>0. && distance(i.c.xy*vec2f(512.,280.),vec2f(441.,66.))<40.){
+        col=mix(col,u.rims.rgb*col.r,smoothstep(.08,.32,col.r-col.b));
+      }
       shine=gold*.065*pow(diffuse,8.)*u.sun.w;
     }
   }
@@ -496,8 +580,16 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
      depthStencil:{format:'depth32float',depthCompare:'greater-equal',depthWriteEnabled:!glass}});
  }
  const solid=pipeline(false),panes=pipeline(true);
+ let priorCamera,priorTrail;
  let finish=false,vertex=-1,bind,sheet,target,spin,steer,baseY,brake,nativeDriver,insideCabin,speed;
  return {
+ paint(index,palette){
+   if(index!==paintIndex){
+     d.queue.writeBuffer(vb,0,miniVertices({vertices,paintRanges},palette));
+     paintIndex=index;
+   }
+   if(palette?.[2])uniform.set([...miniRGB(palette[2]),1],64);
+ },
  clear(){finish=false;target=null;nativeDriver=insideCabin=false;speed=0;uniform.fill(0,51);},
  // The selection scene has one rotating car, optionally preceded by
  // the flashing red corner mesh. Reuse its original pose and viewport.
@@ -554,7 +646,11 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
  target=[...m.slice(9),0,...m.slice(0,9)];
  {
   const cpu=new Float32Array(h.buffer,u[2],u[1]*20).slice();
+ const marks=miniSkids(cpu,camera,priorTrail===motion?.trail?priorCamera:null,motion?.trail,window.ScudReduxCars?.vehicle?.physics);
+ priorCamera=rigidMiniPose(camera)?camera:null;
+ priorTrail=motion?.trail;
  for(let j=0;j<cpu.length;j+=60){
+ if(marks?.has(j))continue;
  let inside=true,top=-10;
  for(let k=j;k<j+60;k+=20){
  const x=cpu[k]-target[0],y=cpu[k+1]-target[1],z=cpu[k+2]-target[2];

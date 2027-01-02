@@ -227,18 +227,11 @@ function rod(m,a,b,r,part){
   g.applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0,1,0),dir.normalize()));
   put(g,m,...start.lerp(end,.5),part);
 }
-// Rear sponsor board. Glyphs face the trailing camera.
-const font={A:[14,17,17,31,17,17,17],P:[30,17,17,30,16,16,16],
-  E:[31,16,16,30,16,16,31],X:[17,17,10,4,10,17,17],
-  G:[15,16,16,23,17,17,15],T:[31,4,4,4,4,4,4]};
+// Blank plate backing. The race bake supplies the Unipart print.
 box(black,0,.462,-1.594,.503,.12,.009);
-for(const [i,ch] of [...'APEX GT'].entries()){
-  if(!font[ch])continue;
-  font[ch].forEach((row,y)=>{
-    for(let x=0;x<5;x++)if(row&(16>>x))
-      box(i<4?white:yellow,(20-i*6-x)*.011+(y-3)*.002,.462+(3-y)*.012,-1.601,.0112,.0122,.003);
-  });
-}
+// Reserve the existing dashboard batches in the prepared material order.
+batch('Body',white);
+batch('Body',yellow);
 // Dashboard, rev counter, switches, center lever and door pads.
 box(black,0,.475,-.127,1.235,.045,1.683);
 box(black,0,.635,-.88,1.215,.356,.05);

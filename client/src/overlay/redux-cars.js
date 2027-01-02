@@ -142,9 +142,12 @@
     return s?.mode==='local' && !s.ghost?.active && !s.replays?.watching &&
       !s.demo && !heap.replay && !renderer.splitGarage && !renderer.linkPaint;
   }
+  function paintIndex(){
+    return root.ReduxVehicles.miniPaintIndex(root.ScudReduxRace?.active);
+  }
   function tiles(renderer,heap,u){
     const state=local(renderer,heap)?screen:'';
-    root.installCompactTiles(renderer,heap,u,state);
+    root.installCompactTiles(renderer,heap,u,state,state?paintIndex():0);
     return state && state!=='arrow';
   }
   function upload(renderer,heap,u){
@@ -154,6 +157,8 @@
     const phase=heap[ram+0x104004];
     if(!preview && (!active || phase<19 || phase>27))return;
     renderer.compactGT??=root.createCompactGT(renderer,geometry);
+    const index=paintIndex();
+    renderer.compactGT.paint?.(index,index?root.ReduxVehicles.factoryMini[index]:null);
     if(preview)renderer.compactGT.preview(heap,u);
     else renderer.compactGT.upload(heap,u,ram,spin,steer,brake,body);
   }

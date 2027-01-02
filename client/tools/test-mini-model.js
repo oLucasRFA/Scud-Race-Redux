@@ -8,12 +8,55 @@ const {transform}=require('../src/overlay/ghost-track');
 const dir=path.resolve(__dirname,'../src/overlay');
 const bytes=fs.readFileSync(path.join(dir,'mini-cooper-s-gt.glb'));
 const file=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
-const {vertices,indices,opaque,png}=read(file);
+const model=read(file);
+const {vertices,indices,opaque,png}=model;
+const {miniPaintIndex,factoryMini}=require('../src/overlay/vehicles');
+assert.equal(factoryMini.length,8);
+assert.deepEqual(new Set(model.paintRanges.map(r=>r[2])),new Set([0,1]));
+const original=vertices.slice();
+for(let n=1;n<=8;n++){
+  const index=miniPaintIndex({playerNumber:n,customPaint:0});
+  assert.equal(index,n-1);
+  assert.equal(miniPaintIndex({playerNumber:n,customPaint:1}),0);
+  const paint=factoryMini[index];
+  const tinted=read.miniVertices(model,index?paint:null);
+  if(!index)assert.equal(tinted,vertices);
+  else for(const [start,end,ch] of model.paintRanges){
+    const rgb=[16,8,0].map(shift=>(paint[ch]>>shift)&255);
+    for(const i of [start,end-1])
+      assert.deepEqual(Array.from(tinted.slice(i*14+6,i*14+9),v=>Math.round(v*255)),rgb);
+  }
+}
+for(const playerNumber of [0,9,2.5,undefined])
+  assert.equal(miniPaintIndex({playerNumber,customPaint:0}),0);
+assert.equal(miniPaintIndex({playerNumber:4}),0);
+assert.deepEqual(vertices,original);
 const atlas={width:512,height:280};
 assert.equal(Buffer.from(png.subarray(1,4)).toString(),'PNG');
 const header=new DataView(png.buffer,png.byteOffset);
 assert.equal(header.getUint32(16),atlas.width);
 assert.equal(header.getUint32(20),atlas.height);
+// Check the plate print from the chase camera. The plate straddles
+// the .47 m damage fold and must remain readable on both halves.
+const plateRows=new Set();
+let eye=false;
+for(let k=0;k<vertices.length;k+=14){
+  const x=vertices[k],y=vertices[k+1],z=vertices[k+2];
+  if(vertices[k+13]>>3)continue;
+  if(Math.abs(x)<.24 && y>.43 && y<.53)
+    assert.ok(z>=-1.599,'Legacy raised lettering above sponsor board');
+  if(Math.abs(x)<.25 && y>.41 && y<.54 && Math.abs(z+1.5995)<1e-5){
+    assert.equal(vertices[k+13],6);
+    assert.ok(vertices[k+5]<-.99);
+    const u=vertices[k+6]*atlas.width,v=vertices[k+7]*atlas.height;
+    assert.ok(Math.abs(u-(x>0?2.5:157.5))<.01 && v>=231 && v<=267);
+    plateRows.add(Math.round(y*10000));
+  }
+  if(x>.22 && x<.30 && y<.19 && z< -1.60 && vertices[k+6]>.8 && vertices[k+7]<.3)
+    eye=true;
+}
+assert.deepEqual([...plateRows].sort(),[4225,4700,5335]);
+assert.ok(eye,'Rear tow eye missing');
 const rolling=new Map(),ink=new Set();
 for(const index of indices){
   const k=index*14,tag=vertices[k+13],surface=tag&7;
@@ -404,3 +447,37 @@ async function race(){
   console.log('Mini GLB, glass batch, contact, steering, brakes and wheel speed passed');
 }
 race().catch(e=>{console.error(e);process.exitCode=1;});
+
+// Native CPU ribbons carry both the current and interpolated positions.
+{
+  const physics=require('../src/overlay/vehicles').resolve('mini-cooper-s-gt').physics;
+  const axis=[1,0,0,0,1,0,0,0,1];
+  const camera=[0,0,1,0,1,0,-1,0,0,5,-1,-8];
+  const old=[...axis,0,0,0];
+  const animate=require("../src/overlay/handling").createMiniBody();
+  animate([0,0,0,...axis,1,0,0,-1],0);
+  const history=animate([0,0,-1,...axis,1,0,0,-1],0).trail;
+  for(const x of [-.72,.72])for(const z of [-1.06,1.29]){
+    const data=new Float32Array(120),raw=new Uint32Array(data.buffer);
+    const order=[0,1,2,2,1,3];
+    order.forEach((corner,i)=>{
+      const k=i*20,a=x+(corner%2?.12:-.12),b=z-(corner>>1);
+      data.set([5-b,-.99,-8+a],k);
+      data.set([a,.01,b],k+15);
+      raw[k+8]=0x88090909;
+    });
+    const original=data.slice();
+    read.miniSkids(data,camera,old,history,physics);
+    order.forEach((corner,i)=>{
+      const k=i*20,a=Math.sign(x)*.731+(corner%2?.12:-.12),b=Math.sign(z)*1.018-(corner>>1);
+      for(const [offset,value] of [[0,5-b],[2,-8+a],[15,a],[17,b]])
+        assert.ok(Math.abs(data[k+offset]-value)<1e-5);
+    });
+    const fitted=data.slice();
+    read.miniSkids(data,camera,old,history,physics);
+    assert.deepEqual(data,fitted);
+    const unrelated=original.slice();
+    read.miniSkids(original,camera,old,history.map(m=>[...m.slice(0,9),5,0,m[11]]),physics);
+    assert.deepEqual(original,unrelated);
+  }
+}

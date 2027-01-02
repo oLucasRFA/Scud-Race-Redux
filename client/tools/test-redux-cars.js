@@ -210,3 +210,14 @@ assert.deepEqual(output,speedPage);
 install(software,h,{9:origin},'');
 assert.deepEqual(output,untouched);
 assert.deepEqual(frame,untouched);
+
+const badge=ReduxVehicles.badge;
+const cooper=badge({vehicleId:'mini-cooper-s-gt',car:'Porsche 911 GT2'});
+assert.match(cooper,/GBR 96/);
+assert.equal(badge({car:'Mini Cooper S GT'}),cooper);
+assert.match(badge({car:'Porsche 911 GT2'}),/GER 911/);
+assert.match(badge({car:'McLaren F1 GTR'}),/GBR F1/);
+assert.equal(badge({car:'<script>'}),'');
+assert.equal(badge({car:4}),'');
+assert.equal(new Set(ReduxVehicles.expansion.map(v=>badge({car:v.name}))).size,4);
+assert.equal(ReduxVehicles.recordName({vehicleId:'mini-cooper-s-gt',car:'Porsche 911 GT2'}),'Mini Cooper S GT');

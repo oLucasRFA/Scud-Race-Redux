@@ -82,6 +82,8 @@ If the cabinet misses the demo during startup, Redux pauses it and opens the tit
 
 ## Local profiles
 
+Personal records and the latest split result use country flags with model codes. The Mini uses its BPR number 96, including legacy records saved by name. Native arcade rankings still require a verified flag and row mapping.
+
 Select the driver's name at the top right of the main menu, press P on the keyboard or Y on a controller, or open **Options → Driver → Local profiles**. Player 1 keeps the settings and garage from the previous installation. New profiles start empty and require unique names. Confirm **Switch** to restart the cabinet, restore the saved ROM and load the driver's preferences before the menu opens.
 
 Each profile stores the active paint and five presets per GT, video, audio, controls, gyroscope, HUD and race settings, NVRAM, race counts and personal records. The profile screen shows attempts, finishes, wins, podiums, laps, overtakes and available official times. Recent results are limited to 100 entries. Personal records are retained. Demonstrations and online multiplayer do not count toward local results. A timeout counts as an attempt without a record time. The local progress API can store future modes separately for each driver.
@@ -199,9 +201,15 @@ manual equivalent. Preserve the original cabinet cars.
 
 #### Mini Cooper S GT — High Grip
 
+[Factory colors](vehicle-lab.md#mini-factory-colors) follow Player Number in Single Player when Custom Paint is off. Enabling Custom Paint disables the factory override.
+
 The [selection prototype](vehicle-lab.md#arcade-selection) reached the track in both gearboxes. The Mini has its own dashboard, bonnet and working speedometer. It uses the [live arcade driver and steering wheel](vehicle-lab.md#mini-96-model) in exterior and cockpit views. Its [collision hull, suspension motion and visual damage](vehicle-lab.md#mini-collision-and-body-motion) work in Single Player with a [private chassis profile](vehicle-lab.md#local-chassis-adapter). The cabinet still loads slot 4. Replay recording remains disabled for this vehicle.
 
 [Stage 3 artwork](vehicle-lab.md#2027-01-01---stage-3-artwork) adds simpler wheels, a shared livery atlas, revised highlights and a smaller road shadow. The selection card was regenerated. The [wheel revision](vehicle-lab.md#2027-01-01---mini-wheel-revision) adds recessed rims, independent visual wheel travel and post-finish rotation. Check contact and roll through GOAL, plus lighting and shadows in day and night races and on Android.
+
+[Skid mark alignment](vehicle-lab.md#mini-skid-mark-alignment) has synthetic coverage. Confirm the native ribbon format and alignment in a live slide.
+
+The [Mini rear livery](vehicle-lab.md#mini-96-model) includes the Unipart plate, Mini and Cooper S marks, inspection sticker and an arrow above the tow eye. Check readability in chase view.
 
 The [rear damage revision](vehicle-lab.md#mini-rear-impacts-and-wing) adds deeper rear folds and a bending wing. Confirm alignment in chase view after center and corner impacts.
 

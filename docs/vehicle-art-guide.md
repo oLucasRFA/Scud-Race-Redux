@@ -106,7 +106,8 @@ and the [roadmap](redux-roadmap.md#custom-vehicle-expansion-prototype).
   without chopping the roof. Keep a visible dark gap around the tires.
 - **Chase view.** Preserve the ivory roof edge, green boot lid and upright
   corner lamps. Keep the wing compact enough to see the rear window. Let
-  the track width and low stance suggest stability. High Grip is a handling
+  the track width and low stance suggest stability. Keep the Unipart plate
+  legible between the vertical lamps, with Cooper S below it. High Grip is a handling
   target, never a reason to distort the steering geometry.
 - **Open design choices.** Number, typography, extra accent lines, wheel
   design and aero details need visual review. Keep them editable. Record
@@ -147,7 +148,7 @@ direction under braking and confirm the red marks sit on the high-speed side.
 - **Rendering.** The [renderer](../client/src/overlay/compact-renderer.js)
   accepts translation-only pivots and indexed triangles. Bake rotations and
   scale. Use meters, +Y up and +Z forward. Cabinet X and Z are reversed.
-  The baked export has 77,660 triangles, 40 meshes and 26 materials.
+  The baked export has 76,518 triangles, 40 meshes and 26 materials.
   Use the [two-step export](vehicle-lab.md#mini-96-model). Keep the
   UV-mapped wheel faces and decals in the embedded PNG. The two door
   layouts must read correctly from outside, with both numbers forward.

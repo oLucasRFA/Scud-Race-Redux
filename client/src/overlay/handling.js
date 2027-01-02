@@ -147,8 +147,16 @@
   function createMiniBody(){
     let last,contact=0,shock=0,age=0;
     const dents=new Float32Array(4); // front, rear, left, right
-    const body={dents,shake:0,wingLean:0};
+    const body={dents,shake:0,wingLean:0,trail:[],cursor:0};
     return function advance(a,timer){
+      // Record once per emulated field, independent of presentation rate.
+      if(a.slice(0,12).every(Number.isFinite)){
+        if(last && Math.hypot(a[0]-last[0],a[1]-last[1],a[2]-last[2])>5){
+          body.trail.length=body.cursor=0;
+        }
+        body.trail[body.cursor]=[...a.slice(3,12),...a.slice(0,3)];
+        body.cursor=(body.cursor+1)%360;
+      }
       const prev=last,hit=timer>contact;
       last=a;contact=timer;
       age++;
