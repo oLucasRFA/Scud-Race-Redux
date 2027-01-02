@@ -13,7 +13,7 @@
       geometry={...model,atlas};
     }).catch(error=>{unavailable=true;console.error(error);}).finally(()=>loading=null);
   }
-  let collision,animate,body,chassis,previousPosition;
+  let traffic,collision,animate,body,chassis,previousPosition;
   function roll(view,phase){
     // Once the cabinet takes control, speed can be zero or stale. Measure
     // signed travel in world coordinates, independent of GOAL camera cuts.
@@ -33,7 +33,7 @@
   function reset(){
     collision?.();
     chassis?.release();
-    chassis=collision=animate=body=null;
+    traffic=chassis=collision=animate=body=null;
     ready=page=confirm=false;
     active=null;
     previousPosition=null;
@@ -48,7 +48,8 @@
     const phase=h[ram+0x104004], step=h[ram+0x180337], car=h[ram+0x104f47];
     // Arcade continues can return directly to the cursor without a new
     // Redux race activation. Never carry handling or dents to another car.
-    if(active && (car!==entry.slot || (phase===17 && step<=3)))reset();
+    // The selection cursor is no longer authoritative after GOAL.
+    if(active && ((phase<22 && car!==entry.slot) || (phase===17 && step<=3)))reset();
     const cmd=action;
     action=null;
     screen='';
@@ -103,7 +104,8 @@
     // Advance once per simulation field, including the rendered run-out.
     // Keep the original release boundary for all guest physics changes.
     if(phase>=19)roll(view,phase);
-    if(phase>23){collision?.();chassis?.release();return;}
+    if(phase!==21)traffic=null;
+    if(phase>23 || car!==entry.slot){collision?.();chassis?.release();return;}
     let mounted=false;
     if(phase>=19){
       chassis??=root.ReduxChassis.create(active);
@@ -117,7 +119,12 @@
     }
     collision??=root.ReduxHandlingLab.createHull(active);
     collision(view);
-    if(view.getUint8(0x181205)!==4)return;
+    if(view.getUint8(0x181205)!==4){traffic=null;return;}
+    const mode=root.ScudReduxRace?.active?.raceMode;
+    if(mounted && (mode===0 || mode===1)){
+      traffic??=root.ReduxHandlingLab.createTraffic();
+      traffic(view,h[ram+0x104f46]===1?active.physics.manual:active.physics.automatic);
+    }else traffic=null;
     if(!tune || tune.mounted!==mounted){
       tune=root.ReduxHandlingLab.create(h[ram+0x104f46]===1?1:0,undefined,mounted?active.physics:null);
       tune.mounted=mounted;

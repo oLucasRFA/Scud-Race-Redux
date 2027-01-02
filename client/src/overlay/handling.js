@@ -11,7 +11,7 @@
     if(gear!==0&&gear!==1)throw Error('Invalid transmission');
     const limits=engine??settings;
     const limit=gear===0?limits.automatic:limits.manual;
-    let lastSpeed;
+    let lastSpeed,assist=0;
     let previous,hold=0;
     return function step(a,gas,brake,ratioIndex,rpm){
       const last=previous;
@@ -22,9 +22,12 @@
       if(!last)return null;
       const error=Math.hypot(...previous.map((x,i)=>x-last[i]-a[13+i]));
       if(error>.04)hold=15;
-      if(hold){hold--;return null;}
+      if(hold){hold--;assist=0;return null;}
 
-      if(!Number.isFinite(speed+side+error)||speed<=0||Math.abs(a[4])>=.08||Math.abs(a[14])>=.08)return null;
+      if(!Number.isFinite(speed+side+error)||speed<=0||Math.abs(a[4])>=.08||Math.abs(a[14])>=.08){
+        assist=0;
+        return null;
+      }
       // Fade thrust as the ceiling approaches. Bleed off a faster rolling
       // start gradually. Never add thrust while braking or coasting.
       const headroom=limit-speed;
@@ -45,12 +48,63 @@
           forward=Math.max(-.009,Math.min(.009,target-measured-Math.min(.003,Math.max(0,prior-limit))));
         }else forward=0;
       }
-      const lateral=speed>.3&&Math.abs(side)>.002?(engine?.grip??settings.damping)*side:0;
+      // Keep small corrections near center. Release assist across a slide
+      // and rebuild over 24 clean fields, including after contact or jumps.
+      const slip=Math.abs(side)/speed;
+      const t=Math.min(1,Math.max(0,(slip-.035)/.14));
+      const slide=t*t*(3-2*t);
+      assist=Math.min(1-slide,assist+1/24);
+      const grip=(engine?.grip??settings.damping)*(.08+.92*assist);
+      const lateral=speed>.3 && Math.abs(side)>.002?
+        Math.max(-.003,Math.min(.003,grip*side)):0;
+      // A changing heading also changes the projected speed. Do not
+      // interpret that change as missing motor torque in a drift.
+      if(engine)forward*=1-slide;
       // Compare the next observation to the applied velocity. Using
       // the uncorrected sample would count our own torque a second time.
       lastSpeed=speed+forward;
       if(!forward&&!lateral)return null;
       return [0,1,2].map(i=>a[13+i]-forward*a[9+i]-lateral*a[3+i]);
+    };
+  }
+  // Local traffic uses the same 0x300-byte records as the race probe.
+  // Require measured travel to agree with velocity before touching a slot.
+  function createTraffic(){
+    const history=new Float64Array(40*4);
+    return function pace(view,limit){
+      if(!(limit>0 && Number.isFinite(limit)))return;
+      for(let i=1;i<40;i++){
+        const base=0x181200+i*0x300,k=i*4;
+        if(base+0x294>view.byteLength)break;
+        // Only the four shared GT columns on this cabinet revision.
+        const column=view.getUint32(base+0x290);
+        if(column<0x657e0 || column>0x657ec || column%4 ||
+           !(view.getFloat32(column)>500 && view.getFloat32(column)<2500)){
+          history[k+3]=0;
+          continue;
+        }
+        const x=view.getFloat32(base+0x1c),y=view.getFloat32(base+0x20),z=view.getFloat32(base+0x24);
+        const vx=view.getFloat32(base+0x78),vy=view.getFloat32(base+0x7c),vz=view.getFloat32(base+0x80);
+        const error=Math.hypot(x-history[k]-vx,y-history[k+1]-vy,z-history[k+2]-vz);
+        history[k]=x;history[k+1]=y;history[k+2]=z;
+        const speed=Math.hypot(vx,vz);
+        const bx=view.getFloat32(base+0x68),bz=view.getFloat32(base+0x70);
+        const forward=-(vx*bx+vz*bz);
+
+        if(!(error<.035 && Math.abs(vy)<.08 && speed>.3 && speed<2 &&
+             Math.abs(Math.hypot(bx,bz)-1)<.025 && forward>.98*speed &&
+             !view.getUint8(base+0x14f))){
+          history[k+3]=0;
+          continue;
+        }
+        // Allow a small passing margin. Never accelerate slower traffic
+        // or change its heading, vertical motion, position or rank data.
+        const excess=speed-limit*1.015;
+        if(++history[k+3]<5 || excess<=0)continue;
+        const scale=1-Math.min(.004,excess*.12)/speed;
+        view.setFloat32(base+0x78,vx*scale);
+        view.setFloat32(base+0x80,vz*scale);
+      }
     };
   }
   // Local cabinet's runtime collision hull. The first six floats are the
@@ -93,7 +147,7 @@
   function createMiniBody(){
     let last,contact=0,shock=0,age=0;
     const dents=new Float32Array(4); // front, rear, left, right
-    const body={dents,shake:0};
+    const body={dents,shake:0,wingLean:0};
     return function advance(a,timer){
       const prev=last,hit=timer>contact;
       last=a;contact=timer;
@@ -119,6 +173,13 @@
             dents[index]=Math.min(1,dents[index]+amount);
             shock=Math.max(shock,amount);
           }
+          // Cabinet +X impulse means contact on the model's +X side.
+          // Retain the impact direction even if the doors are hit later.
+          if(end<-.045 && Number.isFinite(end+side)){
+            const load=Math.min(1,(-end-.045)*2.8);
+            const bias=Math.max(-1,Math.min(1,side/Math.max(.08,-end*.55)));
+            body.wingLean=Math.max(-1,Math.min(1,body.wingLean+load*bias));
+          }
           dent(end>0?0:1,end);
           dent(side>0?2:3,side);
         }
@@ -129,7 +190,7 @@
       return body;
     };
   }
-  const api={profile,mini,create,createHull,createMiniBody};
+  const api={createTraffic,profile,mini,create,createHull,createMiniBody};
   if(typeof module==='object')module.exports=api;
   else root.ReduxHandlingLab=api;
 })(globalThis);

@@ -43,7 +43,9 @@ function readCompactGT(buffer){
       const uv=surface>=6?read(primitive.attributes.TEXCOORD_0,'VEC2'):null;
       if(uv && (uv.length*3!==p.length*2 || mat.pbrMetallicRoughness.baseColorTexture?.index!==0))
         throw Error('Invalid Mini atlas mapping');
-      parts.push({p,n,faces,color,surface,joint,origin,uv});
+      // The baked GLB batches the wing with trim, pinstripe and decals.
+      const wingMaterial=name.startsWith('Body 04 ') || name.startsWith('Body 05 ') || surface===6;
+      parts.push({p,n,faces,color,surface,joint,origin,uv,wingMaterial});
       count+=p.length/3;
       indexCount+=faces.length;
     }
@@ -70,7 +72,9 @@ function readCompactGT(buffer){
         vertices[k+7]=part.uv[i/3*2+1];
       }
       vertices.set(origin,k+10);
-      vertices[k+13]=joint*8+surface;
+      const wing=!joint && part.wingMaterial && p[i+2]<-1.31 &&
+        p[i+1]>.79 && p[i+1]<1.06;
+      vertices[k+13]=(wing?7:joint)*8+surface;
     }
   }
   const image=gltf.images?.[gltf.textures?.[0]?.source];
@@ -85,11 +89,16 @@ function miniCockpit(words,pose,transform){
   const f=new Float32Array(words.buffer,words.byteOffset,words.length);
   // Switching from chase to bumper drops the axles immediately, while
   // the camera is still behind the shell. The hub remains identifiable.
-  if(pose[11]<-7 || pose[11]>.6)return null;
-  for(let b=0;b<=Math.min(words.length-60,128*20);b+=20){
+  if(pose[11]<-8 || pose[11]>2)return null;
+  for(let b=0;b<=Math.min(words.length-40,128*20);b+=20){
     if(words[b+16]!==0 || words[b+36]!==8 ||
-       ![9,10,11].every(i=>words[b+i]===words[b+20+i] && Math.abs(f[b+i]-pose[i])<(i===11?2.05:.24)))continue;
+       ![9,10,11].every(i=>words[b+i]===words[b+20+i]))continue;
     const base=f.subarray(b,b+12);
+    // Road and shell separate along the road normal on banked jumps.
+    if(!rigidMiniPose(base))continue;
+    const offset=transform(pose,base,[],true);
+    if(!(Math.abs(offset[9])<.24 && offset[10]>-.24 && offset[10]<5 &&
+         Math.abs(offset[11])<2.05))continue;
     for(let wheel=b+40;wheel<=Math.min(b+80,words.length-20);wheel+=20){
       const hub=transform(base,f.subarray(wheel,wheel+12),[],true);
       if(isMiniHub(hub))return {body:b,wheel,end:wheel};
@@ -97,8 +106,12 @@ function miniCockpit(words,pose,transform){
     }
     // Moving to the bumper camera pushes the car behind the eye. The
     // wheel can be culled before the bonnet and the paired panels.
-    if(base[11]>.15 && base[11]<2 && base[10]<-.75 && base[10]>-1.3 &&
-       base[0]>.96 && base[4]>.96 && base[8]>.96){
+    const airborne=offset[10]>=.24;
+    const orientation=airborne?offset:base;
+    const pitchLimit=airborne?.85:.96;
+    if(base[11]>.15 && base[11]<2 && ((base[10]<-.75 && base[10]>-1.3) ||
+       (offset[10]>=.24 && Math.abs(base[9])<.55 && Math.abs(base[10])<1.6)) &&
+       orientation[0]>.96 && orientation[4]>pitchLimit && orientation[8]>pitchLimit){
       let end=b+40;
       for(const table of [22,30]){
         if(words[end+16]!==table || ![9,10,11].every(i=>words[b+i]===words[end+i]))break;
@@ -108,6 +121,23 @@ function miniCockpit(words,pose,transform){
     }
   }
   return null;
+}
+function miniBodyVertex(refs,first,count){
+  for(let i=1;i<refs.length;i+=2){
+    if(refs[i]>=first && refs[i]<first+count)return (i-1)/2;
+  }
+  return -1;
+}
+function miniWorld(draws,finish,vertex=-1){
+  let full,inset;
+  for(const draw of draws){
+    if(draw.kind!=='opaque'||draw.v.framedSky)continue;
+    if(finish && vertex>=0 && vertex>=draw.first && vertex<draw.first+draw.count)return draw;
+    if(draw.v.full){
+      if(!full||draw.count>full.count)full=draw;
+    }else if(finish && (!inset||draw.count>inset.count))inset=draw;
+  }
+  return full||inset;
 }
 function rigidMiniPose(m){
   return m.every(Number.isFinite) &&
@@ -229,6 +259,8 @@ if(typeof module==='object'){
   module.exports.miniShadow=miniShadow;
   module.exports.miniSuspension=miniSuspension;
   module.exports.fitMiniDriver=fitMiniDriver;
+  module.exports.miniBodyVertex=miniBodyVertex;
+  module.exports.miniWorld=miniWorld;
   module.exports.miniCockpit=miniCockpit;
 }
 else {
@@ -247,13 +279,13 @@ window.createCompactGT=function(r,{vertices,indices,opaque,atlas}){
    usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST|GPUTextureUsage.RENDER_ATTACHMENT});
  d.queue.copyExternalImageToTexture({source:atlas},{texture:livery},size);
  const inkSampler=d.createSampler({minFilter:'linear',magFilter:'linear'});
- const uniform=new Float32Array(60);
+ const uniform=new Float32Array(64);
  const suspension=uniform.subarray(56,60);
  const ub=d.createBuffer({size:uniform.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
  const module=d.createShaderModule({code:`
 struct Data {
   proj:mat4x4f, model:mat4x4f, sun:vec4f, fog:vec4f, params:vec4f, anim:vec4f, cabin:vec4f,
-  damage:vec4f, suspension:vec4f
+  damage:vec4f, suspension:vec4f, wing:vec4f
 }
 @group(0) @binding(0) var<uniform> u:Data;
 @group(0) @binding(1) var sheet:texture_2d<u32>;
@@ -271,6 +303,9 @@ fn turn(a:f32)->mat2x2f{
 fn strip(x:f32,lo:f32,hi:f32)->vec2f{
   let slope=1./(hi-lo);
   return vec2f(clamp((x-lo)*slope,0.,1.),select(0.,slope,x>=lo && x<hi));
+}
+fn rearLift(z:f32)->vec2f{
+  return .052*strip(z,.89,1.12)-.105*strip(z,1.12,1.32)+.091*strip(z,1.32,1.49);
 }
 @vertex fn vs(@location(0) p:vec3f,@location(1) normal:vec3f,@location(2) color:vec4f,
               @location(3) pivot:vec3f,@location(4) tag:f32)->Out{
@@ -304,6 +339,23 @@ fn strip(x:f32,lo:f32,hi:f32)->vec2f{
     let corner=select(0u,2u,pivot.z<0.)+select(0u,1u,pivot.x<0.);
     local.y+=u.suspension[corner];
   }
+  if(joint==7u){
+    // The two brackets bend from their feet. Rotate the blade, endplates
+    // and ink together, with the struck end dipping toward the boot.
+    let load=u.damage.y;
+    let weight=clamp((local.y-.79)/.12,0.,1.);
+    let pitch=turn(.24*load*weight);
+    let tilt=turn(-.115*u.wing.x*weight);
+    var arm=local-vec3f(0.,.96,-1.49);
+    arm=vec3f(arm.x,pitch*arm.yz);
+    arm=vec3f(tilt*arm.xy,arm.z);
+    n=vec3f(n.x,pitch*n.yz);
+    n=vec3f(tilt*n.xy,n.z);
+    let foot=.075*strip(-local.z,1.12,1.32).x+.115*strip(-local.z,1.32,1.49).x;
+    let rise=mix(rearLift(-local.z).x,-.020,weight);
+    local=arm+vec3f(0.,.96+load*rise,-1.49+load*mix(foot,.10,weight));
+    local.y+=u.cabin.w;
+  }
   if(joint==0u && (u32(tag)&7u)!=5u){
     if(any(u.damage>vec4f(0.))){
       let sx=sign(local.x);
@@ -312,8 +364,12 @@ fn strip(x:f32,lo:f32,hi:f32)->vec2f{
       let side=select(u.damage.w,u.damage.z,sx>0.);
       let z=abs(local.z);
       // Crush the ends, buckling the bonnet and boot above the axles.
-      let crush=end*(.054*strip(z,1.12,1.32)+.088*strip(z,1.32,1.49));
-      let lift=end*(.078*strip(z,.89,1.12)-.060*strip(z,1.12,1.32)+.047*strip(z,1.32,1.49));
+      var crush=end*(.054*strip(z,1.12,1.32)+.088*strip(z,1.32,1.49));
+      var lift=end*(.078*strip(z,.89,1.12)-.060*strip(z,1.12,1.32)+.047*strip(z,1.32,1.49));
+      if(sz<0.){
+        crush=end*(.075*strip(z,1.12,1.32)+.115*strip(z,1.32,1.49));
+        lift=end*rearLift(z);
+      }
       // One common crease across the entire number field and sponsor.
       // Ease out before the tires and below the window seal.
       let y=local.y;
@@ -321,18 +377,25 @@ fn strip(x:f32,lo:f32,hi:f32)->vec2f{
       // buckle up the pillars so a boot impact cannot fold the roof.
       let pillar=strip(y,.79,1.19);
       let buckle=1.-pillar.x;
+      // Taper rear compression to zero below the roof seam.
+      let fade=select(1.,buckle,sz<0.);
       let ribs=.046*strip(y,.19,.39)+.042*strip(y,.39,.47)
               -.055*strip(y,.47,.62)-.033*strip(y,.62,.79);
       let arch=strip(z,.52,.89);
       let width=strip(abs(local.x),.32,.61);
       let dent=side*(.012+(1.-arch.x)*ribs.x);
-      local+=vec3f(-sx*width.x*dent,buckle*lift.x,-sz*crush.x);
+      local+=vec3f(-sx*width.x*dent,buckle*lift.x,-sz*crush.x*fade);
       // Inverse transpose of the local displacement Jacobian. The
       // reflection highlights follow the same folds as the pigments.
       let nx=n.x/(1.-width.y*dent);
-      let ny=(n.y+nx*sx*width.x*side*(1.-arch.x)*ribs.y)/(1.-pillar.y*lift.x);
-      let nz=n.z-sz*(ny*buckle*lift.y+nx*sx*width.x*side*arch.y*ribs.x);
-      n=normalize(vec3f(nx,ny,nz/(1.-crush.y)));
+      let yy=1.-pillar.y*lift.x;
+      let zz=1.-crush.y*fade;
+      let yz=sz*buckle*lift.y;
+      let zy=select(0.,sz*crush.x*pillar.y,sz<0.);
+      let dy=n.y+nx*sx*width.x*side*(1.-arch.x)*ribs.y;
+      let dz=n.z-sz*nx*sx*width.x*side*arch.y*ribs.x;
+      let det=yy*zz-yz*zy;
+      n=normalize(vec3f(nx,(dy*zz-dz*zy)/det,(dz*yy-dy*yz)/det));
     }
     local.y+=u.cabin.w;
   }
@@ -433,9 +496,9 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
      depthStencil:{format:'depth32float',depthCompare:'greater-equal',depthWriteEnabled:!glass}});
  }
  const solid=pipeline(false),panes=pipeline(true);
- let bind,sheet,target,spin,steer,baseY,brake,nativeDriver,insideCabin,speed;
+ let finish=false,vertex=-1,bind,sheet,target,spin,steer,baseY,brake,nativeDriver,insideCabin,speed;
  return {
- clear(){target=null;nativeDriver=insideCabin=false;speed=0;uniform.fill(0,51);},
+ clear(){finish=false;target=null;nativeDriver=insideCabin=false;speed=0;uniform.fill(0,51);},
  // The selection scene has one rotating car, optionally preceded by
  // the flashing red corner mesh. Reuse its original pose and viewport.
  preview(h,u){
@@ -466,10 +529,14 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
  spin=angle;steer=turn;brake=pedal;baseY=1024;
  const layout={};
  const words=new Uint32Array(h.buffer,u[33],20*u[32]);
+ finish=view.getUint8(0x104004)>=22;
  const exterior=ScudAPPaint.vehicleBase(words,0,layout);
  const cockpit=exterior<0 && rigidMiniPose(m)?miniCockpit(words,m,ScudGhostTrack.transform):null;
  const b=cockpit?.body??exterior;
  if(b<0){target=null;return;}
+ // The credits background can be full-screen while the car is inset.
+ vertex=finish && u[30]?miniBodyVertex(new Uint32Array(h.buffer,u[31],u[30]*2),
+   b/20,cockpit?(cockpit.end-b)/20:layout.bodyCount):-1;
  insideCabin=(!!cockpit && m[11]>=-2.6) || (view.getUint8(0x104004)===21 && m[11]>-2.2 &&
    m[8]>.95 && Math.abs(m[9])<.5 && m[10]<-.8);
  // The road reference in RAM stays near the ground over a jump. The
@@ -482,6 +549,7 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
  if(motion){
    uniform[51]=insideCabin?0:motion.shake;
    uniform.set(motion.dents,52);
+   uniform[60]=motion.wingLean??0;
  }
  target=[...m.slice(9),0,...m.slice(0,9)];
  {
@@ -532,7 +600,7 @@ fn sphere(n:vec3f,eye:vec3f,glass:bool)->vec3f{
 
  },
  draw(pass,draws,priority){
- const world=draws.filter(x=>x.kind==='opaque'&&x.v.full&&!x.v.framedSky).sort((a,b)=>b.count-a.count)[0];
+ const world=miniWorld(draws,finish,vertex);
  if(!world||world.v.priority!==priority||!target)return;
  const a=uniform;
  a.set(world.u.subarray(0,16));

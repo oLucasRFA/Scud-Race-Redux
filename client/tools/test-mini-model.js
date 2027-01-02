@@ -56,7 +56,33 @@ for(let i=0;i<vertices.length;i+=14){
 }
 assert.equal(wheels.size,4);
 for(const y of wheels.values())assert.ok(Math.abs(y)<.001);
-assert.deepEqual(joints,new Set([0,1,2,3,4,5,6]));
+assert.deepEqual(joints,new Set([0,1,2,3,4,5,6,7]));
+let wingInk=0,wingTrim=0;
+for(let i=0;i<indices.length;i+=3){
+  const tri=Array.from(indices.slice(i,i+3),id=>id*14);
+  if(!tri.some(k=>vertices[k+13]>>3===7))continue;
+  if(tri.some(k=>vertices[k+13]>>3!==7)){
+    // At the foot both sides of the hinge must share the boot fold.
+    const heights=tri.map(k=>{
+      const z=-vertices[k+2],y=vertices[k+1];
+      const rise=-.053+.091*Math.min(1,(z-1.32)/.17);
+      const weight=vertices[k+13]>>3===7?Math.max(0,(y-.79)/.12):0;
+      return y+rise*(1-weight)-.020*weight;
+    });
+    for(let j=0;j<3;j++){
+      const next=(j+1)%3,a=tri[j],b=tri[next];
+      if(Math.abs(vertices[a+2]-vertices[b+2])<1e-6 && vertices[a+1]>vertices[b+1]+1e-5)
+        assert.ok(heights[j]>heights[next],'Full rear compression must not invert the foot');
+    }
+  }
+  for(const k of tri){
+    assert.ok(vertices[k+2]<-1.30 && vertices[k+1]<1.06);
+    if(vertices[k+13]>>3!==7)assert.ok(vertices[k+1]<=.791,'Only feet bridge the hinge');
+    if((vertices[k+13]&7)===6)wingInk++;
+    else wingTrim++;
+  }
+}
+assert.ok(wingInk>0 && wingTrim>0);
 const gltf=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)));
 // An unsplit door triangle bridges the crease and hides the smaller
 // number and sponsor triangles under the sheet metal at full damage.
@@ -208,12 +234,13 @@ function checkJump(){
   vm.runInNewContext(fs.readFileSync(path.join(dir,'compact-renderer.js'),'utf8'),env);
   const model=env.window.createCompactGT({device,textureRam:{createView:noop},pull:{cpu:'cpu',instances:'instances'}},{vertices,indices,opaque,atlas});
   model.clear();
-  model.upload(h,u,0,0,0,0,{shake:.003,dents:[.25,0,.5,0]});
+  model.upload(h,u,0,0,0,0,{shake:.003,dents:[.25,.75,.5,0],wingLean:-.5});
   model.draw(new Proxy({},{get:()=>noop}),[{kind:'opaque',v:{full:true,priority:1},
     u:new Float32Array(28),view:[],scissor:[]}],1);
   assert.ok(Math.abs(writes[4][29]+.83)<1e-5);
   assert.ok(Math.abs(writes[4][51]-.003)<1e-6);
-  assert.deepEqual(Array.from(writes[4].slice(52,56)),[.25,0,.5,0]);
+  assert.deepEqual(Array.from(writes[4].slice(52,56)),[.25,.75,.5,0]);
+  assert.equal(writes[4][60],-.5);
   assert.ok(writes.cpu.every(x=>!x));
   const shadow=new Float32Array(writes.shadow.buffer);
   assert.ok(shadow[0]<1 && shadow[8]<shadow[0]);
@@ -221,7 +248,7 @@ function checkJump(){
   assert.equal(road[0],1,'Keep original instance scale');
   for(let i=13;i<160;i+=20)assert.equal(writes.instances[i],0);
   assert.equal(f[13],1,'Guest packet stays untouched');
-  assert.ok(writes[4].slice(56).every(x=>x===0));
+  assert.ok(writes[4].slice(56,60).every(x=>x===0));
   for(let i=0;i<4;i++){
     v.setFloat32(0x18130c+12*i,i%2?.731:-.731);
     v.setFloat32(0x181310+12*i,-.83+.005*(i+1));
@@ -231,6 +258,7 @@ function checkJump(){
   model.upload(h,u,0,0,0,0);
   model.draw(new Proxy({},{get:()=>noop}),[{kind:'opaque',v:{full:true,priority:1},
     u:new Float32Array(28),view:[],scissor:[]}],1);
+  assert.equal(writes[4][60],0);
   for(let i=0;i<4;i++)assert.ok(Math.abs(writes[4][56+i]-.005*(i+1))<1e-5);
 }
 checkJump();
@@ -254,6 +282,12 @@ function checkCockpit(panels){
   assert.deepEqual(read.miniCockpit(words,[...pose.slice(0,11),-4.19],transform),
     {body,wheel,end:wheel},'Axles disappear at the start of a camera cut');
   words.set(original);
+  const road=pose.slice();
+  road[10]-=1.8;
+  assert.deepEqual(read.miniCockpit(words,road,transform),{body,wheel,end:wheel});
+  road[9]+=1;
+  assert.equal(read.miniCockpit(words,road,transform),null);
+  road[9]=pose[9];
   const rig=read.fitMiniDriver(words,body,undefined,pose,transform,find());
   assert.equal(rig.driver.length,80,'Cockpit has four arm parts and no shadow');
   assert.deepEqual(words,original);
@@ -264,10 +298,31 @@ function checkCockpit(panels){
   assert.equal(find(),null,'Unrelated steering hub');
   for(let i=body;i<wheel;i+=20)f[i+11]=.9;
   assert.deepEqual(find(),{body,end:wheel},'Culled wheel during bumper transition');
+  assert.deepEqual(read.miniCockpit(words,road,transform),{body,end:wheel});
   assert.equal(read.miniCockpit(words,[...pose.slice(0,11),-4],transform),null);
+  const c=Math.cos(Math.PI/9),s=Math.sin(Math.PI/9);
+  const pitched=[1,0,0,0,c,s,0,-s,c,.349,-1,.9];
+  for(let i=body;i<wheel;i+=20)f.set(pitched,i);
+  const ground=pitched.slice();
+  ground[10]-=1.5*c;
+  ground[11]-=1.5*s;
+  assert.deepEqual(read.miniCockpit(words.subarray(0,wheel),ground,transform),
+    {body,end:wheel},'Pitched bumper with no trailing hub packet');
+  const flat=[...pose.slice(0,9),.349,-2.5,.9];
+  assert.deepEqual(read.miniCockpit(words.subarray(0,wheel),flat,transform),
+    {body,end:wheel},'Shell pitches independently of the road');
 }
 checkCockpit(2);
 checkCockpit(4);
+const inset={first:3,kind:'opaque',v:{full:false},count:500};
+const sky={kind:'opaque',v:{framedSky:true},count:900};
+const full={first:503,kind:'opaque',v:{full:true},count:100};
+const vertex=read.miniBodyVertex(new Uint32Array([5,2,6,1,7,9,8,6]),5,4);
+assert.equal(vertex,3);
+assert.equal(read.miniWorld([full,sky,inset],true,vertex),inset);
+assert.equal(read.miniWorld([sky,inset],false),undefined);
+assert.equal(read.miniWorld([sky,inset],true),inset);
+assert.equal(read.miniWorld([sky,inset,full],true),full);
 for(let i=0;i<indices.length;i++){
   const k=indices[i]*14;
   assert.equal((vertices[k+13]&7)===4,i>=opaque);
@@ -325,7 +380,8 @@ async function race(){
   for(const phase of [22,23,24,25,26,27]){
     const previous=log.at(-1)[0];
     v.setFloat32(0x181224,v.getFloat32(0x181224)-.1315);
-    tick(phase,9,4);
+    tick(phase,9,phase>=23?0:4);
+    assert.ok(api.active);
     assert.ok(Math.abs(log.at(-1)[0]-(previous+.5)%(2*Math.PI))<1e-5);
     api.upload(renderer,h,[]);
     assert.deepEqual(log.at(-1),log.at(-2));
@@ -341,7 +397,8 @@ async function race(){
   tick(27,9,4);
   assert.ok(Math.abs(log.at(-1)[0]-(parked-1))<.001,'Reverse rolls backwards');
   const length=log.length;
-  api.reset();
+  tick(17,3,4);
+  assert.equal(api.active,false);
   tick(21,9,4);
   assert.equal(log.length,length);
   console.log('Mini GLB, glass batch, contact, steering, brakes and wheel speed passed');

@@ -543,3 +543,50 @@ Beginner Day AT, same wheel input. Use lapLimit 1 for the first lap. For recover
 The straight-wheel test rewards wall recovery. Keep the current tune pending clean human laps. In Standard at field 90, Mini AT/MT measured 1.341/1.381 versus Porsche 1.500/1.506 before traffic. At field 150 the Mini speedometer matched its 278/286 km/h labels. The rolling start, gravity and impacts can exceed the powered targets. These measurements establish the relative order on this straight, not absolute maxima.
 
 Use course 0, fields 320 and contactTest front or rear. The two probes held close alignment for 95 and 20 fields, with no missing body. The contact timer did not fire in either close formation. Super Beginner logged 40 front, 7 rear and 23 left proximity candidates at timer rises. Proximity alone cannot distinguish a wall from a vehicle impulse. Keep dedicated impact attribution, human handling, speaker listening and physical Android checks open.
+
+### 2027-01-01 - Mini camera revision
+
+Cockpit recognition measures lift along the road normal and checks the
+paired panels and steering hub or bumper pose. After GOAL the car remains
+selected through phase 27 even if the cursor changes. A cursor mismatch
+releases the chassis. The finish renderer prefers the opaque view containing a body vertex.
+When that match and the full world view are absent, the finish
+renderer uses the largest opaque non-sky draw by vertex count.
+
+Run `npm run test:single` in client. Live validation remains open. Follow
+the bonnet and dashboard through takeoff and landing, then check the
+podium, scrolling credits and return to a stock car.
+
+### Mini drift recovery and traffic pace
+
+The lateral assist fades between lateral/forward speed ratios of 0.035
+and 0.175. At full slip it retains 8% of its original strength. Recovery
+takes 24 eligible fields. The engine adapter also fades longitudinal
+compensation during slides. Steering input and gearing stay unchanged.
+
+In local Standard and Endurance races with the private chassis mounted,
+the adapter eases fast opponents toward 101.5% of the Mini's AT or MT
+target. This is a soft correction, at most 0.004 per field, with no
+minimum speed. It only affects forward, stable motion consistent with
+the measured displacement. The candidate GT columns at 0x657e0 through
+0x657ec are inferred from the table stride. Unknown columns are skipped.
+
+Run npm run test:single in client. Synthetic checks cover both slide
+directions, assist recovery, missing chassis, both gearboxes, contact,
+reverse, slower traffic, Time Lap and finish. In live races verify the
+columns and velocity response, then compare straight speeds and clean
+lap gaps with the previous build. Check drift exits on banked curves.
+
+### Mini rear impacts and wing
+
+Rear deformation reaches 0.19 m at full damage below the window seal
+and fades out at roof height. Joint 7 isolates the baked wing trim,
+stripe and graphics by material and position. Recheck this mask if
+rebaking the GLB. The bracket bases follow the boot. The blade pitches
+with rear damage and leans toward the inferred impact side. A centered
+hit adds pitch without adding lateral tilt. The signed lateral impulse
+is an estimate, not a measured contact point.
+
+Run npm run test:single and node tools/vehicle-lab/mini-card.js in client.
+Check rear-center and both corner impacts in chase view, including decal
+alignment and bracket attachment. A new race must start undamaged.

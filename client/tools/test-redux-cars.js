@@ -72,6 +72,43 @@ for(let i=0;i<8;i++){
 bytes.set(original);
 tick(21,9,4);
 assert.deepEqual(bytes,mini,'Reapply after an arcade rebuild');
+// Trace a moving CPU in the first and last candidate record.
+function rival(mode,gear,speed,phase=21,slot=1,contact=0,axis=1){
+  global.ScudReduxRace={active:{raceMode:mode}};
+  v.setUint8(0x104f46,gear);
+  const b=0x181200+slot*0x300;
+  v.setUint8(b+0x14f,contact);
+  v.setFloat32(b+0x70,axis);
+  v.setFloat32(b+0x80,-speed);
+  v.setFloat32(b+0x7c,.01);
+  for(let i=0;i<90;i++){
+    v.setFloat32(b+0x24,v.getFloat32(b+0x24)+v.getFloat32(b+0x80));
+    v.setFloat32(b+0x20,v.getFloat32(b+0x20)+.01);
+    tick(phase,9,4);
+  }
+  assert.equal(v.getFloat32(b+0x7c),Math.fround(.01));
+  return -v.getFloat32(b+0x80);
+}
+const table=0x657e0,link=0x181490;
+for(const [i,x] of [[0,1100],[4,2.272],[5,1.411],[6,1.504],[34,.868],[37,3],[64,34377.47]])
+  v.setFloat32(table+i*16,x);
+v.setUint32(link+0x300,table);
+assert.equal(rival(0,0,1.5),1.5,'Missing player chassis');
+v.setUint32(link,table);
+v.setFloat32(0x10d0f0,-1.136);
+v.setUint32(link+0x300,0);
+assert.equal(rival(0,0,1.5),1.5,'Missing rival chassis');
+assert.notEqual(v.getUint32(link),table);
+v.setUint32(link+0x300,table);
+v.setUint32(link+39*0x300,table+12);
+v.setFloat32(table+12,1200);
+assert.equal(rival(2,0,1.5),1.5,'Time Lap');
+assert.equal(rival(0,0,1.5,21,1,1),1.5,'Impact');
+assert.equal(rival(0,0,1.5,21,1,0,-1),1.5,'Reverse');
+assert.equal(rival(0,0,.875),.875,'Slower traffic');
+assert.ok(Math.abs(rival(0,0,1.5)-1.34*1.015)<.001);
+assert.ok(Math.abs(rival(1,1,1.5,21,39)-1.38*1.015)<.001);
+assert.equal(rival(0,0,1.5,22),1.5,'Run-out');
 tick(17,3,4);
 assert.equal(tick(17,4,4),'');
 assert.equal(tick(17,8,4),'');

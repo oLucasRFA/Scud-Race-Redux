@@ -35,6 +35,32 @@ for(const gear of [0,1]){
   bank[4]=.1;
   assert.equal(step(bank,255,0),null);
 }
+// A sustained slide should survive a turn and unwind progressively.
+for(const sign of [-1,1]){
+  const update=create(0);
+  let x=0,z=0,side=sign*.3;
+  update(pose(0,1),0,0);
+  function field(){
+    const a=pose(--z,1,side);
+    a[0]=x+=side;
+    const out=update(a,0,0);
+    assert.equal(out[2],-1);
+    assert.ok(Math.abs(side-out[0])<=.003001 && sign*out[0]>0);
+    side=out[0];
+  }
+  for(let i=0;i<30;i++)field();
+  assert.ok(Math.abs(side)>.24 && Math.abs(side)<.25);
+  side=sign*.03;
+  let last=0;
+  for(let i=0;i<24;i++){
+    const before=side;
+    field();
+    const fraction=1-side/before;
+    assert.ok(fraction>last && fraction-last<.012);
+    last=fraction;
+  }
+  assert.ok(Math.abs(last-mini.damping)<1e-6);
+}
 const still=createMiniBody();
 assert.equal(still(pose(0,0),0).shake,0);
 const ride=createMiniBody();
@@ -57,5 +83,19 @@ for(const [index,x,z] of [[0,0,.22],[1,0,-.22],[2,.22,0],[3,-.22,0]]){
   hit[2]-=3;
   assert.ok(animate(hit,4).dents[index]>damage[index]);
   assert.deepEqual([...createMiniBody()(hit,4).dents],[0,0,0,0],'Fresh race');
+}
+for(const side of [-.3,0,.3]){
+  const animate=createMiniBody();
+  animate(pose(0,1),0);
+  const rear=pose(-1.45,1);
+  rear[0]=side;
+  const damage=animate(rear,5);
+  assert.equal(damage.dents[1],1);
+  assert.equal(damage.wingLean,Math.sign(side));
+  animate(pose(-2,1),0);
+  const front=pose(-2.7,1);
+  front[0]=-side;
+  assert.equal(animate(front,5).wingLean,Math.sign(side),'Front impacts leave wing tilt intact');
+  assert.equal(createMiniBody()(rear,5).wingLean,0);
 }
 console.log('Mini: handling, gearbox limits, speed vibration and four impact zones passed.');

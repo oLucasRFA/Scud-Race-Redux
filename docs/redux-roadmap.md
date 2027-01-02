@@ -201,6 +201,12 @@ The [selection prototype](vehicle-lab.md#arcade-selection) reached the track in 
 
 [Stage 3 artwork](vehicle-lab.md#2027-01-01---stage-3-artwork) adds simpler wheels, a shared livery atlas, revised highlights and a smaller road shadow. The selection card was regenerated. The [wheel revision](vehicle-lab.md#2027-01-01---mini-wheel-revision) adds recessed rims, independent visual wheel travel and post-finish rotation. Check contact and roll through GOAL, plus lighting and shadows in day and night races and on Android.
 
+The [rear damage revision](vehicle-lab.md#mini-rear-impacts-and-wing) adds deeper rear folds and a bending wing. Confirm alignment in chase view after center and corner impacts.
+
+The [handling revision](vehicle-lab.md#mini-drift-recovery-and-traffic-pace) adds progressive grip recovery and a gearbox-specific traffic pace adjustment. Live handling and opponent pace checks remain open.
+
+The [camera revision](vehicle-lab.md#2027-01-01---mini-camera-revision) covers airborne shell offsets and inset finish scenes in synthetic tests. Verify both views over jumps and a podium finish through the last credit.
+
 The number and sponsor graphics now fold with the Mini's panels. The [Stage 2 runs](vehicle-lab.md#stage-2-single-player) reached the finish on all nine layouts. The native selector uses a photo baked from the GLB and shows 278 km/h AT and 286 km/h MT. A four-cylinder layer follows throttle and RPM. Human balance, individual traffic impact attribution, airborne camera coverage and physical Android testing remain open.
 
 The local profile supplies the torque curve, four ratios, shift points,
