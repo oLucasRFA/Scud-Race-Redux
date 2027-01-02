@@ -76,6 +76,8 @@ On first launch, **Choose ROM ZIP** opens the file picker. After verification, t
 
 The cabinet starts behind skippable credits. Attract mode begins with the track already visible. Tap **Press Start** or press Enter, Space or controller Start to reach the title screen without spending a credit. The client hides the ROM's INSERT COIN(S) prompt during this phase. Press any button to open the carousel. Back or Esc returns to the title screen, where the attract mode timer runs.
 
+If the cabinet misses the demo during startup, Redux pauses it and opens the title screen or returns to the profile menu. The next local race starts a fresh cabinet session. The console records the last arcade state and the number of fields with readable RAM. This recovery path does not reset saved data.
+
 **Single Player** opens the five local race settings. **Multi Player** offers network and split-screen modes. **Archipelago** starts a separate session. **GT Studio** opens the garage and **Options** opens settings. **Replays** opens the local library. **Ghost Battle** accepts a completed Time Lap run or another driver's imported run. Grand Prix remains a preview and the final development milestone.
 
 ## Local profiles

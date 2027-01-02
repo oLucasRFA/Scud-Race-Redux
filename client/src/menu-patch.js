@@ -467,7 +467,7 @@ async function launchRedux(options) {
   const shell = window.ScudRedux;
   shell.autoLaunch = localRules();
   const same = appliedRace && Object.keys(race).every(key => race[key] === appliedRace[key]);
-  if (started && (!same || host.fields>7200)) {
+  if (started && (shell.demoUnavailable || !same || host.fields>7200)) {
     // Reloading the cabinet closes the socket. Never auto-start an offline AP race.
     if (shell.mode==='ap') return restartRedux({view:'redux-archipelago',mode:'ap'});
     return restartRedux({view:'single-start',mode:shell.mode,autoLaunch:shell.autoLaunch});

@@ -117,22 +117,35 @@
     // Called at a field boundary, after the engine has published RAM.
     // The first demonstration starts at 5. Allow the black fade to end.
     onField(h) {
-      const ram = window.ScudAP?.engine?.ram;
-      const state = ram && h.heap()[ram + 0x104004];
+      if (phase !== 'boot' || this.demoReady || this.demoUnavailable) return;
+      const engine = window.ScudAP?.engine;
+      const heap = h.heap();
+      // A late worker RAM message must not consume the whole demo budget.
+      const readable = ptr => Number.isInteger(ptr) && ptr > 0 && ptr + 0x104004 < heap.length;
+      const ram = readable(engine?.ram) ? engine.ram : h.ramPtr;
+      const valid = readable(ram);
+      if (valid && engine && engine.ram !== ram) engine.ram = ram;
+      const state = valid ? heap[ram + 0x104004] : undefined;
+      this.bootFields++;
+      if (valid) this.ramFields++;
       if (state === 5) this.demoFields = (this.demoFields || 0) + 1;
       else this.demoFields = 0;
       if (this.demoFields >= 42 || (state >= 6 && state <= 15)) {
         h.reduxWarmup = false;
         this.demoReady = true;
         reveal();
-      } else if (h.fields > 2400) {
+      } else if ((this.ramFields > 2400 && !this.demoFields) || this.bootFields > 4800) {
+        // A missed attract sequence should not lock out the launcher.
+        this.demoUnavailable = true;
         h.reduxWarmup = false;
-        h.setPaused(true);
-        this.loading();
-        notice.removeAttribute('aria-label');
-        notice.textContent = 'The arcade did not reach the demo.';
-        restore.hidden = false;
-        restore.textContent = 'RETRY';
+        console.warn('[Redux] Skipping arcade demo', {
+          state, ramReady:valid, fields:this.bootFields, ramFields:this.ramFields
+        });
+        stopIntro();
+        this.arcade.pause();
+        load.hidden = true;
+        if (backToMenu) this.openMenu();
+        else this.showTitle();
       }
     },
     dismissLoader() { load.hidden = true; host.hidden = true; }
@@ -306,6 +319,7 @@
     shell.showTitle();
   }
   shell.replayDemo = () => {
+    if (shell.demoUnavailable) return shell.showTitle();
     if (!shell.arcade.canResume()) return boot();
     shell.arcade.resumeDemo();
     showDemo();
@@ -335,6 +349,8 @@
   async function boot(openMenu = false) {
     try {
       shell.phase = 'boot';
+      shell.demoUnavailable = shell.demoReady = false;
+      shell.demoFields = shell.bootFields = shell.ramFields = 0;
       backToMenu = openMenu;
       shell.loading();
       if (!restart) {
